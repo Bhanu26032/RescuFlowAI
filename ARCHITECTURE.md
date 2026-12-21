@@ -1,6 +1,6 @@
 # Architecture
 
-Only the Next.js foundation, server configuration, health and scheduling policy run today. The following is the target design.
+The Next.js foundation, health, configuration, scheduling policy and server-side TMS and persistence libraries exist. The diagram includes planned components. No worker or user-facing integration is running.
 
 ```mermaid
 flowchart LR
@@ -50,4 +50,16 @@ Serialize inbound messages and takeover with a conversation row lock. Deduplicat
 
 Commit the immutable action and job together before HTTP. Claim due jobs atomically using SELECT FOR UPDATE SKIP LOCKED and UPDATE RETURNING in one short transaction. Fence completion by lease token and recover expired leases. Use one reminder key per conversation. Share the 30/minute budget per credential across polling and writes, reserve capacity for opt-outs, respect Retry-After and back off exponentially with jitter on transient failures. Reuse the stored key and payload after timeout or crash. Reconcile unknown status before any conflicting action, escalate exhausted retries and never claim success from an ambiguous response.
 
-Postgres jobs avoid another service but require a worker and lease monitoring. Polling costs quota but repairs webhook loss. Structured extraction helps with mixed language while local rules retain authority. No connection, migration or provider choice yet. Validate lifecycle identifiers, delivery evidence and tenant policies against the sandbox and real Postgres first.
+Postgres jobs avoid another service but require a worker and lease monitoring. Polling costs quota but repairs webhook loss. Structured extraction helps with mixed language while local rules retain authority.
+
+## Implemented Milestone 2 subset
+
+Migration 001 implements nine tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. The ledger itself is the durable action queue. Poll checkpoints are the recurring job state. A separate general scheduler, conversation job table and reserved STOP capacity remain planned.
+
+src/lib/db/store.ts binds a tenant to one credential fingerprint and scopes parameterized queries. Cross-tenant shipment references are blocked by composite foreign keys. The private schema is for a trusted backend only. Application roles, row-level policies and key rotation have not been deployed. Contact HMACs normalize to the last ten digits. Unknown contacts suppress outreach by default. STOP is stored before HTTP, with a shipment fallback when contact is absent. A later sync can propagate that suppression to the contact. The desk must still handle unmatched identities.
+
+src/lib/tms/actions.ts takes a durable confirmation UUID, validates a discriminated action, locks the shipment and commits a unique ledger record and request event. The ordered Zod output is encrypted with AES-256-GCM using a tenant-derived key, random nonce and confirmation as associated data. The AWB and normalized payload are bound with a keyed digest. Reference values are digested. An independent random TMS UUID persists across retries. A conflicting payload or a second unresolved non-STOP action is rejected. Repeated submissions return the existing state. A fresh confirmation may follow a completed decision.
+
+PENDING transitions atomically to IN_PROGRESS with a 120-second lease. Attempt events commit before HTTP. No transaction spans the remote call. Result and event commit together under the lease token. FAILED records definitive failures. UNCERTAIN records ambiguous outcomes for pending() review. Explicit resume checks for matching AWB, action, key and positive timeline evidence before replaying the original protected request. Unattributed status alone cannot prove success. These remote semantics remain provisional.
+
+SharedBudget serializes per-fingerprint reservations using a PostgreSQL row lock and database time. A 429 advances the shared next-available timestamp. Every HTTP attempt reserves capacity. Pollers claim a 90-second per-status lease, fetch outside transactions and commit each page with its next checkpoint under the lease token. The final page resets to page one with a configured delay. If a caller fails, another invocation can recover after expiry. Terminal closed status takes precedence over stale open pages.

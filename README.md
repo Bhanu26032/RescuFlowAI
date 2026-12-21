@@ -18,10 +18,14 @@ Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. For bro
 
 Authorized participants can put ndr_events.jsonl and sample_conversations.jsonl in ignored pilot/ and run `npm run dataset`. Never commit or serve those files.
 
-Working locally: landing page, application-only health, settings validation, standalone IST delivery policy and aggregate inspection. Pending: sandbox connection, database, chat, AI, write-back, jobs, desk, evaluation, authentication and deployment. No pilot results claimed.
+The landing page, application health, settings, scheduling policy and aggregate inspection work locally. Milestone 2 adds server-only TMS and persistence services. The initial migration and worker coordination run on disposable PostgreSQL 17.12. TMS responses and failure scenarios use synthetic fixtures in tests only. Live TMS verification is blocked by DNS. No hosted database, scheduler, chat, AI, console, evaluation routes, authentication or deployment is active.
+
+See [database setup](docs/database.md) for the separate `npm run test:db` suite, migration and worker calls. The backend requires private database, TMS and security settings. No external service is needed for the landing page. Review [contract assumptions](docs/tms-contract.md) before enabling any live work.
 
 See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), [status](docs/project-status.md), [tests](docs/test-report.md), [traceability](docs/traceability-matrix.md) and [submission checklist](docs/compliance.md).
 
 ## AI usage log
+
+Milestone 2 — Codex implemented the server adapter, SQL migration and executor, ran isolated PostgreSQL tests and simulated TMS failures, and documented limitations. No runtime LLM or live TMS call succeeded.
 
 21 December 2026 — Codex inspected supplied materials, generated the foundation, tests and documentation, analyzed local aggregates and ran verification. Participant review pending. [Detailed log](docs/ai-usage-log.md).

@@ -1,5 +1,15 @@
 # Local verification · 21 December 2026
 
+## Milestone 2
+
+Final run used npm ci --dry-run --offline --no-audit --no-fund, npm run typecheck, npm run lint, npm test, npm run test:db, npm run build and npm run e2e with BROWSER_CHANNEL=msedge. Lockfile, strict checks, lint and production build passed. Edge passed 2/2. Vitest passed 41/41 including all original 16 and 25 new transport/validation tests. The separate PostgreSQL suite passed 12/12. Total 55 passed, 0 failed. Earlier four assertions accidentally included AbortSignal arguments when comparing delays. Checked the delay argument directly and typed injected sleep as Promise<void> before rerunning.
+
+Native PostgreSQL 17.12 initialized from scratch, applied 001 and stopped after verification. Real SQL tests cover transaction rollback, simultaneous reservations, per-credential pause, concurrent duplicate claims, tenant timelines, poll overlap and checkpoint recovery, suppression across AWBs, protected payloads and result interruption. The restart scenario uses a PostgreSQL trigger to abort the final transaction, expires the lease and reconstructs the executor against the same database.
+
+All remote responses are simulated. A 2,000-row iterator used 40 synthetic pages. One lost response yielded two attempts and one logical mutation. Four consecutive losses yielded one mutation, with success only on attributable proof. An unrelated key left UNCERTAIN and blocked conflicting work. Re-submission did not resend. Explicit resume with new evidence succeeded without another write. A simulated outage preserved pending opt-out synchronization. No live TMS, production worker, hosted PostgreSQL or deployment was verified.
+
+## Milestone 1
+
 Windows 10.0.26300, PowerShell 5.1, Node 24.12.0, npm 11.6.2, Git 2.50.0.windows.1.
 
 | Command | Result |
