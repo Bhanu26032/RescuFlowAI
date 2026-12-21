@@ -1,6 +1,12 @@
 # TMS contract and observation log
 
-## Supplied contract
+## Authoritative reference
+
+The participant successfully retrieved the sandbox documentation through their browser. The [official TMS API reference](reference/tms-api-official.md) preserves the supplied text verbatim. It confirms the base URL, Bearer authentication, endpoint paths, request fields, pagination terminator, request limit, retry guidance, idempotency header, event name and IST scheduling restrictions.
+
+Codex previously encountered DNS failures and repeated one GET / after receiving this copy. The request again failed before HTTP with curl exit 6. The difference may be environment-specific. Browser access to documentation establishes neither API response formats nor successful authenticated operations. Keep the official hostname unchanged.
+
+## Implementation summary
 
 Pilot README and participant specification point to https://d1koyi9gmfyw6w.cloudfront.net with docs at /. Use Bearer authentication after POST /v1/sandbox/tenants with `{"name":"rescueflow-ai"}`. Keep keys server-side. Prefix the following paths with /v1.
 
@@ -27,7 +33,9 @@ GET / via curl failed DNS resolution (exit 6) inside and outside sandbox. Resolv
 
 Milestone 2 recheck on 21 December 2026 used one curl GET / and Resolve-DnsName for the exact host. curl again exited 6 and the A lookup returned no usable address. No HTTP status or live schema was observed. No OS networking changes, tenant, NDR creation, pincode calls or writes. When reachable, verify writes only on newly created synthetic sandbox AWBs. Keep bootstrap and administrative idempotency UUIDs durable in the trusted caller. Tenant creation makes only one attempt.
 
-### Provisional adapter assumptions
+### Existing adapter assumptions pending verification
+
+The reference does not specify JSON envelopes, key names for most response values, webhook authentication or retention of idempotency keys. The following table describes existing local parser expectations exercised with synthetic fixtures. Do not use this table as evidence of live schemas. In particular, the shipment description mentions status and timeline without specifying their representation.
 
 src/lib/tms/schemas.ts groups response types, request validation and error codes. client.ts groups fixed-host transport, rate reservation, retries, pagination and pincode lookup. actions.ts owns dispatch and evidence checks. db/store.ts owns SQL, shared limits, polling and webhook hints.
 
@@ -44,6 +52,8 @@ IDs allow letters, digits, underscore and hyphen up to 128 characters. Contact n
 
 ### Retry policy
 
-The server uses Bearer authentication except for bootstrap. Redirects are forbidden. Each call has four attempts at most, 8 seconds per fetch and a 30-second deadline across waits. Network errors, timeouts, 408, 429, 500, 502, 503 and 504 qualify. Delays begin at 250 ms, double per retry and add up to one base delay of random jitter. Retry-After accepts integer seconds and GMT HTTP dates. A 429 pauses the credential in PostgreSQL even when the delay exceeds the current deadline. Each reservation is spaced at 2.5 seconds by default, configurable from 1 to 29 per minute. No retry on ordinary 4xx, invalid JSON or unsupported schemas. Malformed write responses require reconciliation. No fixture fallback exists.
+The server uses Bearer authentication except for bootstrap. Redirects are forbidden. Normal calls have four attempts at most, 8 seconds per fetch and a 30-second deadline across waits. Network errors, timeouts, 408, 429 and all HTTP 500–599 responses qualify. Tenant creation remains single-attempt to avoid creating another tenant after an ambiguous response. Delays begin at 250 ms, double per retry and add up to one base delay of random jitter. Retry-After accepts integer seconds and GMT HTTP dates. A 429 pauses the credential in PostgreSQL even when the delay exceeds the current deadline. Each reservation is spaced at 2.5 seconds by default, configurable from 1 to 29 per minute. No retry on ordinary 4xx, invalid JSON or unsupported schemas. Malformed write responses require reconciliation. No fixture fallback exists.
 
-Confirm active hostname. Read live docs, create one tenant once, save key directly in ignored .env.local without console output. Read one open page and one matching shipment. Record only status, field types and pagination keys. Check tenant response field name, empty pages, stable IDs, webhooks' authenticity, deduplication lifetime, timezone, terminal delivery signals and reconciliation after timeout. No shipment writes during foundation checks.
+### Remaining live checks
+
+When this environment can reach the supplied host, create or reuse one tenant and save the key directly in ignored .env.local without console output. Read one open page and one matching shipment. Record only status, field types and pagination keys. Check tenant response fields, empty pages, stable IDs, webhook authenticity, deduplication lifetime, delivery signals and reconciliation after timeout. Restrict write checks to dedicated synthetic shipments.

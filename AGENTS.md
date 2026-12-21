@@ -52,6 +52,11 @@ Do not claim success without verification.
 
 RescueFlow AI project rules
 
+Read docs/reference/tms-api-official.md as the authoritative local TMS API
+reference. Preserve its supplied text. Keep observations and assumptions in
+docs/tms-contract.md. Never infer live response schemas from test fixtures.
+Preserve the evaluator contracts in docs/requirements.md independently.
+
 Work one approved milestone at a time. Inspect the workspace, pilot documents and
 traceability matrix before editing. Preserve verified behavior. Follow the official
 contracts. Never fabricate integrations, delivery results or successful requests.

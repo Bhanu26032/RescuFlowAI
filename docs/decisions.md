@@ -8,6 +8,8 @@
 
 ## Milestone 2 assumptions
 
+- The [participant-supplied official reference](reference/tms-api-official.md) governs TMS request behavior. Cover the entire 5xx class for normal requests. Keep single-attempt provisioning until tenant creation deduplication is verified. Record environment-specific reachability separately from response evidence.
+
 - Keep one tenant per stable credential hash until the official tenant identifier and key rotation semantics are known. Key replacement currently creates a different binding. Migrate suppression and ledger state before rotating.
 - Store only AWB, NDR identifier, reason, contact digest and status for ingestion. Assume immutable AWB contact and closed NDRs stay closed. Reject conflicting identities. Unknown contact blocks messaging. No raw feed archive.
 - Use five-minute completion-to-next-poll delay, 90-second page leases, 120-second action leases, 24 reservations/minute, 8-second HTTP attempts and 30-second per-call deadlines. Separate reads and writes each get a deadline. Database timeouts are separate.

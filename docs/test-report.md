@@ -2,6 +2,12 @@
 
 ## Milestone 2
 
+### Official reference follow-up
+
+The participant accessed the documentation in a browser. Codex repeated GET / and received curl exit 6 before HTTP. No authenticated integration was exercised. The offline lockfile dry run, typecheck, lint and production build passed. Vitest passed 46/46, native PostgreSQL 17.12 passed 12/12 and Edge passed 2/2, totaling 60/60. New synthetic cases cover 501, 507 and 599, preservation of the write body and key across 507 then 429, and separate open, closed and AWB request URLs. The two new request tests use failure responses only.
+
+### Initial Milestone 2 run
+
 Final run used npm ci --dry-run --offline --no-audit --no-fund, npm run typecheck, npm run lint, npm test, npm run test:db, npm run build and npm run e2e with BROWSER_CHANNEL=msedge. Lockfile, strict checks, lint and production build passed. Edge passed 2/2. Vitest passed 41/41 including all original 16 and 25 new transport/validation tests. The separate PostgreSQL suite passed 12/12. Total 55 passed, 0 failed. Earlier four assertions accidentally included AbortSignal arguments when comparing delays. Checked the delay argument directly and typed injected sleep as Promise<void> before rerunning.
 
 Native PostgreSQL 17.12 initialized from scratch, applied 001 and stopped after verification. Real SQL tests cover transaction rollback, simultaneous reservations, per-credential pause, concurrent duplicate claims, tenant timelines, poll overlap and checkpoint recovery, suppression across AWBs, protected payloads and result interruption. The restart scenario uses a PostgreSQL trigger to abort the final transaction, expires the lease and reconstructs the executor against the same database.

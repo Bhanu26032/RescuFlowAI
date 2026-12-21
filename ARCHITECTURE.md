@@ -54,7 +54,7 @@ Postgres jobs avoid another service but require a worker and lease monitoring. P
 
 ## Implemented Milestone 2 subset
 
-Migration 001 implements nine tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. The ledger itself is the durable action queue. Poll checkpoints are the recurring job state. A separate general scheduler, conversation job table and reserved STOP capacity remain planned.
+Migration 001 implements eight tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. The ledger itself is the durable action queue. Poll checkpoints are the recurring job state. A separate general scheduler, conversation job table and reserved STOP capacity remain planned.
 
 src/lib/db/store.ts binds a tenant to one credential fingerprint and scopes parameterized queries. Cross-tenant shipment references are blocked by composite foreign keys. The private schema is for a trusted backend only. Application roles, row-level policies and key rotation have not been deployed. Contact HMACs normalize to the last ten digits. Unknown contacts suppress outreach by default. STOP is stored before HTTP, with a shipment fallback when contact is absent. A later sync can propagate that suppression to the contact. The desk must still handle unmatched identities.
 

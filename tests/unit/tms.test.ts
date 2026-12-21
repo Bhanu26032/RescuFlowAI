@@ -64,6 +64,49 @@ it("does not claim an asynchronous acknowledgement is final", async () => {
   ).rejects.toThrow("response");
 });
 const hook = async () => {};
+it("keeps the exact POST and idempotency key across 5xx and 429", async () => {
+  const statuses = [507, 429, 400];
+  const call = vi.fn<typeof fetch>(
+    async () =>
+      new Response(null, {
+        status: statuses.shift(),
+        headers: { "Retry-After": "2" },
+      }),
+  );
+  const { client, budget, sleep } = setup(call);
+  const key = randomUUID();
+  const body = { date: "2026-01-06", slot: "evening", note: "" } as const;
+  await expect(
+    client.dispatch("A", { kind: "reattempt", body }, key, hook),
+  ).rejects.toThrow("rejected");
+  expect(budget.reserve).toHaveBeenCalledTimes(3);
+  expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([375, 2000]);
+  for (const [url, init] of call.mock.calls) {
+    expect(new URL(String(url)).pathname).toBe("/v1/shipments/A/reattempt");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(JSON.stringify(body));
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe(key);
+  }
+});
+it("keeps AWB lookup separate from paginated open and closed requests", async () => {
+  const call = vi.fn<typeof fetch>(
+    async () => new Response(null, { status: 400 }),
+  );
+  const { client } = setup(call);
+  await expect(client.pages("open").next()).rejects.toThrow("rejected");
+  await expect(client.pages("closed").next()).rejects.toThrow("rejected");
+  await expect(client.lookup("A")).rejects.toThrow("rejected");
+  expect(
+    call.mock.calls.map(([url, init]) => {
+      const { pathname, search } = new URL(String(url));
+      return init?.method + " " + pathname + search;
+    }),
+  ).toEqual([
+    "GET /v1/ndr?status=open&page=1&per_page=50",
+    "GET /v1/ndr?status=closed&page=1&per_page=50",
+    "GET /v1/ndr?awb=A",
+  ]);
+});
 it("restricts origin and sends server bearer header", async () => {
   const call = vi.fn<typeof fetch>(async () => ok());
   const { client } = setup(call);
@@ -85,7 +128,7 @@ it.each([400, 401, 403, 404, 422])("does not retry HTTP %i", async (status) => {
   await expect(client.shipment("A")).rejects.toThrow(/^(auth|rejected)$/);
   expect(budget.reserve).toHaveBeenCalledTimes(1);
 });
-it.each([500, 502, 503, 504])(
+it.each([500, 501, 502, 503, 504, 507, 599])(
   "bounds HTTP %i retries with exponential jitter",
   async (status) => {
     const { client, sleep, budget } = setup(

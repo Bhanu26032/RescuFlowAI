@@ -126,7 +126,7 @@ export class Tms {
           pause = retryAfter(res.headers.get("Retry-After"), now()) || 1000;
           await this.budget.pause(this.hash, pause);
           failure = new Fault("throttled", code);
-        } else if ([408, 500, 502, 503, 504].includes(code))
+        } else if (code === 408 || (code >= 500 && code <= 599))
           failure = new Fault("transient", code);
         else
           throw new Fault(
