@@ -1,0 +1,26 @@
+{
+  "name": "rescueflow-ai",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run tests/unit tests/integration",
+    "e2e": "playwright test",
+    "dataset": "node scripts/inspect.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3", "react": "^19.2.0", "react-dom": "^19.2.0",
+    "zod": "^4", "server-only": "0.0.1", "lucide-react": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^24", "@types/react": "^19", "@types/react-dom": "^19",
+    "@playwright/test": "^1.55.0", "vitest": "^5", "typescript": "~5.9.3",
+    "tailwindcss": "^4", "@tailwindcss/postcss": "^4", "postcss": "^8",
+    "eslint": "^9", "eslint-config-next": "16.5.3"
+  }
+}
