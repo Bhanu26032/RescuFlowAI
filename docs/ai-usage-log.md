@@ -1,5 +1,7 @@
 # AI development record
 
+Milestone 2 acceptance — Codex reviewed source, tightened handling of ambiguous shipment conflicts and added tests for bulk persistence, database constraints, separate connection pools, credential isolation, payload protection and actual PostgreSQL and Node restarts. The TMS remained simulated. No dependencies were reinstalled.
+
 Milestone 2 follow-up — the participant supplied the official browser text. Codex preserved it, repeated a status-only connectivity check, broadened normal retries to all 5xx responses, added request tests and reran verification. No live response schema was inferred.
 
 21 December 2026 · Milestone 2. Codex inspected the repository, checked official DNS, added pg, authored the transport, migration, polling and action executor, generated synthetic fixtures and tested against isolated native PostgreSQL. Codex fixed a retry test assertion and injected clock type, forced transaction rollback after simulated remote success and separated uncertain replay from ordinary submit. No live TMS schemas observed. Participant review remains necessary.

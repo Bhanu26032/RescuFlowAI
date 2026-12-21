@@ -53,10 +53,10 @@ run(
   "-w",
   "start",
 );
-try {
+function suite(file) {
   execFileSync(
     process.execPath,
-    ["node_modules/vitest/vitest.mjs", "run", "tests/postgres"],
+    ["node_modules/vitest/vitest.mjs", "run", file],
     {
       stdio: "inherit",
       windowsHide: true,
@@ -64,9 +64,27 @@ try {
         ...process.env,
         RESCUE_TEST_PORT: String(port),
         RESCUE_TEST_PASSWORD: password,
+        RESCUE_FIXTURE_SEED: seed,
       },
     },
   );
+}
+const seed = randomBytes(32).toString("hex");
+try {
+  suite("tests/postgres/ledger.test.ts");
+  // Reopen the same data directory, then run a fresh application process.
+  run(
+    "pg_ctl",
+    "-D",
+    data,
+    "-l",
+    join(dir, "server.log"),
+    "-m",
+    "fast",
+    "-w",
+    "restart",
+  );
+  suite("tests/postgres/restart.test.ts");
 } finally {
   run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop");
 }

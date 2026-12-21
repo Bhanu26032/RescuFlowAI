@@ -1,5 +1,7 @@
 # 21 December 2026
 
+[Final Milestone 2 review](milestone-2-acceptance.md) passed 68 local tests including an actual PostgreSQL and Node restart. Live acceptance remains blocked in Codex. No Milestone 3 work started.
+
 Milestone 1 accepted. Milestone 2 partially complete. See [plan](roadmap.md), [tests](test-report.md), [database setup](database.md) and [sandbox log](tms-contract.md).
 
 - Implemented and locally verified — migration on PostgreSQL 17.12, atomic claims, shared pacing, rollback, checkpoint recovery, scoped timelines and suppression.

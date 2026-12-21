@@ -64,6 +64,32 @@ it("does not claim an asynchronous acknowledgement is final", async () => {
   ).rejects.toThrow("response");
 });
 const hook = async () => {};
+it("isolates bearer headers and budgets across concurrent clients", async () => {
+  const budget = {
+    reserve: vi.fn(async () => 0),
+    pause: vi.fn(async () => {}),
+  };
+  const clients = [randomUUID(), randomUUID()].map((key) => {
+    const transport = vi.fn<typeof fetch>(async () => ok());
+    const client = new Tms(key, budget, transport);
+    return { client, transport, key };
+  });
+  await Promise.all(clients.map(({ client }) => client.shipment("A")));
+  for (const { client, transport, key } of clients) {
+    const header = new Headers(transport.mock.calls[0][1]?.headers);
+    expect(header.get("Authorization") === "Bearer " + key).toBe(true);
+    expect(client.hash === key).toBe(false);
+    expect(budget.reserve).toHaveBeenCalledWith(client.hash);
+  }
+  expect(clients[0].client.hash).not.toBe(clients[1].client.hash);
+});
+it("bounds network failures and discards transport error details", async () => {
+  const { client, budget } = setup(async () => {
+    throw Error("fixture-only");
+  });
+  await expect(client.shipment("A")).rejects.toThrow(/^network$/);
+  expect(budget.reserve).toHaveBeenCalledTimes(4);
+});
 it("keeps the exact POST and idempotency key across 5xx and 429", async () => {
   const statuses = [507, 429, 400];
   const call = vi.fn<typeof fetch>(

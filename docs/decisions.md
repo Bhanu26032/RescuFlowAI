@@ -8,6 +8,8 @@
 
 ## Milestone 2 assumptions
 
+- Treat HTTP 409 on a shipment change as inconclusive. The official reference does not specify its meaning. Hold the action for reconciliation and block conflicting changes without automatically retrying the 409.
+
 - The [participant-supplied official reference](reference/tms-api-official.md) governs TMS request behavior. Cover the entire 5xx class for normal requests. Keep single-attempt provisioning until tenant creation deduplication is verified. Record environment-specific reachability separately from response evidence.
 
 - Keep one tenant per stable credential hash until the official tenant identifier and key rotation semantics are known. Key replacement currently creates a different binding. Migrate suppression and ledger state before rotating.

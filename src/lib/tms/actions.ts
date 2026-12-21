@@ -222,9 +222,12 @@ export class Executor {
       });
     } catch (error) {
       const code = error instanceof Fault ? error.code : "storage";
+      // A write conflict alone cannot tell us whether a booking exists.
+      const conflict = error instanceof Fault && error.status === 409;
       const definitive =
         attempts === 0 ||
-        (attempts === 1 &&
+        (!conflict &&
+          attempts === 1 &&
           entry.attempts === 0 &&
           ["auth", "rejected"].includes(code));
       if (definitive && kind !== "opt-out") return finish("FAILED", code);

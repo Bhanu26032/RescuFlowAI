@@ -1,20 +1,12 @@
 import { it, expect, vi, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Pool } from "pg";
+import { pool, restartFixture, testPool } from "./support";
 import { Store, SharedBudget, transaction } from "../../src/lib/db/store";
 import { Executor } from "../../src/lib/tms/actions";
 import { Tms } from "../../src/lib/tms/client";
 import type { Action } from "../../src/lib/tms/schemas";
 vi.mock("server-only", () => ({}));
-if (!process.env.RESCUE_TEST_PORT) throw Error("Run via npm run test:db");
-const pool = new Pool({
-  host: "127.0.0.1",
-  port: Number(process.env.RESCUE_TEST_PORT),
-  user: "rescue_test",
-  password: process.env.RESCUE_TEST_PASSWORD,
-  database: "postgres",
-});
 beforeAll(async () => {
   await pool.query(readFileSync("supabase/migrations/001_tms.sql", "utf8"));
 });
@@ -30,11 +22,103 @@ const item = {
   customer: { phone: "9000000000" },
 };
 const secret = randomUUID();
+it("persists 2000 synthetic NDRs over 40 pages with ordered timelines", async () => {
+  let calls = 0;
+  const client = new Tms(
+    randomUUID(),
+    { reserve: async () => 0, pause: async () => {} },
+    async (url) => {
+      const n = Number(new URL(String(url)).searchParams.get("page"));
+      calls++;
+      const items = Array.from({ length: 50 }, (_, i) => {
+        const seq = (n - 1) * 50 + i;
+        return {
+          awb: "bulk-" + seq,
+          ndr_id: "n-" + seq,
+          reason_code: "COD_NOT_READY",
+        };
+      });
+      return Response.json({ items, next_page: n === 40 ? null : n + 1 });
+    },
+  );
+  const store = await Store.bind(pool, client, secret);
+  expect(await store.poll("open")).toBe(true);
+  expect(await store.poll("open")).toBe(false);
+  expect(calls).toBe(40);
+  const summary = await pool.query(
+    `SELECT count(distinct n.external_id)::int AS ndrs,
+    count(distinct n.shipment_id)::int AS shipments,count(e.id)::int AS events
+    FROM rescue.ndrs n JOIN rescue.shipment_events e USING(tenant_id,shipment_id)
+    WHERE n.tenant_id=$1`,
+    [store.tenant],
+  );
+  expect(summary.rows[0]).toEqual({
+    ndrs: 2000,
+    shipments: 2000,
+    events: 4000,
+  });
+}, 60000);
+it("checks migrated indexes and rejects cross-tenant shipment references", async () => {
+  const tables = await pool.query(
+    "SELECT tablename FROM pg_tables WHERE schemaname='rescue' ORDER BY tablename",
+  );
+  expect(tables.rows.map((x) => x.tablename)).toEqual([
+    "action_ledger",
+    "ndrs",
+    "opt_outs",
+    "rate_limits",
+    "shipment_events",
+    "shipments",
+    "sync_checkpoints",
+    "tenants",
+  ]);
+  const indexes = await pool.query(
+    "SELECT indexdef FROM pg_indexes WHERE schemaname='rescue'",
+  );
+  const definitions = indexes.rows.map((x) => x.indexdef).join("\n");
+  for (const fields of [
+    "(tenant_id, awb)",
+    "(tenant_id, external_id)",
+    "(tenant_id, confirmation)",
+    "(idem)",
+    "(tenant_id, shipment_id, at, id)",
+    "one_active_change",
+  ])
+    expect(definitions).toContain(fields);
+  const a = await fixture(),
+    b = await fixture();
+  await expect(
+    pool.query(
+      `INSERT INTO rescue.ndrs(tenant_id,shipment_id,external_id,reason,status)
+    SELECT $1,id,'cross','COD_NOT_READY','open' FROM rescue.shipments WHERE tenant_id=$2`,
+      [a.store.tenant, b.store.tenant],
+    ),
+  ).rejects.toMatchObject({ code: "23503" });
+});
+it("prepares one uncertain booking for process restart", async () => {
+  await pool.query(
+    "CREATE TABLE public.fixture_bookings(idem uuid PRIMARY KEY,digest text NOT NULL,calls int NOT NULL)",
+  );
+  const store = await restartFixture(true);
+  await store.poll("open");
+  expect(
+    await new Executor(store).submit("restart", randomUUID(), action),
+  ).toBe("UNCERTAIN");
+  expect(
+    (await pool.query("SELECT calls FROM public.fixture_bookings")).rows,
+  ).toEqual([{ calls: 4 }]);
+});
 async function fixture() {
   const key = randomUUID();
   const remote = new Map<string, string>();
   const calls: string[] = [];
-  const mode = { lose: 0, fail: 0, proof: false, service: true };
+  const mode = {
+    lose: 0,
+    fail: 0,
+    proof: false,
+    service: true,
+    conflict: false,
+  };
   const transport: typeof fetch = async (url, init) => {
     if (String(url).includes("/ndr"))
       return Response.json({ items: [item, item], next_page: null });
@@ -43,6 +127,7 @@ async function fixture() {
     if (init?.method === "POST") {
       const idem = new Headers(init.headers).get("Idempotency-Key")!;
       calls.push(idem);
+      if (mode.conflict) return new Response(null, { status: 409 });
       if (mode.fail-- > 0) return new Response(null, { status: 503 });
       if (remote.has(idem) && remote.get(idem) !== init.body)
         throw Error("changed");
@@ -104,9 +189,13 @@ it("uses a real server, rolls back failed transactions", async () => {
     ).rowCount,
   ).toBe(0);
 });
-it("coordinates independent workers and credential pauses in SQL", async () => {
+it("coordinates independent workers and credential pauses in SQL", async ({
+  onTestFinished,
+}) => {
+  const second = testPool();
+  onTestFinished(() => second.end());
   const a = new SharedBudget(pool),
-    b = new SharedBudget(pool);
+    b = new SharedBudget(second);
   const hash = randomUUID();
   const waits = await Promise.all([
     a.reserve(hash),
@@ -160,6 +249,43 @@ it("recovers a transient failure before mutation", async () => {
   expect(await f.send()).toBe("SUCCEEDED");
   expect(f.calls).toHaveLength(2);
   expect(f.remote.size).toBe(1);
+});
+it("holds a conflicting write for reconciliation without automatic retry", async () => {
+  const f = await fixture();
+  f.mode.conflict = true;
+  expect(await f.send()).toBe("UNCERTAIN");
+  expect(await f.send()).toBe("UNCERTAIN");
+  expect(f.calls).toHaveLength(1);
+  expect(f.remote.size).toBe(0);
+  await expect(
+    f.executor.submit(item.awb, randomUUID(), action),
+  ).rejects.toThrow("conflict");
+});
+it("protects addresses and rejects ciphertext under another tenant or confirmation", async () => {
+  const f = await fixture(),
+    other = await fixture();
+  const body = {
+    line1: "12 Synthetic Marker",
+    landmark: "Test Gate",
+    city: "Fixture",
+    pincode: "110001",
+  };
+  expect(await f.send({ kind: "address", body })).toBe("SUCCEEDED");
+  const result = await pool.query(
+    `SELECT a.payload,s.contact,t.credential_hash
+    FROM rescue.action_ledger a JOIN rescue.shipments s ON a.shipment_id=s.id
+    JOIN rescue.tenants t ON t.id=a.tenant_id WHERE a.confirmation=$1`,
+    [f.confirmation],
+  );
+  const { payload, contact, credential_hash } = result.rows[0];
+  expect(payload.includes(body.line1)).toBe(false);
+  expect(contact).toMatch(/^[a-f0-9]{64}$/);
+  expect(credential_hash).toBe(f.store.tms.hash);
+  expect(JSON.stringify(await f.store.timeline(item.awb))).not.toContain(
+    body.line1,
+  );
+  expect(() => other.store.recover(payload, f.confirmation)).toThrow("storage");
+  expect(() => f.store.recover(payload, randomUUID())).toThrow("storage");
 });
 it("retries a lost response using one persisted key", async () => {
   const f = await fixture();

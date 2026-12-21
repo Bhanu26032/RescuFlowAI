@@ -2,6 +2,10 @@
 
 ## Milestone 2
 
+### Final acceptance review
+
+[Consolidated evidence by requirement](milestone-2-acceptance.md). All 68 checks passed. Vitest 48, real PostgreSQL 17.12 before restart 17 and after restart 1, Edge 2. Type checking, lint and build passed. The bulk test persisted 2,000 shipments and NDRs plus 4,000 events. PostgreSQL restarted on the same data directory before a new Node process replayed one simulated booking. The official host remained unresolved in Codex. Earlier totals below are historical.
+
 ### Official reference follow-up
 
 The participant accessed the documentation in a browser. Codex repeated GET / and received curl exit 6 before HTTP. No authenticated integration was exercised. The offline lockfile dry run, typecheck, lint and production build passed. Vitest passed 46/46, native PostgreSQL 17.12 passed 12/12 and Edge passed 2/2, totaling 60/60. New synthetic cases cover 501, 507 and 599, preservation of the write body and key across 507 then 429, and separate open, closed and AWB request URLs. The two new request tests use failure responses only.
