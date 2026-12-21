@@ -1,6 +1,10 @@
 # Architecture
 
-The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. Customer and console interfaces remain planned. Nothing is deployed.
+The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. The customer interface is local. The operations console remains planned. Nothing is deployed.
+
+## Milestone 6
+
+The public Next landing page and static chat shell contain no shipment records. The client exchanges an invitation with /api/customer, reads scoped snapshots and posts versioned turns. The server passes requests to the same Agent and Conversations services as evaluation. Browser state is disposable. PostgreSQL owns message order, suppression, current proposals and outcomes. [Customer architecture and limitations](docs/customer.md) cover the local transport harness and trust boundaries.
 
 ## Milestone 5
 

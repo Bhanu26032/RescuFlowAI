@@ -1,5 +1,9 @@
 # Persistent conversation services
 
+## Milestone 6
+
+[Customer HTTP access](customer.md) exchanges one Accounts invitation for a browser session. The locked receive path compares a conversation version and current proposal proof before ordinary customer turns. Help escalates, change withdraws the proposal and STOP retains priority. Customer messages use the existing encrypted history and sequence numbers.
+
 ## What is available
 
 The shared agent serves the gated evaluator and worker. Customer links and operator UI are pending. The ten new tables are defined in [002](../supabase/migrations/002_conversations_jobs.sql). See [worker operation](worker.md) and [database setup](database.md).

@@ -9,5 +9,5 @@
     "incremental": false,
     "plugins": []
   },
-  "include": ["src/lib/jobs/worker.ts"]
+  "include": ["src/lib/jobs/worker.ts", "src/lib/customer/http.ts"]
 }

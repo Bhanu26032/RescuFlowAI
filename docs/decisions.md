@@ -1,5 +1,9 @@
 # Foundation decisions
 
+## Milestone 6
+
+Use a capability fragment to omit the token from request paths, rotate it into a short scoped cookie and poll ordered messages with bounded backoff. Reuse existing token, state, budget and ledger tables. Separate the local demonstration by database, process and network binding. See [trade-offs](customer.md).
+
 ## Milestone 5
 
 Use a new migration for database-enforced action identity and shared ingress throttling. Permit scoped local address review and restrict time-specific consent to reattempts. Keep conflict evidence uncertain. Enrich the existing shipment trail instead of copying an event stream. Count replies as contact and explicitly separate unknown outcomes. Use an outcome-stratified grouped partition, including all silence in one group. See [operational assumptions](hardening.md).

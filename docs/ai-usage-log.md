@@ -1,5 +1,9 @@
 # AI development record
 
+## Milestone 6
+
+21 December 2026. Codex built the interface, original courier SVG, session exchange, isolated local database setup and test harness. Codex ran Edge and PostgreSQL checks, inspected synthetic screenshots and corrected fragment navigation and reconnect tests. Runtime AI responses in the harness used controlled decisions. No paid inference. Participant code and native language review remain open.
+
 Milestone 5 - Codex audited the accepted backend, implemented ledger protection, server queries, request controls, privacy-safe interpretation changes and local synthetic tests. A regression identified a comma after an alphanumeric flat number that the joined address parser rejected. Codex corrected it. No genuine provider or sandbox mutation.
 
 21 December 2026 - Milestone 4. Codex inspected policy and aggregates, added the OpenAI SDK, authored the privacy projection, multilingual copy, structured planner, evaluator, migration and tests. Fixed a Vitest route import and expanded explicit opt-outs using local category counts. Isolated SDK transports and PostgreSQL only. No runtime AI accuracy or genuine TMS claim. Participant must review wording and implementation.

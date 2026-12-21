@@ -112,6 +112,46 @@ export class Accounts {
     );
     return raw;
   }
+  // Rotate once under the row lock. A session cookie never serves as a new invitation.
+  async exchange(raw: string) {
+    const next = token(),
+      s = this.store;
+    return transaction(s.pool, async (db) => {
+      const r = await db.query(
+        `UPDATE rescue.customer_tokens SET revoked_at=clock_timestamp()
+        WHERE tenant_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires>clock_timestamp()
+        RETURNING conversation_id,expires`,
+        [s.tenant, digest(raw)],
+      );
+      if (!r.rowCount) throw new Fault("auth");
+      const row = r.rows[0];
+      await db.query(
+        `INSERT INTO rescue.customer_tokens(tenant_id,conversation_id,digest,expires)
+       VALUES ($1,$2,$3,least($4::timestamptz,clock_timestamp()+interval '1 hour'))`,
+        [
+          s.tenant,
+          row.conversation_id,
+          digest(this.sessionToken(next)),
+          row.expires,
+        ],
+      );
+      return next;
+    });
+  }
+  sessionToken(raw: string) {
+    return Buffer.from(this.store.digest("browser:" + raw), "hex").toString(
+      "base64url",
+    );
+  }
+  async scoped(raw: string) {
+    const s = this.store;
+    const r = await s.pool.query(
+      "SELECT conversation_id FROM rescue.customer_tokens WHERE tenant_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires>clock_timestamp()",
+      [s.tenant, digest(raw)],
+    );
+    if (!r.rowCount) throw new Fault("auth");
+    return r.rows[0].conversation_id as string;
+  }
   async customer(db: PoolClient, id: string, raw: string) {
     if (
       !(

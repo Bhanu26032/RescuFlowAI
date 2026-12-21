@@ -15,6 +15,7 @@ import { initialize, history } from "../../src/lib/conversations/records";
 import { Tms } from "../../src/lib/tms/client";
 import { pool } from "./support";
 import { sample } from "../decisions";
+import { customer } from "../../src/lib/customer/http";
 import { POST as start } from "../../src/app/api/eval/conversations/route";
 import { POST as post } from "../../src/app/api/eval/conversations/[id]/messages/route";
 vi.mock("server-only", () => ({}));
@@ -154,6 +155,97 @@ async function setup() {
     history: () => history(agent.service.accounts, id, { customer: token }),
   };
 }
+const site = "https://rescue.test";
+function browser(agent: Agent, data?: unknown, cookie = "", origin = site) {
+  return customer(
+    new Request(site + "/api/customer", {
+      headers: {
+        "x-rescue-chat": "1",
+        origin,
+        cookie,
+        "Content-Type": "application/json",
+      },
+      method: data ? "POST" : "GET",
+      body: data ? JSON.stringify(data) : undefined,
+    }),
+    agent,
+    site,
+  );
+}
+it("rotates once, binds HTTPS session to one tenant, hides shipment and blocks replay", async () => {
+  const f = await setup(),
+    second = await setup();
+  const invite = { invite: f.token };
+  expect((await browser(second.agent, invite)).status).toBe(401);
+  expect(
+    (await browser(f.agent, invite, "", "https://other.test")).status,
+  ).toBe(403);
+  const res = await browser(f.agent, invite);
+  expect(res.status).toBe(200);
+  const raw = res.headers.get("set-cookie")!;
+  expect(
+    raw.startsWith("__Host-rf=") &&
+      ["Secure", "SameSite=Strict", "HttpOnly", "Path=/"].every((x) =>
+        raw.includes(x),
+      ),
+  ).toBe(true);
+  const cookie = raw.split(";")[0];
+  expect((await browser(f.agent, invite)).status).toBe(401);
+  expect((await browser(second.agent, undefined, cookie)).status).toBe(401);
+  const read = await browser(f.agent, undefined, cookie);
+  expect(read.headers.get("cache-control")).toContain("no-store");
+  expect(read.headers.get("referrer-policy")).toBe("no-referrer");
+  const view = await read.json();
+  expect(JSON.stringify(view).includes(ndr.awb)).toBe(false);
+  const data = {
+    request: randomUUID(),
+    version: view.version,
+    thread: view.thread,
+    command: "help",
+    proposal: null,
+  };
+  expect(
+    (await browser(f.agent, { ...data, thread: "a".repeat(64) }, cookie))
+      .status,
+  ).toBe(401);
+  expect(
+    (await browser(f.agent, { ...data, command: "confirm" }, cookie)).status,
+  ).toBe(409);
+  expect((await browser(f.agent, data, cookie)).status).toBe(200);
+  expect((await browser(f.agent, data, cookie)).status).toBe(200);
+  expect(
+    (await (await browser(f.agent, undefined, cookie)).json()).messages,
+  ).toHaveLength(1);
+});
+it("caps chat body, message length and sends while allowing STOP", async () => {
+  const f = await setup();
+  const res = await browser(f.agent, { invite: f.token });
+  const cookie = res.headers.get("set-cookie")!.split(";")[0];
+  const v = await (await browser(f.agent, undefined, cookie)).json();
+  const body = {
+    request: randomUUID(),
+    version: v.version,
+    command: "text",
+    thread: v.thread,
+    proposal: null,
+  };
+  expect(
+    (await browser(f.agent, { ...body, text: "x".repeat(33000) }, cookie))
+      .status,
+  ).toBe(413);
+  expect(
+    (await browser(f.agent, { ...body, text: "x".repeat(4001) }, cookie))
+      .status,
+  ).toBe(400);
+  for (let i = 0; i < 25; i++) {
+    const r = await browser(f.agent, { ...body, command: "confirm" }, cookie);
+    expect(r.status).toBe(i === 24 ? 429 : 409);
+  }
+  expect(
+    (await browser(f.agent, { ...body, command: "stop" }, cookie)).status,
+  ).toBe(200);
+  expect((await f.state()).state).toBe("OPTED_OUT");
+});
 it("reactivates eligible jobs and sends one reminder then escalates", async () => {
   const f = await setup();
   await new Agent(f.s, undefined, f.clock).jobs.step(false);

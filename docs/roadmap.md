@@ -16,5 +16,7 @@
 - [x] 5a Harden ledger evidence, privacy, natural corrections and confirmations.
 - [x] 5b Add scoped operator queries, metrics, bounded evaluator requests and smoke tooling.
 - [x] 5c Verify workflow races, recovery, latency, fresh migrations and regressions.
-- [ ] Later build customer and console interfaces, evaluate all samples and review cost.
-- [ ] 6 Review compliance, public hosting and final walkthrough with participant approval.
+- [x] 6a Exchange customer invitations, scope requests and bind controls to current proposals.
+- [x] 6b Build localized customer chat and landing page, prepare isolated persistent local demonstration.
+- [x] 6c Verify workflows, mobile layouts, accessibility, privacy and all regression checks.
+- [ ] Later build console, evaluate all samples and review cost, compliance and hosting with participant approval.

@@ -1,5 +1,9 @@
 # Requirements register
 
+## Milestone 6
+
+Customer access now uses [private chat](customer.md) for reason-specific assistance, review, confirmation, support and STOP. The evaluator endpoints, request bodies and success responses remain unchanged. Live TMS and provider evidence remain open.
+
 The supplied Round 2 brief, local pilot README, client brief and kickoff transcript govern this project. See [traceability](traceability-matrix.md) for individual obligations, [discovery](discovery.md) for measurement and [TMS contract](tms-contract.md) for all paths and payload fields. Cover every reason in [dataset analysis](dataset-analysis.md).
 
 ## Evaluator interface to preserve (implemented locally)

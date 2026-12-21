@@ -1,5 +1,20 @@
 # Local verification · 21 December 2026
 
+## Milestone 6
+
+209 passing automated cases on Windows. npm run typecheck, npm run lint, worker:build and npm run build passed. Next built /, /chat, /api/customer, health and both exact evaluator routes.
+
+| Command | Passed | Evidence |
+| --- | ---: | --- |
+| npm test | 102 | Existing unit and integration coverage, including IST calendar and invalid dates |
+| npm run test:db | 89 | Disposable PostgreSQL 17.12. Ledger 17, conversations 29 including worker process, agent and evaluator 41 including two browser API cases, restart 2 |
+| npm run e2e | 3 | Edge landing at 375 and 1280, anonymous Next customer API denial and no-store |
+| npm run test:chat | 15 | Edge production UI with isolated transport harness and persistent local PostgreSQL. See tests/customer/chat.spec.ts |
+
+Customer cases cover all five reasons and four languages, missing and expired session, takeover, STOP, closure, reconnection, literal markup, keyboard input, language change during review, pincode rejection and outage, uncertain action, stale proposal, duplicate click, session replacement and 320/375/390/768/1280 layouts. Inspected synthetic screen captures including desktop and mobile layouts. No clipping observed on inspected screens. No independent screen reader or native language certification. Color environment warnings from the browser runner were nonfatal.
+
+Separately stopped and restarted the persistent cluster. Both reads showed 34 demo conversations, 76 messages, 9 ledger actions and 271 events. All four counts stayed zero in rf_app. Later test runs add synthetic records. The staged-file inspection found no exact pilot matches among checked values of eight or more characters. Three credential-pattern hits in scripts/local-db.mjs were variable assignment templates using runtime values. This is a targeted check with no general leak-free guarantee. [Demo and review](customer.md).
+
 ## Milestone 5
 
 Final Windows run passed 191 tests, retaining the 149 baseline cases. TypeScript, ESLint, standalone worker compilation, Next production build with both evaluator paths and Edge regressions passed. The browser harness reported only a color setting warning.

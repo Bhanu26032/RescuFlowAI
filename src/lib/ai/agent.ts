@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { Store, transaction, event } from "../db/store";
-import { Conversations } from "../conversations/service";
+import { Conversations, type CustomerView } from "../conversations/service";
 import {
   allowed,
   lock,
@@ -321,9 +321,17 @@ export class Agent {
     token: string,
     text: string,
     request: string = randomUUID(),
+    view?: CustomerView,
   ): Promise<string[]> {
     const s = this.store;
-    const turn = await this.service.receive(id, token, request, text, true);
+    const turn = await this.service.receive(
+      id,
+      token,
+      request,
+      text,
+      true,
+      view,
+    );
     if (!turn) {
       // A duplicate STOP can recover unfinished synchronization without a second receipt.
       if (explicitStop(text)) {

@@ -1,5 +1,21 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  devIndicators: false,
+  async headers() {
+    return ["/chat/:path*", "/api/customer/:path*"].map((source) => ({
+      source,
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "X-Frame-Options", value: "DENY" },
+        {
+          key: "Content-Security-Policy",
+          value:
+            "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+        },
+      ],
+    }));
+  },
   logging: { incomingRequests: { ignore: [/^\/api\/eval\//] } },
 };
 export default config;

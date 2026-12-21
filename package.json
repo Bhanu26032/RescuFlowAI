@@ -6,6 +6,9 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "local:db": "node scripts/local-db.mjs",
+    "demo": "npm run worker:build && node --conditions=react-server scripts/demo.mjs",
+    "test:chat": "playwright test --config=playwright.chat.config.ts",
     "smoke:ai": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/smoke.mjs",
     "worker:build": "tsc -p tsconfig.worker.json",
     "worker": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local dist/jobs/worker.js",

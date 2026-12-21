@@ -1,5 +1,9 @@
 # Submission checklist
 
+## Milestone 6
+
+[Private customer chat](customer.md) runs locally with single-use invitations. Keep screenshots, launcher and local secrets out of Git. Review HTTPS origin, proxy redaction, retention, operator onboarding, user consent, native copy and invitation delivery before any public use. No WhatsApp affiliation, customer contact, live write or paid evaluation.
+
 Milestone 4 adds a disabled-by-default evaluator. Before exposure, disable request body and capability path logs at every proxy, verify provider retention, throttle paid requests, inspect expired-credential deletion and test with dedicated synthetic shipments only. No pilot transcripts belong in external requests.
 
 Milestone 3 added backend access controls only. Test credentials are ephemeral and synthetic. No judge login is active. Before exposing routes, verify least-privilege roles, authentication throttling, CSRF, secure cookies, token removal from logs, retention cleanup for each tenant, AI redaction and multilingual prohibition checks. Provide judges access through a dedicated temporary demo tenant, with private credentials delivered outside Git. No RLS or deployment claim.

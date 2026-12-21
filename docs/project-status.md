@@ -1,5 +1,9 @@
 # 21 December 2026
 
+## Milestone 6
+
+[Customer chat, demo, verification and limitations](customer.md) are available locally. All 209 tests passed. See [verification](test-report.md). Persistent application and demo databases are separate. Real provider access, TMS DNS and authenticated schemas, operator console, production hosting and full evaluation remain open.
+
 ## Milestone 5 local backend acceptance
 
 191 passing checks on the existing workspace. Four migrations and 20 application tables on PostgreSQL 17.12. [Audit and operational boundaries](hardening.md) cover verified local flows, timeline, metrics, request controls and smoke readiness. No genuine inference, live TMS, dashboard, deployment or publication.

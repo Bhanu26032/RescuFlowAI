@@ -1,10 +1,14 @@
 # RescueFlow AI
 
-India AI Open Round 2 · Forward Deployed Engineer, Build track. A development foundation for multilingual failed-delivery rescue at Dellivery.
+India AI Open Round 2 · Forward Deployed Engineer, Build track. A local customer chat and backend for multilingual failed-delivery rescue at Dellivery.
 
 ## Run locally
 
-Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. To serve an optimized build run `npm run build` then `npm start`. No account or test login exists yet.
+Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. To serve an optimized build run `npm run build` then `npm start`. Customer access requires a scoped invitation.
+
+## Milestone 6 customer demo
+
+See [private chat and demo instructions](docs/customer.md). With PostgreSQL binaries available, run `npm run local:db`, `npm run build` and `npm run demo`. Open the ignored private/local-rescue-v1/open.html launcher. External decisions and TMS responses are simulated only in this separate local process. Stop it before running `npm run test:chat`.
 
 ## Environment
 

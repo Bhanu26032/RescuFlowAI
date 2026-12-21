@@ -1,0 +1,33 @@
+import { customer, reply } from "../../../lib/customer/http";
+import { Agent } from "../../../lib/ai/agent";
+import { configured } from "../../../lib/ai/provider";
+import { getFoundation } from "../../../lib/config/server";
+import { openDatabase, connectTenant, type Store } from "../../../lib/db/store";
+let tenant: Promise<Store> | undefined;
+let pool: ReturnType<typeof openDatabase> | undefined;
+async function handle(req: Request) {
+  if (
+    !/(?:^|;\s*)(?:__Host-rf|rf-local)=/.test(
+      req.headers.get("cookie") ?? "",
+    ) &&
+    req.method === "GET"
+  )
+    return reply({}, 401);
+  try {
+    const config = getFoundation();
+    if (!config.success) return reply({}, 503);
+    pool ??= openDatabase();
+    tenant ??= connectTenant(pool).catch((e) => {
+      tenant = undefined;
+      throw e;
+    });
+    return customer(
+      req,
+      new Agent(await tenant, configured()),
+      new URL(config.data.APP_BASE_URL).origin,
+    );
+  } catch {
+    return reply({}, 503);
+  }
+}
+export { handle as GET, handle as POST };

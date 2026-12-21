@@ -27,6 +27,11 @@ import {
   suppressed,
 } from "./records";
 import type { Conversation } from "./records";
+export type CustomerView = {
+  version: number;
+  proposal: string | null;
+  command?: "help" | "change" | "confirm";
+};
 
 // The dispatch gate holds the same conversation lock when recording attempts.
 // Once an attempt exists, leave its outcome to the ledger and reconciliation.
@@ -71,6 +76,7 @@ export class Conversations {
     request: string,
     input: string,
     dialogue = false,
+    view?: CustomerView,
   ) {
     const s = this.store,
       text = checked(content, input);
@@ -121,6 +127,45 @@ export class Conversations {
             );
         }
         return { kind: "opt_out" as const, ref: correlation };
+      }
+      if (view) {
+        const ref =
+          c.state === "AWAITING_CONFIRMATION" && c.confirmation
+            ? s.digest("review:" + c.confirmation)
+            : null;
+        if (
+          view.version !== c.version ||
+          view.proposal !== ref ||
+          ((view.command === "confirm" || view.command === "change") && !ref)
+        )
+          throw new Fault("conflict");
+        if (view.command === "help" || view.command === "change") {
+          await allowed(db, s, c);
+          if (
+            ![
+              "NEW",
+              "AWAITING_REPLY",
+              "AWAITING_CONFIRMATION",
+              "COLLECTING_DETAILS",
+            ].includes(c.state)
+          )
+            throw new Fault("conflict");
+          await append(db, s, c, "customer", request, text, now);
+          c.replied_at = now;
+          if (view.command === "help") {
+            c.escalation = "customer_request";
+            await change(db, s, c, "human_escalation", now, "ESCALATED");
+          } else
+            await change(
+              db,
+              s,
+              c,
+              "proposal_replaced",
+              now,
+              "COLLECTING_DETAILS",
+            );
+          return;
+        }
       }
       const consent =
         dialogue &&

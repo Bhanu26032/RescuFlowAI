@@ -1,5 +1,9 @@
 # PostgreSQL setup
 
+## Milestone 6
+
+Persistent local cluster on loopback port 55472 uses native PostgreSQL 17.12 under private/local-rescue-v1 with owner-only setup and separate restricted logins for rf_app and rf_demo. Both have migrations 001 through 004 and 20 tables. Run npm run local:db to reopen and npm run local:db -- stop to stop. Keep owner.json and both environment files private and backed up securely. app.env is available for authorized local configuration. Do not overwrite existing settings. Real TMS and AI credentials are absent. Disposable test clusters stay separate. See [demo](customer.md).
+
 ## Disposable integration tests
 
 Use Node 24, npm ci and PostgreSQL 17 server binaries (initdb and pg_ctl). The Windows test run used the following local tools under the ignored private directory.
