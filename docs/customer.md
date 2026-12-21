@@ -23,9 +23,11 @@ When the simulation is ready, open **D:\Inida AI Open Hackathon\private\local-re
 | uncertain | Confirm a new slot. The fixture loses the response. No booking success appears |
 | help, stop | Request a person, or use Conversation options → Stop messages. Typed STOP also works |
 
+Open the HTML using a web browser. A source editor will display markup. The complete HTML launcher also links to the [staff login](operations.md). Run npm run demo:refresh and reload the file to invalidate previous demo customer access and create new invitations. Tests now use separate ports and an isolated synthetic tenant.
+
 The operator test uses an authenticated synthetic account and an explicit scripted message from a separate process. No automatic human reply is part of chat. The app records the request when nobody has taken over.
 
-Stop the demo before running `npm.cmd run test:chat`. That command launches its own instance using the production build, claims fresh invitations and captures synthetic PNGs under ignored `private/screenshots/`. The database retains synthetic runs. Keep this directory and its backups private. Stop PostgreSQL separately with `npm.cmd run local:db -- stop` when finished.
+Use `npm.cmd run test:chat`. That command launches its own instance using the production build, claims fresh invitations and captures synthetic PNGs under ignored `private/screenshots/`. The database retains synthetic runs. Keep this directory and its backups private. Stop PostgreSQL separately with `npm.cmd run local:db -- stop` when finished.
 
 ## Trust boundary
 

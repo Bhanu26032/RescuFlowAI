@@ -1,5 +1,9 @@
 # Local verification · 21 December 2026
 
+## Milestone 7
+
+219 tests passed on Windows with Node 24 and PostgreSQL 17.12. Unit and integration 102. Disposable database 94 including ledger 17, conversation and worker 29, agent and evaluator 46, restart 2. Existing browser suite 3. Production UI with isolated transports 20 including customer 15 and operations 5. TypeScript, lint, worker compilation and Next build passed. Edge covered 320, 375, 390, 768, 1280 and 1440 px. See [benchmarks and limitations](operations.md). The login, filtered list, takeover, message exchange, STOP, release, offline recovery, priority, analytics, brands, health and responsive navigation ran against PostgreSQL. Earlier selector and pagination fixture failures were corrected and rerun. Tests also exercised the real file launcher. No genuine AI or TMS test was run.
+
 ## Milestone 6
 
 209 passing automated cases on Windows. npm run typecheck, npm run lint, worker:build and npm run build passed. Next built /, /chat, /api/customer, health and both exact evaluator routes.

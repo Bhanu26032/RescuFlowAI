@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Agent } from "../../src/lib/ai/agent";
 import { Operations } from "../../src/lib/conversations/operations";
+import { desk } from "../../src/lib/ops/http";
+import { listing, filter } from "../../src/lib/ops/queries";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   configured,
@@ -27,6 +29,11 @@ beforeAll(async () => {
   await pool.query(readFileSync("supabase/migrations/003_ai.sql", "utf8"));
   await pool.query(
     readFileSync("supabase/migrations/004_integrity.sql", "utf8"),
+  );
+});
+beforeAll(async () => {
+  await pool.query(
+    readFileSync("supabase/migrations/005_operations.sql", "utf8"),
   );
 });
 afterAll(async () => {
@@ -396,6 +403,184 @@ async function login(f: Awaited<ReturnType<typeof setup>>) {
   await a.provision("operator", pw);
   return a.signIn("operator", pw);
 }
+function opsRequest(s: Store, session: string, body: unknown, origin = site) {
+  return desk(
+    new Request(site + "/api/ops", {
+      method: "POST",
+      headers: {
+        origin,
+        "Content-Type": "application/json",
+        "x-rescue-ops": "1",
+        cookie: "__Host-rf-desk=" + session,
+      },
+      body: JSON.stringify(body),
+    }),
+    s,
+    site,
+  );
+}
+const overview = { command: "view", screen: "overview", filters: {} };
+it("guards the desk against customer, foreign, cross-origin and expired sessions", async () => {
+  const f = await setup(),
+    g = await setup(),
+    session = await login(f);
+  expect((await opsRequest(f.s, f.token, overview)).status).toBe(401);
+  expect((await opsRequest(g.s, session, overview)).status).toBe(401);
+  expect(
+    (await opsRequest(f.s, session, overview, "https://another.test")).status,
+  ).toBe(403);
+  expect(
+    (await opsRequest(f.s, session, { command: "brand", policy: brand }))
+      .status,
+  ).toBe(403);
+  await pool.query(
+    "UPDATE rescue.operator_sessions SET expires=now() WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  expect((await opsRequest(f.s, session, overview)).status).toBe(401);
+});
+it("enforces desk login budgets and private responses", async () => {
+  const f = await setup();
+  for (let i = 0; i < 7; i++) {
+    const res = await opsRequest(f.s, "", {
+      command: "login",
+      login: "missing",
+      password: randomUUID(),
+    });
+    expect(res.status).toBe(i === 6 ? 429 : 401);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+  }
+}, 20000);
+it("measures contact, response, accepted action and downstream delivery separately", async () => {
+  const f = await setup(),
+    session = await login(f);
+  async function stats() {
+    const r = await opsRequest(f.s, session, overview);
+    expect(r.status).toBe(200);
+    return (await r.json()).stats;
+  }
+  await f.agent.complete(f.id, "outreach");
+  expect(await stats()).toMatchObject({
+    contacted: 1,
+    responded: 0,
+    median: null,
+    cost: null,
+    known: 0,
+  });
+  await f.send("tomorrow morning");
+  await f.send("Yes");
+  expect(await stats()).toMatchObject({
+    responded: 1,
+    initiated: 1,
+    rescued: 0,
+    resolved: 1,
+    completed: 0,
+  });
+  await pool.query(
+    "INSERT INTO rescue.shipment_events(tenant_id,shipment_id,event_key,kind,source,at) SELECT tenant_id,shipment_id,'test-delivery','delivery_confirmed','downstream',now()+interval '1 day' FROM rescue.conversations WHERE id=$1",
+    [f.id],
+  );
+  expect(await stats()).toMatchObject({
+    rescued: 1,
+    known: 1,
+    completed: 1,
+    successful: 1,
+  });
+});
+it("audits authorized policy edits, blocks removed actions and protects private history", async () => {
+  const f = await setup(),
+    a = f.agent.service.accounts,
+    pass = randomUUID();
+  await a.provision("lead", pass, "administrator");
+  const admin = await a.signIn("lead", pass);
+  const operator = await login(f);
+  await f.agent.complete(f.id, "outreach");
+  const record = (await f.state()).ndr_id;
+  const detail = { ...overview, screen: "inbox", record };
+  const masked = await (await opsRequest(f.s, operator, detail)).json();
+  expect(masked.detail.messages[0].text).toBe("Private message");
+  expect(
+    (await opsRequest(f.s, operator, { ...detail, reveal: true })).status,
+  ).toBe(400);
+  expect(
+    (await opsRequest(f.s, admin, { ...detail, reveal: true })).status,
+  ).toBe(200);
+  expect(
+    (
+      await opsRequest(f.s, admin, {
+        command: "brand",
+        policy: { ...brand, name: "Default", actions: [] },
+      })
+    ).status,
+  ).toBe(200);
+  await f.send("tomorrow morning");
+  expect((await f.state()).confirmation).toBeNull();
+  expect(
+    (
+      await pool.query(
+        "select kind from rescue.desk_audit where tenant_id=$1",
+        [f.s.tenant],
+      )
+    ).rowCount,
+  ).toBe(2);
+});
+it("paginates and profiles 2000 persistent NDRs with combined filters", async () => {
+  const f = await setup(),
+    session = await login(f);
+  await pool.query(
+    `WITH h AS (INSERT INTO rescue.shipments(tenant_id,awb) SELECT $1,'desk-'||i FROM generate_series(1,2000) i RETURNING *)
+ INSERT INTO rescue.ndrs(tenant_id,shipment_id,external_id,reason,status,brand,preferred)
+ SELECT tenant_id,id,awb,'ADDRESS_ISSUE','open','Scale sample','hi' FROM h`,
+    [f.s.tenant],
+  );
+  const filters = {
+    language: "hi",
+    reason: "ADDRESS_ISSUE",
+    brand: "Scale sample",
+    resolution: "Pending",
+    state: "UNASSIGNED",
+  };
+  const timings: number[] = [],
+    seen = new Set();
+  for (let page = 1; page <= 5; page++) {
+    const start = performance.now();
+    const res = await opsRequest(f.s, session, {
+      ...overview,
+      screen: "shipments",
+      filters: { ...filters, page },
+    });
+    const data = await res.json();
+    timings.push(Math.round(performance.now() - start));
+    expect(res.status).toBe(200);
+    expect(data.rows).toHaveLength(20);
+    for (const r of data.rows) {
+      expect(r.total).toBe(2000);
+      seen.add(r.id);
+    }
+  }
+  expect(seen.size).toBe(100);
+  const sql = listing(f.s.tenant, randomUUID(), filter.parse(filters));
+  const plan = (
+    await pool.query("EXPLAIN (ANALYZE,BUFFERS) " + sql.text, sql.values)
+  ).rows.map((r) => r["QUERY PLAN"] as string);
+  writeFileSync(
+    process.env.RESCUE_TIMINGS! + ".desk",
+    JSON.stringify([
+      timings,
+      plan.filter((l) => /Execution Time|Planning Time/.test(l)),
+      [
+        ...new Set(
+          plan.flatMap(
+            (l) =>
+              l.match(
+                /(?:Index Only Scan|Index Scan|Seq Scan|Hash Join|Nested Loop|Sort Method: \S+)/g,
+              ) ?? [],
+          ),
+        ),
+      ],
+    ]),
+  );
+}, 30000);
 it("enriches ordered events once and scopes review and metrics to the operator tenant", async () => {
   const f = await setup(),
     session = await login(f),

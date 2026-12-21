@@ -1,5 +1,9 @@
 # AI development record
 
+## Milestone 7
+
+21 December 2026. Codex repaired the launcher, rotated customer invitations and verified browser navigation. Codex implemented database queries, audit migration, operator boundary, staff views, scenarios, tests and documentation. The controlled demo used isolated transports. No billable calls or external deployment. Participant review remains necessary.
+
 ## Milestone 6
 
 21 December 2026. Codex built the interface, original courier SVG, session exchange, isolated local database setup and test harness. Codex ran Edge and PostgreSQL checks, inspected synthetic screenshots and corrected fragment navigation and reconnect tests. Runtime AI responses in the harness used controlled decisions. No paid inference. Participant code and native language review remain open.

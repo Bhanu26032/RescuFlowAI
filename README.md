@@ -6,9 +6,13 @@ India AI Open Round 2 · Forward Deployed Engineer, Build track. A local custome
 
 Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. To serve an optimized build run `npm run build` then `npm start`. Customer access requires a scoped invitation.
 
+## Operations command center
+
+Open the [staff guide](docs/operations.md) for login, takeover, metrics and limits. The local demo serves /login and /ops on port 3211. Open private/local-rescue-v1/open.html with a browser. Use the separate private desk.json locally. Never publish either file. Run npm run demo:refresh if private links expire.
+
 ## Milestone 6 customer demo
 
-See [private chat and demo instructions](docs/customer.md). With PostgreSQL binaries available, run `npm run local:db`, `npm run build` and `npm run demo`. Open the ignored private/local-rescue-v1/open.html launcher. External decisions and TMS responses are simulated only in this separate local process. Stop it before running `npm run test:chat`.
+See [private chat and demo instructions](docs/customer.md). With PostgreSQL binaries available, run `npm run local:db`, `npm run build` and `npm run demo`. Open the ignored private/local-rescue-v1/open.html launcher. External decisions and TMS responses are simulated only in this separate local process. Browser tests use a separate tenant and ports. Run `npm run test:chat`.
 
 ## Environment
 

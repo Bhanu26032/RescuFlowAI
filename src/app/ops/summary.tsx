@@ -1,0 +1,220 @@
+import {
+  Package,
+  Send,
+  MessagesSquare,
+  CircleCheck,
+  Clock3,
+  ShieldQuestion,
+  Forward,
+  Truck,
+} from "lucide-react";
+import { type Data, type Series, pretty, date } from "./shared";
+function ratio(a: number, b: number) {
+  return b ? ((a * 100) / b).toFixed(1) + "%" : "—";
+}
+function Bars({
+  items,
+  field = "volume",
+  title,
+}: {
+  items: Series[];
+  field?:
+    "volume" | "contacted" | "responded" | "resolved" | "help" | "uncertain";
+  title: string;
+}) {
+  const max = Math.max(1, ...items.map((i) => i.volume));
+  return (
+    <section className="panel">
+      <h2>{title}</h2>
+      {!items.length && <p>No records in this range.</p>}
+      {items.map((x) => (
+        <div className="barRow" key={x.label}>
+          <span>{x.dimension === "Reason" ? pretty(x.label) : x.label}</span>
+          <b>{x[field]}</b>
+          <div>
+            <i style={{ width: (x[field] / max) * 100 + "%" }} />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+export function Summary({
+  data: d,
+  extended,
+}: {
+  data: Data;
+  extended: boolean;
+}) {
+  const s = d.stats,
+    group = (k: string) => s.series.filter((i) => i.dimension === k),
+    days = group("Day").reverse();
+  const cards = [
+    [Package, "NDR shipments", s.shipments],
+    [Send, "Contacted", s.contacted],
+    [MessagesSquare, "Responded", s.responded],
+    [CircleCheck, "Resolved", s.resolved],
+    [Forward, "Rescue initiated", s.initiated],
+    [Truck, "Confirmed rescued", s.known ? s.rescued : "—"],
+    [ShieldQuestion, "Human assistance", s.help],
+    [Clock3, "Uncertain writes", s.uncertain],
+  ] as const;
+  return (
+    <>
+      <div className="kpis">
+        {cards.map(([Icon, label, value]) => (
+          <section key={label}>
+            <span>
+              <Icon size={17} />
+              {label}
+            </span>
+            <strong>{value}</strong>
+          </section>
+        ))}
+      </div>
+      <div className="panels">
+        <section className="panel">
+          <h2>Delivery recovery</h2>
+          <p>Distinct shipments · selected cohort</p>
+          {[
+            ["Rescue initiation · proxy", ratio(s.initiated, s.shipments)],
+            [
+              "Confirmed rescue rate",
+              s.known ? ratio(s.rescued, s.shipments) : "—",
+            ],
+            ["RTO rate · known outcomes", ratio(s.returned, s.known)],
+            ["Successful reattempts", ratio(s.successful, s.completed)],
+            [
+              "Median resolution",
+              s.median == null ? "—" : Math.round(s.median / 6) / 10 + " min",
+            ],
+            [
+              "Estimated AI cost / rescue",
+              !d.simulation && s.cost && s.rescued
+                ? "$" + (Number(s.cost) / s.rescued).toFixed(4)
+                : "—",
+            ],
+          ].map(([label, value]) => (
+            <div className="fact" key={label}>
+              {label}
+              <b>{value}</b>
+            </div>
+          ))}
+          <p>
+            — Insufficient evidence. {s.known} shipments have downstream
+            evidence. A booking alone does not prove delivery.
+          </p>
+        </section>
+        <Bars items={group("Reason")} title="Failure reasons" />
+        <section className="panel span">
+          <h2>Volume & response</h2>
+          <p>NDR cohorts by day in IST · most recent 30 active days</p>
+          {!days.length && <p>No activity in this range.</p>}
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "Day",
+                    "NDRs",
+                    "Contacted",
+                    "Responded",
+                    "Resolved",
+                    "Help",
+                    "Uncertain",
+                  ].map((t) => (
+                    <th key={t}>{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((day) => (
+                  <tr key={day.label}>
+                    <td>{day.label}</td>
+                    {(
+                      [
+                        "volume",
+                        "contacted",
+                        "responded",
+                        "resolved",
+                        "help",
+                        "uncertain",
+                      ] as const
+                    ).map((k) => (
+                      <td key={k}>
+                        <b>{day[k]}</b>
+                        <meter
+                          min={0}
+                          max={Math.max(...days.map((v) => v.volume))}
+                          value={day[k]}
+                          aria-label={day.label + " " + k}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {extended && (
+          <>
+            <Bars items={group("Outcome")} title="Resolution outcomes" />
+            <Bars
+              items={group("Resolution time")}
+              title="Time from recorded attempt"
+            />
+            <Bars items={group("Language")} title="Languages" />
+            <Bars items={group("Brand")} title="Reports by brand" />
+            <Bars
+              items={group("Brand")}
+              field="resolved"
+              title="Resolved by brand"
+            />
+            <Bars
+              items={group("Brand")}
+              field="responded"
+              title="Replies by brand"
+            />
+          </>
+        )}
+      </div>
+      <p className="note">
+        Four-week targets only · RTO below 24% · reattempt success above 70% ·
+        median resolution under 2 hours. Group charts show up to 30 categories,
+        scaled to the largest report count.
+      </p>
+    </>
+  );
+}
+export function System({ data: d }: { data: Data }) {
+  const h = d.health;
+  return (
+    <>
+      <div className="panels">
+        {Object.entries({
+          Application: "Responding",
+          PostgreSQL: "Connected",
+          Worker: h.running ? "Job leases active" : "Heartbeat unavailable",
+          "Last completed job": date(h.last_job),
+          "Ready jobs": h.pending,
+          "Waiting jobs": h.waiting,
+          "Failed jobs": h.failed,
+          "Last completed feed cycle": date(h.sync),
+          "TMS connectivity": d.simulation ? "Simulation" : "Unverified",
+          "AI provider": h.ai,
+          "Genuine inference": "Unverified",
+          "Reconciliation backlog": h.uncertain,
+        }).map(([key, val]) => (
+          <div className="panel fact" key={key}>
+            {key}
+            <strong>{val}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="note">
+        Database observations only. No external probes are sent.
+      </p>
+    </>
+  );
+}

@@ -349,7 +349,7 @@ export class Conversations {
     await transaction(s.pool, async (db) => {
       const actor = await this.accounts.operator(db, session);
       const c = await lock(db, s, id, version);
-      if (terminal(c.state)) throw new Fault("conflict");
+      await allowed(db, s, c, false);
       const target = assignTo ? uuid(assignTo) : actor.id;
       if (
         actor.role === "operator" &&
@@ -394,6 +394,8 @@ export class Conversations {
         ["EXECUTING_ACTION", "ACTION_UNCERTAIN"].includes(c.state)
       )
         throw new Fault("conflict");
+      await allowed(db, s, c, false);
+      c.escalation = null;
       c.owner = "automation";
       c.operator_id = null;
       await change(
@@ -407,7 +409,13 @@ export class Conversations {
       );
     });
   }
-  async human(id: string, session: string, request: string, input: string) {
+  async human(
+    id: string,
+    session: string,
+    request: string,
+    input: string,
+    version?: number,
+  ) {
     const s = this.store;
     await transaction(s.pool, async (db) => {
       const actor = await this.accounts.operator(db, session);
@@ -416,6 +424,8 @@ export class Conversations {
       await allowed(db, s, c, false);
       const text = safeOutbound(input);
       if (await duplicate(db, s, c, "operator", request, text)) return;
+      if (version !== undefined && version !== c.version)
+        throw new Fault("conflict");
       const now = this.clock();
       await append(db, s, c, "operator", request, text, now);
       await change(db, s, c, "human_message", now, undefined, actor.id);

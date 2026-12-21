@@ -77,6 +77,7 @@ try {
   suite("tests/postgres/ledger.test.ts");
   suite("tests/postgres/conversations.test.ts");
   suite("tests/postgres/agent.test.ts");
+  console.log("Desk list timings and plan",readFileSync(join(dir,"latency.json.desk"),"utf8"));
   console.log("Evaluator route timings (ms)",readFileSync(join(dir,"latency.json"),"utf8"));
   // Reopen the same data directory, then run a fresh application process.
   run(

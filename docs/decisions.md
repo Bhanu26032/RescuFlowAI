@@ -1,5 +1,9 @@
 # Foundation decisions
 
+## Milestone 7
+
+Use a single protected POST boundary to avoid search details in URLs. Reference an NDR by UUID, preserve brand identity, use native HTML meters and CSS bars, poll with bounds, separate operator and customer cookies, and label unknown shipment fields explicitly. Use separate test ports and a new disposable browser tenant so verification cannot spend participant invitations. See [operations](operations.md).
+
 ## Milestone 6
 
 Use a capability fragment to omit the token from request paths, rotate it into a short scoped cookie and poll ordered messages with bounded backoff. Reuse existing token, state, budget and ledger tables. Separate the local demonstration by database, process and network binding. See [trade-offs](customer.md).

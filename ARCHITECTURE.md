@@ -1,6 +1,10 @@
 # Architecture
 
-The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. The customer interface is local. The operations console remains planned. Nothing is deployed.
+The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. Customer chat and the operations console run locally. Nothing is deployed.
+
+## Milestone 7
+
+The staff shell calls the same-origin POST /api/ops boundary. Accounts and Conversations own authentication and mutations. Server-side PostgreSQL queries join authorized NDRs and conversation records with ledger and downstream evidence. A staff cookie is independent of the customer capability. Migration 005 adds audit storage, query indexes and a feed completion timestamp. See [operations](docs/operations.md).
 
 ## Milestone 6
 

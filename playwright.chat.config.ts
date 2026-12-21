@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
-const baseURL = "http://127.0.0.1:3211";
+process.env.RF_BROWSER_TEST = "1";
+const baseURL = "http://127.0.0.1:3221";
 export default defineConfig({
   testDir: "tests/customer",
   workers: 1,

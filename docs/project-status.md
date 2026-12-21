@@ -1,5 +1,9 @@
 # 21 December 2026
 
+## Milestone 7
+
+219 automated cases passed. [Operations](operations.md) and customer chat share PostgreSQL records and run locally on the isolated demo. The launcher was replaced, exposed synthetic credentials for customer access were revoked and fresh private invitations issued. Live TMS, genuine inference, approved spend, hosting, publication, native review and full evaluation remain open.
+
 ## Milestone 6
 
 [Customer chat, demo, verification and limitations](customer.md) are available locally. All 209 tests passed. See [verification](test-report.md). Persistent application and demo databases are separate. Real provider access, TMS DNS and authenticated schemas, operator console, production hosting and full evaluation remain open.

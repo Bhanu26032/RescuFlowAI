@@ -2,7 +2,13 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
   async headers() {
-    return ["/chat/:path*", "/api/customer/:path*"].map((source) => ({
+    return [
+      "/ops/:path*",
+      "/login",
+      "/api/ops",
+      "/chat/:path*",
+      "/api/customer/:path*",
+    ].map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },

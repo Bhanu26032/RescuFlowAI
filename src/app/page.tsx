@@ -15,6 +15,7 @@ export default function Home() {
         <Brand />
         <nav>
           <a href="#how">How it works</a>
+          <a href="/login">Operations</a>
           <a className="outline" href="/chat">
             My chat <ArrowUpRight size={17} />
           </a>

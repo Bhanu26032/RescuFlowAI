@@ -1,5 +1,9 @@
 # Requirements register
 
+## Milestone 7
+
+The operations console, customer chat and business metrics are implemented locally. [Desk definitions](operations.md) distinguish outreach, replies, verified write-back and downstream delivery. Both original evaluator contracts remain independent of operator sessions.
+
 ## Milestone 6
 
 Customer access now uses [private chat](customer.md) for reason-specific assistance, review, confirmation, support and STOP. The evaluator endpoints, request bodies and success responses remain unchanged. Live TMS and provider evidence remain open.
@@ -8,7 +12,7 @@ The supplied Round 2 brief, local pilot README, client brief and kickoff transcr
 
 ## Evaluator interface to preserve (implemented locally)
 
-Development milestone 5 preserves these exact bodies and adds [request limits and evidence review](hardening.md). Development milestone 4 adds the shared agent and gated HTTP handlers. Genuine multilingual and TMS acceptance and the operations console remain open. A successful ledger disposition never counts as a delivery by itself.
+Development milestone 5 preserves these exact bodies and adds [request limits and evidence review](hardening.md). Development milestone 4 adds the shared agent and gated HTTP handlers. Genuine multilingual and TMS acceptance remain open. A successful ledger disposition never counts as a delivery by itself.
 
 The evaluator foundation can encrypt the supplied key against its tenant and conversation and recover it through an expiring opaque reference after restart. The message handler must use only the conversation bound to that reference, redact the handle in request logging and wait for applicable TMS completion. It must not fall back to a project credential.
 

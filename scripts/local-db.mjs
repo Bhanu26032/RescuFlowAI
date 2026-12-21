@@ -125,6 +125,7 @@ export async function localDatabase() {
         ["002_conversations_jobs", "conversations"],
         ["003_ai", "ai_usage"],
         ["004_integrity", "evaluator_limits"],
+        ["005_operations", "desk_audit"],
       ]) {
         if (
           !(await db.query("SELECT to_regclass($1) AS t", ["rescue." + table]))
@@ -144,6 +145,7 @@ export async function localDatabase() {
           "; GRANT DELETE ON rescue.evaluator_credentials,rescue.evaluator_limits TO " +
           database,
       );
+      await db.query("REVOKE UPDATE ON rescue.desk_audit FROM " + database);
       const file = join(base, kind + ".env");
       if (!existsSync(file))
         writeFileSync(

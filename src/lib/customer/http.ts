@@ -34,7 +34,7 @@ export function reply(body: unknown, status = 200) {
     },
   });
 }
-async function read(req: Request) {
+export async function read(req: Request) {
   if (
     req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
     !req.body
@@ -67,7 +67,7 @@ async function read(req: Request) {
     clearTimeout(timer);
   }
 }
-async function permit(s: Store, bucket: string, limit: number) {
+export async function permit(s: Store, bucket: string, limit: number) {
   const r = await s.pool.query(
     `INSERT INTO rescue.evaluator_limits AS l VALUES($1,now(),1)
  ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN l.started<=now()-interval '1 minute' THEN 1 ELSE l.hits+1 END,

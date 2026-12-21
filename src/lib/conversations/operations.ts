@@ -50,7 +50,7 @@ export class Operations {
       ).rows;
     });
   }
-  async timeline(session: string, awb: string) {
+  async timeline(session: string, awb: string,offset=0,limit:number|null=null) {
     const s = this.accounts.store;
     return transaction(s.pool, async (db) => {
       await this.accounts.operator(db, session);
@@ -63,8 +63,8 @@ export class Operations {
  LEFT JOIN rescue.conversations c ON (c.tenant_id,c.shipment_id,c.id)=(e.tenant_id,e.shipment_id,e.correlation)
  LEFT JOIN rescue.conversation_events v ON (v.tenant_id,v.conversation_id)=(c.tenant_id,c.id) AND e.event_key='conversation:'||v.id
  LEFT JOIN rescue.action_ledger a ON (a.tenant_id,a.shipment_id,a.id)=(e.tenant_id,e.shipment_id,e.correlation)
- WHERE h.tenant_id=$1 AND h.awb=$2 ORDER BY e.at,e.id`,
-          [s.tenant, checked(id, awb)],
+ WHERE h.tenant_id=$1 AND h.awb=$2 ORDER BY e.at,e.id OFFSET $3 LIMIT $4`,
+          [s.tenant, checked(id, awb),offset,limit],
         )
       ).rows;
     });

@@ -1,5 +1,9 @@
 # Submission checklist
 
+## Milestone 7
+
+Keep desk.json, invitations, synthetic screenshots and logs private. Staff authorization is tenant-scoped. Message disclosure requires an authorized role or assignment and records an audit row. HTTPS, production provisioning, retention, proxy and permission reviews remain required for public operation. No live performance or savings claim.
+
 ## Milestone 6
 
 [Private customer chat](customer.md) runs locally with single-use invitations. Keep screenshots, launcher and local secrets out of Git. Review HTTPS origin, proxy redaction, retention, operator onboarding, user consent, native copy and invitation delivery before any public use. No WhatsApp affiliation, customer contact, live write or paid evaluation.

@@ -28,7 +28,12 @@ import {
 import { decide, type Provider, type Decision, type Brand } from "./provider";
 import { opening, say, type Lang } from "./copy";
 
-type Plan = { text: string; action?: Action; state?: "ESCALATED" | "CLOSED" };
+type Plan = {
+  check?: string;
+  text: string;
+  action?: Action;
+  state?: "ESCALATED" | "CLOSED";
+};
 export async function plan(
   s: Store,
   b: Brand,
@@ -143,10 +148,13 @@ export async function plan(
         if (!(await s.tms.serviceability(m.pincode)).serviceable) {
           delete m.pincode;
           m.asked = "pincode";
-          return answer("unsupported");
+          return { ...answer("unsupported"), check: "serviceability_rejected" };
         }
       } catch {
-        return answer("unavailable");
+        return {
+          ...answer("unavailable"),
+          check: "serviceability_unavailable",
+        };
       }
     }
     for (const k of ["line1", "landmark", "city", "pincode"] as const)
@@ -387,6 +395,19 @@ export class Agent {
       )
         throw new Fault("conflict");
       current.language = lang;
+      const check =
+        result.action?.kind === "address"
+          ? "serviceability_verified"
+          : result.check;
+      if (check)
+        await event(
+          db,
+          s.tenant,
+          current.shipment_id,
+          check,
+          "conversation:pin:" + id + ":" + request,
+          id,
+        );
       await event(
         db,
         s.tenant,

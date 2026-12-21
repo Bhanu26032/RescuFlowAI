@@ -19,4 +19,7 @@
 - [x] 6a Exchange customer invitations, scope requests and bind controls to current proposals.
 - [x] 6b Build localized customer chat and landing page, prepare isolated persistent local demonstration.
 - [x] 6c Verify workflows, mobile layouts, accessibility, privacy and all regression checks.
-- [ ] Later build console, evaluate all samples and review cost, compliance and hosting with participant approval.
+- [x] 7a Repair launcher, rotate invitations and add operator authentication.
+- [x] 7b Ship operational views, analytics, audit and ownership controls.
+- [x] 7c Verify with PostgreSQL, Edge, performance and privacy checks.
+- [ ] Later evaluate all samples and review cost, compliance and hosting with participant approval.

@@ -1,0 +1,421 @@
+import { useState } from "react";
+import {
+  type Data,
+  type BrandPolicy,
+  date,
+  pretty,
+  ref,
+  langs,
+} from "./shared";
+type Send = (body: Record<string, unknown>) => Promise<boolean>;
+export function Brands({ data, send }: { data: Data; send: Send }) {
+  const admin = data.role === "administrator";
+  return (
+    <div className="panels">
+      {data.brands.map((b) => (
+        <form
+          className="panel"
+          key={b.name + JSON.stringify(b)}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const policy = {
+              ...b,
+              tone: f.get("tone"),
+              opening: f.get("opening"),
+              active: f.has("active"),
+              languages: f.getAll("languages"),
+              actions: f.getAll("actions"),
+            } as BrandPolicy;
+            if (window.confirm("Apply this policy to " + b.name + "?"))
+              await send({ command: "brand", policy });
+          }}
+        >
+          <h2>{b.name}</h2>
+          <fieldset disabled={!admin}>
+            <label>
+              Tone
+              <select name="tone" defaultValue={b.tone}>
+                {["neutral", "warm", "formal"].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Opening
+              <select name="opening" defaultValue={b.opening}>
+                <option>standard</option>
+                <option>brief</option>
+              </select>
+            </label>
+            {(["languages", "actions"] as const).map((k) => (
+              <fieldset key={k}>
+                <legend>{pretty(k)}</legend>
+                {(k === "languages"
+                  ? langs
+                  : ["reattempt", "address", "rto", "payment-mode"]
+                ).map((x) => (
+                  <label className="check" key={x}>
+                    <input
+                      type="checkbox"
+                      name={k}
+                      value={x}
+                      defaultChecked={b[k].includes(x)}
+                    />
+                    {x}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+            <label className="check">
+              <input type="checkbox" name="active" defaultChecked={b.active} />
+              Active
+            </label>
+            {admin && <button className="primary">Save policy</button>}
+          </fieldset>
+        </form>
+      ))}
+      {!data.brands.length && <p>No brands yet.</p>}
+    </div>
+  );
+}
+export function List({
+  data: d,
+  page,
+  setPage,
+  select,
+  inbox,
+}: {
+  data: Data;
+  page: number;
+  setPage: (p: number) => void;
+  select: (id: string) => void;
+  inbox: boolean;
+}) {
+  const total = d.rows[0]?.total;
+  return (
+    <div className="panel listing">
+      {inbox ? (
+        d.rows.map((r) => (
+          <button className="thread" key={r.id} onClick={() => select(r.id)}>
+            <b>
+              {ref(r.awb)} · {r.brand}
+            </b>
+            <span>
+              {pretty(r.state)} · {r.language || "—"}
+            </span>
+            <span>
+              {r.assigned || pretty(r.owner)} ·{" "}
+              {r.sender
+                ? pretty(r.sender) + " message · private"
+                : "No messages"}
+            </span>
+            <small>{date(r.activity)}</small>
+          </button>
+        ))
+      ) : (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Shipment",
+                  "Priority",
+                  "Reason",
+                  "Language",
+                  "Conversation",
+                  "Resolution",
+                  "Owner",
+                  "Last activity · IST",
+                  "Attempt",
+                  "Payment",
+                ].map((k) => (
+                  <th key={k}>{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {d.rows.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <button onClick={() => select(r.id)}>{ref(r.awb)}</button>
+                    <small>{r.brand}</small>
+                  </td>
+                  <td>
+                    {r.issue ? (
+                      <>
+                        <b className={r.priority}>{r.priority}</b>
+                        <small>
+                          {pretty(r.issue)} · {r.age} min
+                        </small>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>{pretty(r.reason)}</td>
+                  <td>{r.language || "—"}</td>
+                  <td>
+                    <span className="pill">{pretty(r.state)}</span>
+                  </td>
+                  <td>{r.resolution}</td>
+                  <td>{r.assigned || pretty(r.owner)}</td>
+                  <td>{date(r.activity)}</td>
+                  <td>—</td>
+                  <td>
+                    {r.action === "payment-mode" && r.execution === "SUCCEEDED"
+                      ? "Prepaid"
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!total && <p>No matching records. Change filters or go back.</p>}
+      <div className="pages">
+        <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+          Previous
+        </button>
+        <span>
+          {page} {total ? "· " + total + " records" : ""}
+        </span>
+        <button
+          disabled={!total || page * 20 >= total}
+          onClick={() => setPage(page + 1)}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+export type Options = {
+  record?: string;
+  reveal: boolean;
+  older: number;
+  events: number;
+};
+export function RecordView({
+  data: d,
+  options: q,
+  update,
+  send,
+  busy,
+}: {
+  data: Data;
+  options: Options;
+  update: (x: Options) => void;
+  send: Send;
+  busy: boolean;
+}) {
+  const r = d.detail,
+    [value, write] = useState("");
+  const done = ["CLOSED", "RESOLVED", "OPTED_OUT"].includes(r.state),
+    blocked = ["ACTION_UNCERTAIN", "EXECUTING_ACTION"].includes(r.state);
+  const action = (command: string, text?: string) =>
+    send({
+      command,
+      text,
+      request: crypto.randomUUID(),
+      conversation: r.conversation,
+      version: r.version,
+    });
+  return (
+    <div className="case">
+      <section className="panel">
+        <span className="pill">{pretty(r.state)}</span>
+        <h2>{r.awb}</h2>
+        <p>
+          {r.brand} · {pretty(r.reason)} · {date(r.origin)} IST
+        </p>
+        <div className="actions">
+          {r.conversation &&
+            !done &&
+            (!r.mine ? (
+              <button
+                disabled={busy || (!!r.assigned && d.role === "operator")}
+                className="primary"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Take ownership? Any pending proposal will be withdrawn.",
+                    )
+                  )
+                    void action("takeover");
+                }}
+              >
+                Take ownership
+              </button>
+            ) : (
+              <>
+                {blocked ? (
+                  r.state === "ACTION_UNCERTAIN" && (
+                    <button
+                      className="outline"
+                      onClick={() => action("evidence")}
+                    >
+                      Request reconciliation
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        if (confirm("Return future replies to automation?"))
+                          void action("release");
+                      }}
+                    >
+                      Release
+                    </button>
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Close without marking the shipment resolved?",
+                          )
+                        )
+                          void action("close");
+                      }}
+                    >
+                      Close conversation
+                    </button>
+                  </>
+                )}
+              </>
+            ))}
+        </div>
+        <details open>
+          <summary>Shipment & decision record</summary>
+          {Object.entries({
+            Owner: r.assigned || r.owner,
+            Language: r.language,
+            "Detected intent": r.intent?.replace("interpreted_", ""),
+            "Requested field": r.asked,
+            Proposal: r.proposal,
+            Confirmation: r.confirmation,
+            Execution: r.execution,
+            Resolution: r.resolution,
+            Review: r.issue,
+            Serviceability: r.checks?.map(pretty).join(", "),
+            Payment:
+              r.action === "payment-mode" && r.execution === "SUCCEEDED"
+                ? "Prepaid"
+                : null,
+            "Courier remark": null,
+            "Attempt number": null,
+          }).map(([label, v]) => (
+            <div className="fact" key={label}>
+              {label}
+              <b>{v || "—"}</b>
+            </div>
+          ))}
+        </details>
+      </section>
+      <section className="panel">
+        <h2>Conversation</h2>
+        {r.conversation && (r.mine || d.role !== "operator") ? (
+          <button
+            className="outline"
+            onClick={() => {
+              if (
+                q.reveal ||
+                confirm(
+                  "View private messages for delivery support? Access is logged.",
+                )
+              )
+                update({ ...q, reveal: !q.reveal });
+            }}
+          >
+            {q.reveal ? "Hide messages" : "Review messages"}
+          </button>
+        ) : (
+          <p>
+            Only the assigned operator or a supervisor can open private
+            messages.
+          </p>
+        )}
+        <div className="transcript" role="log">
+          {r.messages.map((m) => (
+            <article key={m.seq}>
+              <b>{m.sender === "agent" ? "RescueFlow AI" : pretty(m.sender)}</b>{" "}
+              · {date(m.at)}
+              <p dir="auto">{m.text}</p>
+            </article>
+          ))}
+        </div>
+        {(q.older > 0 || r.more) && (
+          <div className="pages">
+            <button
+              disabled={!r.more}
+              onClick={() => update({ ...q, older: q.older + 1 })}
+            >
+              Older
+            </button>
+            <button
+              disabled={!q.older}
+              onClick={() => update({ ...q, older: q.older - 1 })}
+            >
+              Newer
+            </button>
+          </div>
+        )}
+        {r.mine && !done && !blocked && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await action("message", value)) write("");
+            }}
+          >
+            <label>
+              Operator message
+              <textarea
+                value={value}
+                required
+                maxLength={4000}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            <button className="primary" disabled={busy || !value.trim()}>
+              Send reply
+            </button>
+          </form>
+        )}
+      </section>
+      <section className="panel">
+        <h2>Shipment timeline · IST</h2>
+        {!d.events.length && <p>No recorded events.</p>}
+        <ol className="timeline">
+          {d.events.map((e, i) => (
+            <li key={i}>
+              <b>{pretty(e.kind)}</b> {e.action}{" "}
+              {e.new_state && " · " + pretty(e.new_state)}
+              <small>
+                {date(e.at)} · {e.source}
+              </small>
+            </li>
+          ))}
+        </ol>
+        {(d.moreEvents || q.events > 0) && (
+          <div className="pages">
+            <button
+              disabled={!q.events}
+              onClick={() => update({ ...q, events: q.events - 1 })}
+            >
+              Earlier
+            </button>
+            <button
+              disabled={!d.moreEvents}
+              onClick={() => update({ ...q, events: q.events + 1 })}
+            >
+              Later
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

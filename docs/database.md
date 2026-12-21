@@ -1,5 +1,9 @@
 # PostgreSQL setup
 
+## Milestone 7
+
+Migration 005_operations.sql adds desk_audit, four supporting indexes plus the audit index, and completed_at on sync_checkpoints with a trigger on page updates. Both persistent databases now have 21 tables. Native Windows PostgreSQL 17.12 was reused without replacing databases. Runtime roles cannot update audit rows. Run npm run local:db to apply missing migrations. See [operations](operations.md).
+
 ## Milestone 6
 
 Persistent local cluster on loopback port 55472 uses native PostgreSQL 17.12 under private/local-rescue-v1 with owner-only setup and separate restricted logins for rf_app and rf_demo. Both have migrations 001 through 004 and 20 tables. Run npm run local:db to reopen and npm run local:db -- stop to stop. Keep owner.json and both environment files private and backed up securely. app.env is available for authorized local configuration. Do not overwrite existing settings. Real TMS and AI credentials are absent. Disposable test clusters stay separate. See [demo](customer.md).

@@ -41,14 +41,15 @@ export async function editBrand(
   accounts: Accounts,
   session: string,
   input: z.input<typeof brandPolicy>,
+  audit = false,
 ) {
   const policy = checked(brandPolicy, input);
   await transaction(accounts.store.pool, async (db) => {
-    if ((await accounts.operator(db, session)).role !== "administrator")
-      throw new Fault("invalid");
-    await db.query(
+    const actor = await accounts.operator(db, session);
+    if (actor.role !== "administrator") throw new Fault("invalid");
+    const changed = await db.query(
       `INSERT INTO rescue.brands(tenant_id,name,tone,languages,actions,active,opening) VALUES($1,$2,$3,$4,$5,$6,$7)
- ON CONFLICT(tenant_id,name) DO UPDATE SET tone=$3,languages=$4,actions=$5,active=$6,opening=$7`,
+ ON CONFLICT(tenant_id,name) DO UPDATE SET tone=$3,languages=$4,actions=$5,active=$6,opening=$7 RETURNING id`,
       [
         accounts.store.tenant,
         policy.name,
@@ -59,6 +60,11 @@ export async function editBrand(
         policy.opening,
       ],
     );
+    if (audit)
+      await db.query(
+        "INSERT INTO rescue.desk_audit(tenant_id,operator_id,kind,subject,policy) VALUES($1,$2,'brand',$3,$4)",
+        [accounts.store.tenant, actor.id, changed.rows[0].id, policy],
+      );
   });
 }
 export async function policyFor(db: PoolClient, s: Store, id: string) {

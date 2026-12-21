@@ -9,7 +9,7 @@ const shot = async (page: Page, name: string) => {
 };
 async function enter(page: Page, key: string) {
   const url = JSON.parse(
-    readFileSync("private/local-rescue-v1/invites.json", "utf8"),
+    readFileSync("private/browser/invites.json", "utf8"),
   ).links[key];
   await page.goto(url).catch(() => {
     throw Error("Opening chat failed");

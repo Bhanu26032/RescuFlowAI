@@ -287,3 +287,16 @@ button,
     scroll-behavior: auto !important;
   }
 }
+
+@media (max-width: 510px) {
+  .nav {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nav nav {
+    gap: 12px;
+  }
+  .nav nav a {
+    font-size: 13px;
+  }
+}
