@@ -20,7 +20,7 @@ import {
 
 const base = "https://d1koyi9gmfyw6w.cloudfront.net/v1";
 export interface Budget {
-  reserve(hash: string): Promise<number>;
+  reserve(hash: string, feed?: boolean): Promise<number>;
   pause(hash: string, ms: number): Promise<void>;
 }
 export const clock = {
@@ -86,13 +86,17 @@ export class Tms {
       headers,
       body: write ? JSON.stringify(write.body) : undefined,
     };
+    const reserve = () =>
+      path.startsWith("/ndr?status=")
+        ? this.budget.reserve(this.hash, true)
+        : this.budget.reserve(this.hash);
     for (let attempt = 0; ; attempt++) {
       guard();
-      let ms = await this.budget.reserve(this.hash);
+      let ms = await reserve();
       while (ms > 0) {
         await wait(ms);
         guard();
-        ms = await this.budget.reserve(this.hash);
+        ms = await reserve();
       }
       guard();
       write?.check?.();

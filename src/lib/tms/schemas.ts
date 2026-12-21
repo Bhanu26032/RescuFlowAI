@@ -82,11 +82,16 @@ export class Fault extends Error {
 }
 // Provisional envelopes. Only retain fields used by this adapter.
 export const ndr = z.object({
+  brand: z.string().trim().min(1).max(100).optional(),
+  attempted_at: z.iso.datetime({ offset: true }).optional(),
   ndr_id: id,
   awb: id,
   reason_code: reason,
   customer: z
-    .object({ phone: z.string().regex(/^(?:\+?91)?[6-9]\d{9}$/) })
+    .object({
+      phone: z.string().regex(/^(?:\+?91)?[6-9]\d{9}$/),
+      preferred_language: z.enum(["hi", "en", "ta", "hinglish"]).nullish(),
+    })
     .optional(),
 });
 export type Ndr = z.infer<typeof ndr>;

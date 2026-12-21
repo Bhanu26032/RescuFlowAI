@@ -1,11 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { event, Store, transaction } from "../db/store";
 import { type Action, checked, command, Fault, id, validate } from "./schemas";
 
 type State = "PENDING" | "IN_PROGRESS" | "SUCCEEDED" | "UNCERTAIN" | "FAILED";
 type Entry = {
+  conversation_id?: string | null;
   id: string;
   shipment_id: string;
   confirmation: string;
@@ -19,54 +21,68 @@ type Entry = {
   kind: Action["kind"];
 };
 export class Executor {
-  constructor(private store: Store) {}
+  constructor(
+    private store: Store,
+    private authorizeAttempt?: (
+      db: PoolClient,
+      confirmation: string,
+    ) => Promise<void>,
+  ) {}
   // A confirmation belongs to one immutable decision, not to a transport attempt.
   async submit(awb: string, confirmation: string, action: Action) {
+    await transaction(this.store.pool, (db) =>
+      this.prepare(db, awb, confirmation, action),
+    );
+    return this.run(confirmation, false);
+  }
+  async prepare(
+    db: PoolClient,
+    awb: string,
+    confirmation: string,
+    action: Action,
+  ) {
     const s = this.store;
     const parsed = checked(command, action);
     checked(id, awb);
     confirmation = checked(z.uuid(), confirmation).toLowerCase();
     const json = JSON.stringify(parsed);
     const digest = s.digest(awb + ":" + json);
-    await transaction(s.pool, async (db) => {
-      const shipment = await db.query(
-        "SELECT id,contact FROM rescue.shipments WHERE tenant_id=$1 AND awb=$2 FOR UPDATE",
-        [s.tenant, awb],
-      );
-      if (!shipment.rowCount) throw new Fault("invalid");
-      const { id: sid, contact } = shipment.rows[0];
-      const previous = await db.query(
-        "SELECT digest FROM rescue.action_ledger WHERE tenant_id=$1 AND confirmation=$2",
-        [s.tenant, confirmation],
-      );
-      if (previous.rowCount) {
-        if (previous.rows[0].digest !== digest) throw new Fault("conflict");
-        return;
-      }
-      validate(parsed, s.tms.time.now());
-      const record = await db.query(
-        `INSERT INTO rescue.action_ledger(tenant_id,shipment_id,confirmation,kind,payload,digest)
+    const shipment = await db.query(
+      "SELECT id,contact FROM rescue.shipments WHERE tenant_id=$1 AND awb=$2 FOR UPDATE",
+      [s.tenant, awb],
+    );
+    if (!shipment.rowCount) throw new Fault("invalid");
+    const { id: sid, contact } = shipment.rows[0];
+    const previous = await db.query(
+      "SELECT digest FROM rescue.action_ledger WHERE tenant_id=$1 AND confirmation=$2",
+      [s.tenant, confirmation],
+    );
+    if (previous.rowCount) {
+      if (previous.rows[0].digest !== digest) throw new Fault("conflict");
+      return;
+    }
+    validate(parsed, s.tms.time.now());
+    const record = await db.query(
+      `INSERT INTO rescue.action_ledger(tenant_id,shipment_id,confirmation,kind,payload,digest)
  VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-        [
-          s.tenant,
-          sid,
-          confirmation,
-          parsed.kind,
-          s.protect(json, confirmation),
-          digest,
-        ],
+      [
+        s.tenant,
+        sid,
+        confirmation,
+        parsed.kind,
+        s.protect(json, confirmation),
+        digest,
+      ],
+    );
+    const aid = record.rows[0].id;
+    await event(db, s.tenant, sid, "action_requested", aid, aid);
+    if (parsed.kind === "opt-out") {
+      await db.query(
+        "INSERT INTO rescue.opt_outs(tenant_id,contact) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [s.tenant, contact ?? "shipment:" + sid],
       );
-      const aid = record.rows[0].id;
-      await event(db, s.tenant, sid, "action_requested", aid, aid);
-      if (parsed.kind === "opt-out") {
-        await db.query(
-          "INSERT INTO rescue.opt_outs(tenant_id,contact) VALUES($1,$2) ON CONFLICT DO NOTHING",
-          [s.tenant, contact ?? "shipment:" + sid],
-        );
-        await event(db, s.tenant, sid, "opt_out_recorded", aid + ":stop", aid);
-      }
-    });
-    return this.run(confirmation, false);
+      await event(db, s.tenant, sid, "opt_out_recorded", aid + ":stop", aid);
+    }
   }
   async pending() {
     const s = this.store;
@@ -82,10 +98,17 @@ export class Executor {
         ).rows,
     );
   }
-  async resume(confirmation: string): Promise<State> {
-    return this.run(confirmation, true);
+  async resume(
+    confirmation: string,
+    proofOnlyAfterAttempt = false,
+  ): Promise<State> {
+    return this.run(confirmation, true, proofOnlyAfterAttempt);
   }
-  private async run(confirmation: string, recovery: boolean): Promise<State> {
+  private async run(
+    confirmation: string,
+    recovery: boolean,
+    proofOnlyAfterAttempt = false,
+  ): Promise<State> {
     const s = this.store;
     const lease = randomUUID();
     const entry = await transaction(s.pool, async (db) => {
@@ -106,6 +129,9 @@ export class Executor {
         return old.rows[0].state;
       }
       const row = result.rows[0];
+      // Conversation-bound mutations may only run through the job dispatch gate.
+      if (row.conversation_id && !this.authorizeAttempt)
+        throw new Fault("conflict");
       await event(
         db,
         s.tenant,
@@ -130,6 +156,8 @@ export class Executor {
     const args = [s.tenant, aid, lease];
     const record = async (label: string) => {
       await transaction(s.pool, async (db) => {
+        if (label === "attempt" && kind !== "opt-out")
+          await this.authorizeAttempt?.(db, confirmation);
         const result = await db.query(
           `UPDATE rescue.action_ledger SET attempts=attempts+$4,updated_at=now()
  WHERE tenant_id=$1 AND id=$2 AND lease=$3 AND expires>now() RETURNING attempts`,
@@ -206,6 +234,7 @@ export class Executor {
     if (entry.attempts > 0) {
       const prior = await evidence();
       if (prior) return finish("SUCCEEDED", undefined, prior.reference, true);
+      if (proofOnlyAfterAttempt) return finish("UNCERTAIN", "review");
     }
     let attempts = entry.attempts;
     let response;

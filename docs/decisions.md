@@ -1,5 +1,13 @@
 # Foundation decisions
 
+## Milestone 3 additions
+
+- Use PostgreSQL and the existing TypeScript compiler for a standalone worker. Default to two loops, six job claims, 180-second leases and explicit polling opt-in. Limit feed reservations to alternate normal slots. Reconsider throughput with live evidence.
+- Use committed inbox rows as the publication boundary. Wake waiting generation jobs only with an enabled handler. Retain provisional 45-minute reminder and 30-minute escalation delays. Calculate the deadline from attempted time, falling back to discovery when absent.
+- Prefer detected language, then the supplied preference, then English or the first allowed language. Preserve null preference. The ten pilot brands share example defaults. Opening style is an enum to avoid arbitrary instructions.
+- No STOP acknowledgement. Serialize by tenant and protected contact. Pause automation on takeover and discard stale proposals. Withdraw accepted but unattempted writes when details change. Require attributable evidence before resolving ambiguous writes. Never count a confirmed booking as delivered.
+- Development-only provisioning, eight-hour operator sessions, one-hour default customer access and 24-hour evaluator references are engineering defaults. Store encrypted evaluator material because later requests require Bearer authentication. Keep public routes disabled.
+
 - Use Node 24, Next App Router, React 19, TypeScript 5.9 strict and Tailwind 4. Keep ESLint 9 for current plugin compatibility, review its deprecation before release. Native elements and Lucide suffice for this page. Defer service SDKs.
 - Keep application health dynamic and limited to local foundation settings. Fail invalid settings without disclosing values. Parse service settings only when needed.
 - Provisional contact-to-reminder interval 45 minutes, then 30 minutes to escalation, with 5-minute polling. Confirm with the desk and model page volume against quota.

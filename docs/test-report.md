@@ -1,5 +1,24 @@
 # Local verification · 21 December 2026
 
+## Milestone 3
+
+Final commands were npm run typecheck, npm run lint, npm test, npm run test:db (including npm run worker:build), npm run build and npm run e2e with BROWSER_CHANNEL=msedge. TypeScript, ESLint and Next production compilation passed. The existing dependencies were reused. The browser server emitted a color-setting warning only.
+
+| Suite | Passed | Failed |
+|---|---:|---:|
+| Existing unit and health integration | 48 | 0 |
+| Original PostgreSQL ledger | 17 | 0 |
+| Conversations, migration, worker and access | 29 | 0 |
+| After PostgreSQL and Node restart | 2 | 0 |
+| Edge regression at 375 and 1280 px | 2 | 0 |
+| Total | 98 | 0 |
+
+All 68 earlier tests remain. [Conversation tests](../tests/postgres/conversations.test.ts) applied 002 over more than 2,000 synthetic NDRs created by 001 tests and compared shipment, NDR, ledger, timeline and opt-out counts. The original uncertain action also recovered after upgrade. Both migrations on an empty second database produced 18 rescue tables. The compiled worker started with two loops, parked a real queue row without creating a message, accepted IPC shutdown and exited 0. SIGTERM and SIGINT use the same stop flag but were not independently exercised.
+
+The clock advanced through 44 minutes, the 45-minute reminder, lease recovery and 30 more minutes to escalation. Verified exactly two agent inbox rows, cancellation on reply, takeover or STOP, lease replacement during drafting and a reply between claim and publication. Simulated remote tests covered repeated acceptance, changed details, premature resolution rejection, blocked standalone dispatch, in-flight takeover and evidence-only reconciliation. STOP persisted across shipments during simulated outage with no acknowledgement. Brand restrictions, operator role checks, encrypted content, scoped tokens, expiration and revocation passed.
+
+[Restart tests](../tests/postgres/restart.test.ts) reclaimed an expired outreach lease with attempt count two and restored an encrypted evaluator reference after a genuine database restart and fresh Node process. The database was stopped afterward. No live endpoints, production messaging, AI responses or hosted services were tested.
+
 ## Milestone 2
 
 ### Final acceptance review

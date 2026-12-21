@@ -3,11 +3,21 @@ import { z } from "zod";
 const interval = z.coerce.number().int().positive();
 const required = z.string().trim().min(1);
 export const foundation = z.object({
-  APP_BASE_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
-  ENABLE_EVAL_API: z.enum(["true","false"]).default("false").transform(v => v === "true"),
+  APP_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .default("http://localhost:3000"),
+  ENABLE_EVAL_API: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   REMINDER_DELAY_MINUTES: interval.default(45),
   ESCALATION_DELAY_MINUTES: interval.default(30),
   POLL_INTERVAL_SECONDS: interval.default(300),
+  WORKER_CONCURRENCY: interval.max(8).default(2),
+  WORKER_POLLING: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 export const features = {
   tms: z.object({
@@ -16,6 +26,10 @@ export const features = {
   }),
   ai: z.object({ OPENAI_API_KEY: required, OPENAI_MODEL: required }),
   db: z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) }),
-  security: z.object({ APP_ENCRYPTION_KEY: required.min(32), SESSION_SECRET: required.min(32) })
-    .refine(s => s.APP_ENCRYPTION_KEY !== s.SESSION_SECRET),
+  security: z
+    .object({
+      APP_ENCRYPTION_KEY: required.min(32),
+      SESSION_SECRET: required.min(32),
+    })
+    .refine((s) => s.APP_ENCRYPTION_KEY !== s.SESSION_SECRET),
 };

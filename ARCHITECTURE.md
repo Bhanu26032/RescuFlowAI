@@ -1,6 +1,32 @@
 # Architecture
 
-The Next.js foundation, health, configuration, scheduling policy and server-side TMS and persistence libraries exist. The diagram includes planned components. No worker or user-facing integration is running.
+The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The diagram includes planned AI, customer, evaluation and console components. Nothing is deployed.
+
+## Milestone 3 implementation
+
+Migration 002 extends 001 in place. The 18 tables include the eight listed in [Milestone 2 acceptance](docs/milestone-2-acceptance.md) plus brands, conversations, messages, conversation_events, confirmations, scheduled_jobs, operators, operator_sessions, customer_tokens and evaluator_credentials. NDR metadata supplies brand, language and time. Each conversation snapshots the brand association and reason. Operator sessions, customer tokens and evaluator references use digest primary keys. The proposed model below remains a longer-term design.
+
+```mermaid
+flowchart LR
+ Feed[Poll page or trusted webhook lookup] --> N[NDR upsert]
+ N -->|same transaction| Q[(Postgres jobs)]
+ Q --> W[Standalone Node worker]
+ W --> Init[One conversation per NDR]
+ Init --> Q
+ W --> Gate[Publication checks]
+ Gate -->|no provider| Wait[Waiting]
+ Gate -->|authorized| Inbox[(Encrypted inbox)]
+ Inbox --> Q
+ Customer[Scoped inbound service] --> Lock[Contact and conversation locks]
+ Desk[Operator session] --> Lock
+ Lock --> Inbox
+ Lock -->|accept or STOP| L[(Ledger and job)]
+ L --> W
+ W -->|recheck authorization| X[Action executor]
+ X --> T[TMS]
+```
+
+The worker shares PostgreSQL coordination across processes. Per-contact advisory locks serialize publication and suppression. Row versions reject stale decisions. The committed inbox defines publication. Providers must generate content without sending externally. The transaction records the next timer. The ledger and queue have separate leases because a worker failure cannot prove whether a remote write succeeded. One-page poll jobs and a secondary feed cooldown leave quota for higher-priority actions. See [conversation lifecycle](docs/conversations.md) and [worker operations](docs/worker.md).
 
 ```mermaid
 flowchart LR
@@ -54,7 +80,7 @@ Postgres jobs avoid another service but require a worker and lease monitoring. P
 
 ## Implemented Milestone 2 subset
 
-Migration 001 implements eight tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. The ledger itself is the durable action queue. Poll checkpoints are the recurring job state. A separate general scheduler, conversation job table and reserved STOP capacity remain planned.
+Migration 001 implements eight tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. Migration 002 adds the durable queue and prioritizes opt-outs.
 
 src/lib/db/store.ts binds a tenant to one credential fingerprint and scopes parameterized queries. Cross-tenant shipment references are blocked by composite foreign keys. The private schema is for a trusted backend only. Application roles, row-level policies and key rotation have not been deployed. Contact HMACs normalize to the last ten digits. Unknown contacts suppress outreach by default. STOP is stored before HTTP, with a shipment fallback when contact is absent. A later sync can propagate that suppression to the contact. The desk must still handle unmatched identities.
 

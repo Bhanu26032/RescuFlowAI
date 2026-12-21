@@ -1,5 +1,16 @@
 # 21 December 2026
 
+## Milestone 3 local acceptance
+
+- Verified with PostgreSQL 17.12 — 001 upgrade and clean 001 plus 002, 18 tables, encrypted conversations, role and token checks, lease fencing, worker startup and shutdown, persistent evaluator access and restart recovery. All 98 tests passed.
+- Fixture evidence — multilingual preference selection, inbox publication, one reminder, silence escalation, suppression, takeover races, isolated TMS outcomes and evidence checks. The real worker parks generation work.
+- Pending — AI and redaction, UI and sessions over HTTP, evaluator handlers, live operations metrics, deployment and production role review. No real outreach or 30-minute SLA is claimed.
+- Blocked — authenticated TMS verification remains pending after prior Codex DNS failures. No new connection attempt during this milestone.
+
+See [worker](worker.md), [conversations](conversations.md) and [test report](test-report.md).
+
+## Milestone 2 historical status
+
 [Final Milestone 2 review](milestone-2-acceptance.md) passed 68 local tests including an actual PostgreSQL and Node restart. Live acceptance remains blocked in Codex. No Milestone 3 work started.
 
 Milestone 1 accepted. Milestone 2 partially complete. See [plan](roadmap.md), [tests](test-report.md), [database setup](database.md) and [sandbox log](tms-contract.md).

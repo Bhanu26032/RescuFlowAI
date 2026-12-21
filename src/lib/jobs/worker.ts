@@ -1,0 +1,66 @@
+import "server-only";
+import { setTimeout as delay } from "node:timers/promises";
+import { getFoundation } from "../config/server";
+import { openDatabase, connectTenant, transaction } from "../db/store";
+import { seedBrands } from "../conversations/policy";
+import { Handlers } from "./handlers";
+
+async function main() {
+  const config = getFoundation();
+  if (!config.success) throw Error("configuration");
+  const pool = openDatabase();
+  let stopping = false;
+  function stop() {
+    stopping = true;
+  }
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  if (process.send)
+    process.on("message", (message) => {
+      if (message === "shutdown") stop();
+    });
+  try {
+    const s = await connectTenant(pool);
+    const handlers = new Handlers(s);
+    await seedBrands(s);
+    const polling = config.data.WORKER_POLLING;
+    if (polling) await handlers.queue.schedulePolls();
+    async function purge() {
+      await transaction(pool, (db) =>
+        db.query(
+          "DELETE FROM rescue.evaluator_credentials WHERE tenant_id=$1 AND expires<=clock_timestamp()",
+          [s.tenant],
+        ),
+      );
+    }
+    await purge();
+    let cleanup = Date.now() + 3600000;
+    console.info("Worker ready");
+    process.send?.("ready");
+    const loop = async () => {
+      while (!stopping) {
+        try {
+          if (Date.now() >= cleanup) {
+            cleanup = Date.now() + 3600000;
+            await purge();
+          }
+          if (!(await handlers.step(polling))) await delay(500);
+        } catch {
+          console.error("Worker database operation failed");
+          await delay(1000);
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: config.data.WORKER_CONCURRENCY }, loop),
+    );
+  } finally {
+    await pool.end();
+    if (process.connected) process.disconnect();
+  }
+  console.info("Worker stopped");
+}
+main().catch(() => {
+  console.error("Worker startup or shutdown failed");
+  process.exitCode = 1;
+});

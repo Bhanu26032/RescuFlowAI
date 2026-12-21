@@ -1,5 +1,7 @@
 # AI development record
 
+21 December 2026 · Milestone 3. Codex reviewed the accepted project and pilot policy documents, implemented migration 002, server-only conversation and job services, protected credentials and the separate worker. Codex tested on native PostgreSQL, expanded the smoke test to process waiting outreach and verified withdrawal of stale writes, job recovery and publication races. Synthetic transports and isolated draft handlers were used. No model, public endpoint, production delivery, paid service or deployment was enabled. Participant review of code and policy assumptions remains necessary.
+
 Milestone 2 acceptance — Codex reviewed source, tightened handling of ambiguous shipment conflicts and added tests for bulk persistence, database constraints, separate connection pools, credential isolation, payload protection and actual PostgreSQL and Node restarts. The TMS remained simulated. No dependencies were reinstalled.
 
 Milestone 2 follow-up — the participant supplied the official browser text. Codex preserved it, repeated a status-only connectivity check, broadened normal retries to all 5xx responses, added request tests and reran verification. No live response schema was inferred.

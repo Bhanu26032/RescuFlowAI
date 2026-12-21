@@ -53,7 +53,7 @@ export class SharedBudget implements Budget {
     if (!Number.isInteger(rpm) || rpm < 1 || rpm >= 30)
       throw new Fault("invalid");
   }
-  async reserve(hash: string) {
+  async reserve(hash: string, feed = false) {
     return transaction(this.pool, async (db) => {
       await db.query(
         "INSERT INTO rescue.rate_limits(credential_hash) VALUES($1) ON CONFLICT DO NOTHING",
@@ -64,14 +64,18 @@ export class SharedBudget implements Budget {
         [hash],
       );
       const result = await db.query(
-        "SELECT ceil(extract(epoch FROM (available-clock_timestamp()))*1000)::bigint AS wait FROM rescue.rate_limits WHERE credential_hash=$1",
+        feed
+          ? "SELECT ceil(extract(epoch FROM (greatest(available,feed_available)-clock_timestamp()))*1000)::bigint AS wait FROM rescue.rate_limits WHERE credential_hash=$1"
+          : "SELECT ceil(extract(epoch FROM (available-clock_timestamp()))*1000)::bigint AS wait FROM rescue.rate_limits WHERE credential_hash=$1",
         [hash],
       );
       if (!row.rowCount) throw new Fault("storage");
       const wait = Number(result.rows[0].wait);
       if (wait > 0) return wait;
       await db.query(
-        "UPDATE rescue.rate_limits SET available=clock_timestamp()+$2*interval '1 millisecond' WHERE credential_hash=$1",
+        feed
+          ? "UPDATE rescue.rate_limits SET available=clock_timestamp()+$2*interval '1 millisecond',feed_available=clock_timestamp()+$2*interval '2 milliseconds' WHERE credential_hash=$1"
+          : "UPDATE rescue.rate_limits SET available=clock_timestamp()+$2*interval '1 millisecond' WHERE credential_hash=$1",
         [hash, Math.ceil(60000 / this.rpm)],
       );
       return 0;
@@ -80,7 +84,7 @@ export class SharedBudget implements Budget {
   async pause(hash: string, ms: number) {
     await transaction(this.pool, (db) =>
       db.query(
-        "INSERT INTO rescue.rate_limits VALUES($1,clock_timestamp()+$2*interval '1 millisecond') ON CONFLICT(credential_hash) DO UPDATE SET available=greatest(rescue.rate_limits.available,excluded.available)",
+        "INSERT INTO rescue.rate_limits(credential_hash,available) VALUES($1,clock_timestamp()+$2*interval '1 millisecond') ON CONFLICT(credential_hash) DO UPDATE SET available=greatest(rescue.rate_limits.available,excluded.available)",
         [hash, ms],
       ),
     );
@@ -103,7 +107,11 @@ export async function event(
       shipment,
       key,
       kind,
-      correlation ? "executor" : "sync",
+      key.startsWith("conversation:")
+        ? "conversation"
+        : correlation
+          ? "executor"
+          : "sync",
       correlation,
     ],
   );
@@ -140,6 +148,39 @@ export class Store {
     );
     return new Store(pool, tms, result.rows[0].id, secret, interval);
   }
+  // Recover a server-only transport using a scoped opaque evaluator handle.
+  static async evaluator(pool: Pool, handle: string, secret: string) {
+    const { createHash } = await import("node:crypto");
+    const ref = createHash("sha256")
+      .update(checked(z.string().regex(/^[\w-]{43}$/), handle))
+      .digest("hex");
+    if (secret.length < 32) throw new Fault("invalid");
+    return transaction(pool, async (db) => {
+      const row = (
+        await db.query(
+          `SELECT e.*,t.credential_hash FROM rescue.evaluator_credentials e
+        JOIN rescue.tenants t ON t.id=e.tenant_id WHERE e.digest=$1 AND e.expires>clock_timestamp() FOR SHARE`,
+          [ref],
+        )
+      ).rows[0];
+      if (!row) throw new Fault("invalid");
+      const context = "eval:" + row.conversation_id + ":" + ref;
+      const key = checked(
+        z.string(),
+        Store.decrypt(
+          createHmac("sha256", secret).update(row.tenant_id).digest(),
+          row.ciphertext,
+          context,
+        ),
+      );
+      const client = new Tms(key, new SharedBudget(pool));
+      if (client.hash !== row.credential_hash) throw new Fault("invalid");
+      return {
+        store: new Store(pool, client, row.tenant_id, secret, 300),
+        conversationId: row.conversation_id as string,
+      };
+    });
+  }
   digest(text: string) {
     return createHmac("sha256", this.#secret).update(text).digest("hex");
   }
@@ -155,10 +196,17 @@ export class Store {
     ]);
   }
   recover(data: Buffer, confirmation: string): unknown {
+    return Store.decrypt(this.#secret, data, confirmation);
+  }
+  private static decrypt(
+    secret: Buffer,
+    data: Buffer,
+    confirmation: string,
+  ): unknown {
     try {
       const cipher = createDecipheriv(
         "aes-256-gcm",
-        this.#secret,
+        secret,
         data.subarray(0, 12),
       );
       cipher.setAAD(Buffer.from(confirmation));
@@ -201,10 +249,23 @@ export class Store {
     );
     if (!ndr.rowCount) throw new Fault("conflict");
     const row = ndr.rows[0];
+    if (item.brand || item.attempted_at || item.customer?.preferred_language)
+      await db.query(
+        `UPDATE rescue.ndrs SET brand=coalesce(brand,$3),
+        preferred=coalesce(preferred,$4),attempted_at=coalesce(attempted_at,$5)
+        WHERE tenant_id=$1 AND id=$2`,
+        [
+          this.tenant,
+          row.id,
+          item.brand,
+          item.customer?.preferred_language,
+          item.attempted_at,
+        ],
+      );
     await event(db, this.tenant, sid, "ndr_discovered", row.id);
     await event(db, this.tenant, sid, "ndr_synced", row.id + ":" + row.status);
   }
-  async poll(status: "open" | "closed", signal?: AbortSignal) {
+  async poll(status: "open" | "closed", signal?: AbortSignal, onePage = false) {
     const lease = randomUUID();
     const args = [this.tenant, status, lease];
     const claim = await transaction(this.pool, (db) =>
@@ -225,14 +286,15 @@ export class Store {
       await transaction(this.pool, async (db) => {
         const update = await db.query(
           `UPDATE rescue.sync_checkpoints SET page=coalesce($4::int,1),
- lease=CASE WHEN $4 IS NULL THEN NULL ELSE lease END,expires=now()+interval '90 seconds',
+ lease=CASE WHEN $4 IS NULL OR $6 THEN NULL ELSE lease END,expires=now()+interval '90 seconds',
  due=CASE WHEN $4 IS NULL THEN now()+$5*interval '1 second' ELSE now() END
  WHERE tenant_id=$1 AND status=$2 AND lease=$3`,
-          [...args, page.next, this.interval],
+          [...args, page.next, this.interval, onePage],
         );
         if (!update.rowCount) throw new Fault("conflict");
         for (const item of page.items) await this.save(db, item, status);
       });
+      if (onePage) break;
     }
     return true;
   }

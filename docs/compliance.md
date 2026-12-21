@@ -1,5 +1,7 @@
 # Submission checklist
 
+Milestone 3 added backend access controls only. Test credentials are ephemeral and synthetic. No judge login is active. Before exposing routes, verify least-privilege roles, authentication throttling, CSRF, secure cookies, token removal from logs, retention cleanup for each tenant, AI redaction and multilingual prohibition checks. Provide judges access through a dedicated temporary demo tenant, with private credentials delivered outside Git. No RLS or deployment claim.
+
 Milestone 2 review — no publication, external tenant, paid service or public write route. Keep private/ ignored for local PostgreSQL binaries, generated credentials and stopped test clusters. Review backend roles, database backups, suppression continuity across credential changes, production logging and idempotency lifetime before live use. Confirm all real sandbox writes target dedicated synthetic shipments.
 
 - [x] Local Git initialized after 21 December 2026 00:00 IST. Private inputs excluded. No publication.

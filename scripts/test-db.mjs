@@ -72,6 +72,7 @@ function suite(file) {
 const seed = randomBytes(32).toString("hex");
 try {
   suite("tests/postgres/ledger.test.ts");
+  suite("tests/postgres/conversations.test.ts");
   // Reopen the same data directory, then run a fresh application process.
   run(
     "pg_ctl",

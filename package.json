@@ -6,6 +6,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "worker:build": "tsc -p tsconfig.worker.json",
+    "worker": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local dist/jobs/worker.js",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -14,7 +16,7 @@
     "test": "vitest run tests/unit tests/integration",
     "e2e": "playwright test",
     "dataset": "node scripts/inspect.mjs",
-    "test:db": "node scripts/test-db.mjs"
+    "test:db": "npm run worker:build && node scripts/test-db.mjs"
   },
   "dependencies": {
     "lucide-react": "latest",
