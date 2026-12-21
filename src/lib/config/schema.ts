@@ -3,6 +3,8 @@ import { z } from "zod";
 const interval = z.coerce.number().int().positive();
 const required = z.string().trim().min(1);
 export const foundation = z.object({
+  EVAL_HTTP_MS: interval.min(1000).max(180000).default(95000),
+  EVAL_JOB_MS: interval.min(500).max(150000).default(65000),
   APP_BASE_URL: z
     .url({ protocol: /^https?$/ })
     .default("http://localhost:3000"),

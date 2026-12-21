@@ -25,9 +25,14 @@ for (const word of (
   " நான் வாங்கவில்லை பெற்றுக்கொள்ள முடியாது வீட்டில் இல்லை வேண்டாம் நாளைக்கு முகவரியை மாற்ற வேண்டும் உதவி பேச வேண்டும் முட்டாள் திருப்பி அனுப்புங்கள்"
 ).split(/\s+/))
   vocabulary.add(word);
+for (const word of "but if unless only maybe unsure previous earlier instead actually both and then works later temporarily cannot unavailable never permanent permanently still wait neither nor don't didnt pls plz tmrw tmr evng tomorrow kal kl abhi lekin agar par nahi nhi haan theek badlo madad इंसान सहायता अगर लेकिन अभी बाद में नहीं तक पहले पुराना வேண்டாம் ஆனால் பிறகு இப்போது மட்டும் அல்லது மனிதர் உதவி".split(
+  " ",
+))
+  vocabulary.add(word);
 const labels = {
   line1: /^(?:line1|address|पता|முகவரி)\s*[:=-]\s*(.+)$/iu,
-  landmark: /^(?:landmark|near|पास|அருகில்)\s*[:=-]?\s+(.+)$/iu,
+  landmark:
+    /^(?:landmark|near|opposite|beside|next to|पास|அருகில்)\s*[:=-]?\s+(.+)$/iu,
   city: /^(?:city|शहर|நகரம்)\s*[:=-]\s*(.+)$/iu,
   pincode: /^(?:pin(?:code)?|पिन|பின்)\s*[:=-]?\s*(\S+)$/iu,
 };
@@ -45,7 +50,24 @@ export function validDays(now: Date) {
     (date) => deliveryWindow(now).safeParse({ date, slot: "morning" }).success,
   );
 }
+export function timeAcceptance(text: string) {
+  return /^(?:yes,? please deliver then|that time works(?: for me)?|उस समय ठीक है|அந்த நேரம் சரி)$/iu.test(
+    text
+      .normalize("NFKC")
+      .trim()
+      .replace(/[.!।]+$/u, ""),
+  );
+}
 export function affirmative(text: string) {
+  if (
+    /^(?:haan ji,? theek hai|हाँ,? ठीक है|हां,? ठीक है|ஆம்,? சரி|yes, please|yes,? that works)$/iu.test(
+      text
+        .normalize("NFKC")
+        .trim()
+        .replace(/[.!।]+$/u, ""),
+    )
+  )
+    return true;
   return /^(?:yes(?: please|,? confirm| i confirm| go ahead)?|confirm|go ahead|haan(?: ji| kar do)?|ji haan|हाँ(?: जी)?|हां|जी हाँ|पुष्टि करता हूँ|ஆம்|சரி|உறுதி செய்கிறேன்)$/iu.test(
     text
       .normalize("NFKC")
@@ -64,15 +86,47 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       value,
     );
   if (!sensitive) {
-    for (const part of value.split(/[;,\n]/).map((v) => v.trim())) {
+    const parts = value
+      .split(/[;,\n]/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const addressStart =
+      /^(?:(?:flat|house|door|unit|plot|no)\.?\s*(?:no\.?\s*)?)?#?[a-z]?-?\d{1,5}[a-z]?(?:[-/]\w+)*(?:[\s,]|$)/i;
+    const last = parts.at(-1) ?? "";
+    const cityPin = /^([\p{L}\p{M} .'-]{2,80}?)\s*[- ]\s*(\d{6})$/u.exec(last);
+    if (
+      cityPin &&
+      parts.length > 1 &&
+      !labels.pincode.test(last) &&
+      !labels.landmark.test(last)
+    ) {
+      fields.city = cityPin[1];
+      fields.pincode = cityPin[2];
+      parts.pop();
+    }
+    const marker = parts.findIndex((p) => labels.landmark.test(p));
+    if (marker > 0 && addressStart.test(parts[0])) {
+      if (
+        marker + 3 === parts.length &&
+        /^\d{6}$/.test(parts[marker + 2]) &&
+        /^[\p{L}\p{M} .'-]+$/u.test(parts[marker + 1])
+      )
+        fields.city = parts[marker + 1];
+      if (
+        !parts
+          .slice(1, marker)
+          .some((p) => Object.values(labels).some((label) => label.test(p)))
+      )
+        parts.splice(0, marker, parts.slice(0, marker).join(", "));
+    }
+    for (const part of parts) {
       for (const k of Object.keys(labels) as (keyof Fields)[]) {
         const m = labels[k].exec(part);
         if (m) fields[k] = m[1];
       }
       if (
-        /^(?:(?:flat|house|door|plot|no)\.?\s*)?#?[a-z]?-?\d{1,5}\b.+/i.test(
-          part,
-        ) &&
+        addressStart.test(part) &&
+        !/^\d{4,8}$/.test(part) &&
         !/\d{4}-\d\d-\d\d/.test(part)
       )
         fields.line1 = part;
@@ -99,7 +153,7 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
   const absolute = lower.match(/\b\d{4}-\d\d-\d\d\b/g) ?? [];
   const prefs = [
     /\b(today|aaj)\b|आज|இன்று/u,
-    /\b(tomorrow|kal|naalai)\b|कल|நாளை/u,
+    /\b(tomorrow|tmrw|tmr|kal|kl|naalai)\b|कल|நாளை/u,
     /\b(day after tomorrow|parson?)\b|परसों|மறுநாள்/u,
   ];
   const relative = lower
@@ -113,7 +167,7 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     [
       /\b(morning|subah|kaalai)\b|सुबह|காலை/u,
       /\b(afternoon|dopahar)\b|दोपहर|மதியம்/u,
-      /\b(evening|shaa?m|maalai)\b|शाम|மாலை/u,
+      /\b(evening|evng|shaa?m|maalai)\b|शाम|மாலை/u,
     ][i].test(lower),
   );
   const ambiguous =
@@ -127,6 +181,22 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       lower,
     );
   return {
+    reject:
+      /^(?:no(?: thanks)?|nahi|nhi|नहीं|नहीं धन्यवाद|இல்லை|வேண்டாம்)[.!।]*$/iu.test(
+        lower,
+      ),
+    conditional:
+      /\b(if|unless|only|maybe|unsure|previous|earlier|agar)\b|अगर|शायद|पहले वाला|மட்டும்|ஒருவேளை/u.test(
+        lower,
+      ),
+    temporary:
+      /\b(busy|later|temporarily|unavailable|abhi|away)\b|अभी|बाद में|இப்போது|பிறகு/u.test(
+        lower,
+      ),
+    multi:
+      !!(selected.length || slots.length) &&
+      (/\b(prepaid|online|return|rto)\b|वापस|திருப்பி/u.test(lower) ||
+        refs.length > 0),
     fields,
     refs,
     words,

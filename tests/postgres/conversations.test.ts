@@ -70,6 +70,15 @@ it("applies both migrations on a second empty database", async () => {
         )
       ).rows[0].n,
     ).toBe(18);
+    await clean.query(migration("003_ai"));
+    await clean.query(migration("004_integrity"));
+    expect(
+      (
+        await clean.query(
+          "SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='rescue'",
+        )
+      ).rows[0].n,
+    ).toBe(20);
   } finally {
     await clean.end();
   }

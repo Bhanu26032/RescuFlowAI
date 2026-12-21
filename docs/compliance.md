@@ -12,3 +12,5 @@ Milestone 2 review — no publication, external tenant, paid service or public w
 - [ ] Verify evaluator, privacy and exact contracts. Refresh setup, environment, test logins, feature status, AI log, diagram, model and trade-offs.
 - [ ] Approve hosting, test public access and keep it available through 31 January 2027.
 - [ ] Verify final URLs before submitting by 27 December 2026 23:59 IST. Links lock at submission. Prepare the AI walkthrough.
+
+Milestone 5 adds SQL throttling and a streaming body cap. Before public use enforce trusted proxy limits and strip evaluator path segments, body and authorization headers from access logs, traces, error collectors and analytics. Do not cache authenticated address reviews. Require TLS, private database access and tested least-privilege grants. No public endpoint for operators.

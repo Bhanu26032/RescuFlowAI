@@ -278,6 +278,7 @@ export class Handlers {
         return "waiting" as const;
       }
       if (state === "FAILED") c.escalation = "write_failed";
+      else c.escalation = null;
       await change(
         db,
         s,

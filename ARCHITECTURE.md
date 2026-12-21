@@ -2,6 +2,10 @@
 
 The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. Customer and console interfaces remain planned. Nothing is deployed.
 
+## Milestone 5
+
+The evaluator reads a bounded UTF-8 stream, checks the caller budget in PostgreSQL and reuses the existing Agent and worker queue. Operations authenticates the session inside each read transaction, joins shipment events with conversation state and aggregates usage and outcomes separately. Migration 004 protects ledger identity and adds shared ingress limits. See [semantics and trade-offs](docs/hardening.md).
+
 ## Milestone 4
 
 Agent.respond accepts authenticated turns. The local privacy gateway projects a bounded delivery vocabulary and field references into a structured OpenAI request. Model decisions inform a typed planner. Encrypted details and any proposal commit with the rendered message under the version and contact locks. STOP and narrow affirmative commands run directly in the inbound transaction. The HTTP path claims the same durable jobs as the worker. Migration 003 adds encrypted memory and per-attempt usage. See [agent design](docs/agent.md).

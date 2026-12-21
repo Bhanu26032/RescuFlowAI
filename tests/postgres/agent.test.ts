@@ -1,7 +1,9 @@
 import { it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Agent } from "../../src/lib/ai/agent";
+import { Operations } from "../../src/lib/conversations/operations";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   configured,
   decide,
@@ -22,6 +24,9 @@ vi.mock("../../src/lib/db/store", async (original) => ({
 }));
 beforeAll(async () => {
   await pool.query(readFileSync("supabase/migrations/003_ai.sql", "utf8"));
+  await pool.query(
+    readFileSync("supabase/migrations/004_integrity.sql", "utf8"),
+  );
 });
 afterAll(async () => {
   await pool.end();
@@ -50,21 +55,46 @@ async function setup() {
   let ms = Date.parse("2026-01-05T03:00Z");
   const clock = () => new Date(ms);
   const writes: string[] = [];
-  const mode = { pin: "ok", lose: false };
+  const mode = {
+    pin: "ok",
+    lose: false,
+    proof: "",
+    afterMutation: false,
+    gate: undefined as undefined | (() => Promise<void>),
+    pinGate: undefined as undefined | (() => Promise<void>),
+  };
+  const keys = new Set<string>();
   const t = new Tms(
     randomUUID(),
     { reserve: async () => 0, pause: async () => {} },
     async (url, init) => {
       if (String(url).includes("pincodes")) {
+        await mode.pinGate?.();
         if (mode.pin === "down") throw Error("fixture");
         return Response.json({ serviceable: mode.pin === "ok" });
       }
       if (init?.method === "POST") {
         writes.push(String(init.body));
+        keys.add(new Headers(init.headers).get("Idempotency-Key")!);
+        await mode.gate?.();
+        if (mode.afterMutation) return new Response(null, { status: 503 });
         if (mode.lose) throw Error("lost");
         return Response.json({ success: true });
       }
-      return Response.json({ awb: ndr.awb });
+      const proof = {
+        action: "reattempt",
+        idempotency_key: [...keys][0],
+        success: true,
+      };
+      return Response.json({
+        awb: ndr.awb,
+        timeline:
+          mode.proof === "contradiction"
+            ? [proof, { ...proof, success: false }]
+            : mode.proof === "valid"
+              ? [proof]
+              : [],
+      });
     },
     { now: () => ms, random: () => 0, sleep: async () => {} },
   );
@@ -110,6 +140,8 @@ async function setup() {
     s,
     id,
     agent,
+    token,
+    keys,
     provider,
     send,
     state,
@@ -266,6 +298,217 @@ it.each(["stop", "human", "change"])(
   },
   15000,
 );
+async function login(f: Awaited<ReturnType<typeof setup>>) {
+  const a = f.agent.service.accounts,
+    pw = randomUUID();
+  await a.provision("operator", pw);
+  return a.signIn("operator", pw);
+}
+it("enriches ordered events once and scopes review and metrics to the operator tenant", async () => {
+  const f = await setup(),
+    session = await login(f),
+    ops = new Operations(f.agent.service.accounts);
+  const other = await setup();
+  await expect(
+    new Operations(other.agent.service.accounts).timeline(session, ndr.awb),
+  ).rejects.toThrow("invalid");
+  await f.agent.complete(f.id, "outreach");
+  await f.send("tomorrow");
+  await f.send("morning");
+  await f.send("yes, but make it evening");
+  expect(f.writes).toHaveLength(0);
+  await f.send("That time works.");
+  expect(JSON.parse(f.writes[0])).toMatchObject({
+    slot: "evening",
+    date: "2026-01-06",
+  });
+  const timeline = await ops.timeline(session, ndr.awb);
+  expect(timeline.map((e) => e.kind)).toEqual(
+    expect.arrayContaining([
+      "ndr_discovered",
+      "outreach",
+      "customer_message",
+      "details_requested",
+      "interpreted_reschedule",
+      "proposal",
+      "proposal_superseded",
+      "accepted",
+      "action_queued",
+      "execution_started",
+      "action_succeeded",
+      "verified_write",
+    ]),
+  );
+  expect(new Set(timeline.map((e) => e.id)).size).toBe(timeline.length);
+  expect(timeline.every((e, i) => !i || e.at >= timeline[i - 1].at)).toBe(true);
+  expect(timeline.find((e) => e.kind === "accepted").new_state).toBe(
+    "EXECUTING_ACTION",
+  );
+  expect(
+    await ops.list(session, {
+      brand: "Default",
+      reason: ndr.reason_code,
+      state: "RESOLVED",
+      awb: ndr.awb,
+    }),
+  ).toHaveLength(1);
+  expect(await ops.list(session, { review: "uncertain" })).toHaveLength(0);
+  expect(await ops.metrics(session)).toMatchObject({
+    eligible_ndrs: 1,
+    shipments: 1,
+    responded: 1,
+    contacted: 1,
+    resolved: 1,
+    verified_rescue_actions: 1,
+    deliveries: 0,
+    unknown_outcomes: 1,
+    confirmed_rtos: 0,
+  });
+  await pool.query(
+    "INSERT INTO rescue.shipment_events(tenant_id,shipment_id,kind,source,event_key) SELECT tenant_id,id,'delivery_confirmed','downstream','fixture' FROM rescue.shipments WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  expect(await ops.metrics(session)).toMatchObject({
+    deliveries: 1,
+    rescued: 1,
+    unknown_outcomes: 0,
+  });
+  await expect(
+    pool.query(
+      "UPDATE rescue.action_ledger SET idem=gen_random_uuid() WHERE tenant_id=$1",
+      [f.s.tenant],
+    ),
+  ).rejects.toThrow("immutable action");
+}, 15000);
+it.each(["valid", "contradiction"])(
+  "requires consistent proof after mutation and 503 responses %s",
+  async (proof) => {
+    const f = await setup();
+    f.mode.afterMutation = true;
+    f.mode.proof = proof;
+    await f.send("tmrw evng");
+    await f.send("Yes, please deliver then.");
+    expect(f.keys.size).toBe(1);
+    expect(f.writes.length).toBe(4);
+    expect((await f.state()).state).toBe(
+      proof === "valid" ? "RESOLVED" : "ACTION_UNCERTAIN",
+    );
+    expect((await f.s.timeline(ndr.awb)).map((x) => x.kind)).toContain(
+      "reconciliation_attempted",
+    );
+  },
+);
+it("renders unlabelled address for the authorized customer only and rechecks pincode", async () => {
+  const f = await setup();
+  f.d.intent = "address";
+  const addr =
+    "Flat 8B, Elm Towers, Cedar Street, North Quarter, near Beacon Gate, Mockville 654321";
+  const [review] = await f.send(addr);
+  for (const v of [
+    "8B",
+    "Elm Towers",
+    "Cedar Street",
+    "North Quarter",
+    "Beacon Gate",
+    "Mockville",
+    "654321",
+  ]) {
+    expect(review).toContain(v);
+    expect(f.calls.join()).not.toContain(v);
+  }
+  const other = await setup();
+  await expect(
+    history(f.agent.service.accounts, f.id, { customer: other.token }),
+  ).rejects.toThrow("invalid");
+  f.mode.pin = "bad";
+  await f.send("हाँ, ठीक है।");
+  expect(f.writes).toHaveLength(0);
+  expect((await f.state()).state).toBe("ESCALATED");
+});
+it("does not bind time consent to a prepaid proposal", async () => {
+  const f = await setup();
+  f.d.intent = "prepaid";
+  await f.send("prepaid");
+  await f.send("That time works.");
+  expect(f.writes).toHaveLength(0);
+});
+it.each([
+  "before",
+  "proposal",
+  "waiting",
+  "accepted",
+  "remote",
+  "resolved",
+  "reminder",
+  "takeover",
+])(
+  "fences STOP at %s",
+  async (point) => {
+    const f = await setup();
+    const stop = async () => {
+      await f.send("STOP");
+    };
+    if (point === "before") {
+      await stop();
+      expect(f.calls.length).toBe(0);
+    }
+    if (point === "proposal") {
+      f.mode.pinGate = stop;
+      f.d.intent = "address";
+      await expect(
+        f.send("7 Oak Street, near Gate, Mockville 654321"),
+      ).rejects.toThrow("conflict");
+    }
+    if (point === "reminder") {
+      await f.agent.complete(f.id, "outreach");
+      f.advance(46);
+      const original = f.provider.call;
+      f.provider.call = async (input) => {
+        await stop();
+        return original(input);
+      };
+      await f.agent.jobs.step(false);
+      await f.agent.jobs.step(false);
+    }
+    if (point === "takeover") {
+      const session = await login(f);
+      await Promise.allSettled([
+        f.agent.service.takeover(f.id, session, 0, "review"),
+        stop(),
+      ]);
+      await expect(
+        f.agent.service.human(f.id, session, randomUUID(), "late"),
+      ).rejects.toThrow();
+    }
+    if (["waiting", "accepted", "remote", "resolved"].includes(point)) {
+      await f.send("tomorrow morning");
+      if (point === "accepted")
+        await f.agent.service.receive(f.id, f.token, randomUUID(), "yes", true);
+      if (point === "remote") {
+        f.mode.gate = async () => {
+          f.mode.gate = undefined;
+          await stop();
+        };
+        await expect(f.send("yes")).rejects.toThrow("conflict");
+      } else {
+        if (point === "resolved") await f.send("yes");
+        await stop();
+      }
+    }
+    expect((await f.state()).state).toBe("OPTED_OUT");
+    expect(await f.send("STOP")).toEqual([]);
+    const messages = await f.history(),
+      index = messages.findIndex((m) => m.text === "STOP");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(
+      messages.slice(index + 1).every((m) => m.text === "Messages stopped."),
+    ).toBe(true);
+    expect(f.writes.filter((body) => body !== "{}")).toHaveLength(
+      ["remote", "resolved"].includes(point) ? 1 : 0,
+    );
+  },
+  15000,
+);
 function configure() {
   vi.stubEnv("ENABLE_EVAL_API", "true");
   vi.stubEnv("OPENAI_API_KEY", randomUUID());
@@ -334,6 +577,108 @@ function model(data: unknown) {
     usage: { prompt_tokens: 5, completion_tokens: 8 },
   });
 }
+it("bounds streamed evaluator input and throttles a single capability", async () => {
+  configure();
+  expect((await message("a".repeat(43), "界".repeat(12000))).status).toBe(413);
+  const f = await setup(),
+    key = "t".repeat(43);
+  const { fingerprint } = await import("../../src/lib/conversations/access");
+  await pool.query("INSERT INTO rescue.evaluator_limits VALUES($1,now(),60)", [
+    fingerprint(key),
+  ]);
+  expect((await message(key, "later")).status).toBe(429);
+  expect(f.writes).toHaveLength(0);
+});
+it("coordinates a synchronous caller and independent worker on a single claim", async () => {
+  const f = await setup();
+  await f.send("tomorrow morning");
+  await f.agent.service.receive(f.id, f.token, randomUUID(), "yes", true);
+  const ref = (await f.state()).confirmation;
+  const worker = new Agent(f.s, f.provider, f.clock);
+  f.mode.gate = async () => {
+    await delay(80);
+  };
+  await Promise.all([
+    worker.jobs.step(false),
+    f.agent.complete(f.id, "action", ref),
+  ]);
+  expect(f.writes.length).toBe(1);
+  expect((await f.state()).state).toBe("RESOLVED");
+});
+it("measures evaluator route scenarios with isolated SDK and TMS transports", async () => {
+  configure();
+  const timings: Record<string, number> = {};
+  let phase = "",
+    writes = 0;
+  vi.spyOn(SharedBudget.prototype, "reserve").mockResolvedValue(0);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).includes("api.openai.com")) {
+      if (phase === "provider") await delay(120);
+      const k = JSON.parse(
+        JSON.parse(String(init.body)).messages[1].content,
+      ).kind;
+      return model(
+        sample({ intent: k === "outreach" ? "opening" : "prepaid" }),
+      );
+    }
+    if (String(url).includes("/ndr?"))
+      return Response.json({ items: [ndr], next_page: null });
+    if (init.method === "POST") {
+      writes++;
+      if (phase === "tms") await delay(120);
+      if (phase === "limited" && writes === 1)
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "1" },
+        });
+      if (phase === "loss" && writes === 1) throw Error("lost");
+      return Response.json({ success: true });
+    }
+    return Response.json({ awb: ndr.awb });
+  });
+  for (phase of [
+    "normal",
+    "provider",
+    "tms",
+    "limited",
+    "loss",
+    "concurrent",
+    "contention",
+  ]) {
+    const key = randomUUID();
+    writes = 0;
+    const launched = await start(request({ awb: ndr.awb, tms_api_key: key }));
+    expect(launched.status).toBe(200);
+    const handle = (await launched.json()).conversation_id;
+    const begin = performance.now();
+    expect((await message(handle, "prepaid")).status).toBe(200);
+    if (phase === "contention") {
+      const { conversationId } = await Store.evaluator(pool, handle, seed);
+      const connection = await pool.connect();
+      await connection.query("BEGIN");
+      await connection.query(
+        "SELECT id FROM rescue.conversations WHERE id=$1 FOR UPDATE",
+        [conversationId],
+      );
+      void delay(120).then(async () => {
+        await connection.query("COMMIT");
+        connection.release();
+      });
+    }
+    const results = await Promise.all(
+      Array.from({ length: phase === "concurrent" ? 2 : 1 }, () =>
+        message(handle, "yes"),
+      ),
+    );
+    for (const r of results) {
+      expect(r.status).toBe(200);
+      expect((await r.json()).messages[0].text).toContain("unconfirmed");
+    }
+    expect(writes).toBe(["loss", "limited"].includes(phase) ? 2 : 1);
+    timings[phase] = Math.round(performance.now() - begin);
+  }
+  writeFileSync(process.env.RESCUE_TIMINGS!, JSON.stringify(timings));
+}, 20000);
 it("uses exact contracts, separates credentials, masks SDK requests and waits for a verified write", async () => {
   configure();
   vi.spyOn(SharedBudget.prototype, "reserve").mockResolvedValue(0);

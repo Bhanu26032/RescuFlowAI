@@ -1,5 +1,9 @@
 # 21 December 2026
 
+## Milestone 5 local backend acceptance
+
+191 passing checks on the existing workspace. Four migrations and 20 application tables on PostgreSQL 17.12. [Audit and operational boundaries](hardening.md) cover verified local flows, timeline, metrics, request controls and smoke readiness. No genuine inference, live TMS, dashboard, deployment or publication.
+
 ## Milestone 4 local implementation
 
 149 checks passed with PostgreSQL 17.12, intercepted SDK calls, isolated decisions and synthetic TMS. Gated evaluator routes, constrained dialogue, persistent usage and worker integration are implemented. Genuine AI verification awaits approved credentials and model access. TMS verification awaits a runner with working DNS and a dedicated tenant. No public deployment or real outreach. Review [agent limits](agent.md) and [verification](test-report.md).

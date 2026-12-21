@@ -13,5 +13,8 @@
 - [x] 4b Connect persistent confirmations, guarded jobs and synchronous evaluator routes.
 - [x] 4c Verify on disposable PostgreSQL, inspect privacy and document local results.
 - [ ] 4d Verify genuine provider and sandbox behavior before real outreach.
-- [ ] 5 Ship console filters and metrics, evaluate all samples, review cost and brand configuration.
+- [x] 5a Harden ledger evidence, privacy, natural corrections and confirmations.
+- [x] 5b Add scoped operator queries, metrics, bounded evaluator requests and smoke tooling.
+- [x] 5c Verify workflow races, recovery, latency, fresh migrations and regressions.
+- [ ] Later build customer and console interfaces, evaluate all samples and review cost.
 - [ ] 6 Review compliance, public hosting and final walkthrough with participant approval.

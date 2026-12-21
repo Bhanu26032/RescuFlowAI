@@ -1,5 +1,7 @@
 # AI development record
 
+Milestone 5 - Codex audited the accepted backend, implemented ledger protection, server queries, request controls, privacy-safe interpretation changes and local synthetic tests. A regression identified a comma after an alphanumeric flat number that the joined address parser rejected. Codex corrected it. No genuine provider or sandbox mutation.
+
 21 December 2026 - Milestone 4. Codex inspected policy and aggregates, added the OpenAI SDK, authored the privacy projection, multilingual copy, structured planner, evaluator, migration and tests. Fixed a Vitest route import and expanded explicit opt-outs using local category counts. Isolated SDK transports and PostgreSQL only. No runtime AI accuracy or genuine TMS claim. Participant must review wording and implementation.
 
 21 December 2026 · Milestone 3. Codex reviewed the accepted project and pilot policy documents, implemented migration 002, server-only conversation and job services, protected credentials and the separate worker. Codex tested on native PostgreSQL, expanded the smoke test to process waiting outreach and verified withdrawal of stale writes, job recovery and publication races. Synthetic transports and isolated draft handlers were used. No model, public endpoint, production delivery, paid service or deployment was enabled. Participant review of code and policy assumptions remains necessary.

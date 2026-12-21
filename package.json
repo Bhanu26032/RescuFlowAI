@@ -6,6 +6,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "smoke:ai": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/smoke.mjs",
     "worker:build": "tsc -p tsconfig.worker.json",
     "worker": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local dist/jobs/worker.js",
     "dev": "next dev",

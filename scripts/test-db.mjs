@@ -1,7 +1,7 @@
 // Isolated local PostgreSQL. Never use DATABASE_URL for destructive test setup.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync, unlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, unlinkSync,readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createServer } from "node:net";
 
@@ -67,6 +67,7 @@ function suite(file) {
         RESCUE_TEST_PORT: String(port),
         RESCUE_TEST_PASSWORD: password,
         RESCUE_FIXTURE_SEED: seed,
+        RESCUE_TIMINGS:join(dir,"latency.json"),
       },
     },
   );
@@ -76,6 +77,7 @@ try {
   suite("tests/postgres/ledger.test.ts");
   suite("tests/postgres/conversations.test.ts");
   suite("tests/postgres/agent.test.ts");
+  console.log("Evaluator route timings (ms)",readFileSync(join(dir,"latency.json"),"utf8"));
   // Reopen the same data directory, then run a fresh application process.
   run(
     "pg_ctl",

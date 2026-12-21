@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { Store, transaction } from "../db/store";
+import { Store, transaction, event } from "../db/store";
 import { Conversations } from "../conversations/service";
 import {
   allowed,
@@ -17,6 +17,7 @@ import {
   policyFor,
 } from "../conversations/policy";
 import { Handlers } from "../jobs/handlers";
+import { getFoundation } from "../config/server";
 import { command, Fault, pin, type Action } from "../tms/schemas";
 import {
   extract,
@@ -48,10 +49,19 @@ export async function plan(
     return { ...answer("close"), state: "CLOSED" };
   if (d.intent === "human" || d.escalate) return desk;
   if (d.intent === "off_topic") return answer("redirect");
-  if (d.intent === "reject" || d.confirmation === "no") {
+  if (x.conditional || x.multi) return answer("clarify");
+  if (
+    x.reject ||
+    ((d.intent === "reject" || d.confirmation === "no") &&
+      !x.date &&
+      !x.slot &&
+      !x.refs.length)
+  ) {
     for (const key of Object.keys(m)) delete m[key as keyof Memory];
     return answer("clarify");
   }
+  if (!x.words.length && !x.refs.length && !x.date && !x.slot)
+    return answer("clarify");
   if (!d.relevant && !x.refs.length) return answer("redirect");
   if (d.intent === "prepaid") {
     if (!x.words.length || x.ambiguous || x.refs.length)
@@ -66,6 +76,7 @@ export async function plan(
   if (
     ["refuse", "deny"].includes(d.intent) &&
     ["refused", "denied"].includes(d.refusal) &&
+    !x.temporary &&
     !x.date &&
     !x.slot &&
     x.words.length &&
@@ -91,7 +102,8 @@ export async function plan(
     x.date ||
     x.slot ||
     d.intent === "reschedule" ||
-    d.refusal === "temporary"
+    d.refusal === "temporary" ||
+    x.temporary
   )
     m.flow = "reattempt";
   if (!m.flow)
@@ -156,7 +168,13 @@ export async function plan(
     if (!parsed.success) return ask("line1");
     delete m.asked;
     return {
-      text: say(l, "address") + " ••••" + m.pincode!.slice(-2) + "?",
+      text:
+        [m.line1, m.landmark, m.city, m.pincode].join(", ") +
+        " — " +
+        say(l, "address") +
+        " ••••" +
+        m.pincode!.slice(-2) +
+        "?",
       action: parsed.data,
     };
   }
@@ -229,8 +247,11 @@ export class Agent {
     kind: "outreach" | "action" | "opt_out",
     ref?: string,
   ) {
+    const cfg = getFoundation();
+    if (!cfg.success) throw new Fault("invalid");
     const s = this.store,
-      until = Date.now() + 65000;
+      until = Date.now() + cfg.data.EVAL_JOB_MS;
+    let backoff = 40;
     if (kind === "outreach" && this.provider)
       await this.jobs.queue.wakeMessaging(id);
     while (Date.now() < until) {
@@ -239,7 +260,7 @@ export class Agent {
         if (kind === "outreach") await allowed(db, s, c);
         const j = (
           await db.query(
-            `SELECT id,status FROM rescue.scheduled_jobs WHERE tenant_id=$1 AND conversation_id=$2 AND kind=$3 AND correlation IS NOT DISTINCT FROM $4::uuid`,
+            `SELECT id,status,expires FROM rescue.scheduled_jobs WHERE tenant_id=$1 AND conversation_id=$2 AND kind=$3 AND correlation IS NOT DISTINCT FROM $4::uuid`,
             [s.tenant, id, kind, ref],
           )
         ).rows[0];
@@ -274,11 +295,16 @@ export class Agent {
         }
         if (["cancelled", "dead", "waiting", "done"].includes(j.status))
           throw new Fault("transient");
-        return { job: j.id as string };
+        return {
+          job: j.id as string,
+          running: j.status === "running" && j.expires > this.clock(),
+        };
       });
       if (row.text !== undefined) return row.text;
-      if (!(await this.jobs.step(false, row.job))) await delay(100);
-      else if (kind === "outreach") {
+      if (row.running || !(await this.jobs.step(false, row.job))) {
+        await delay(backoff);
+        backoff = Math.min(800, backoff * 2);
+      } else if (kind === "outreach") {
         const status = (
           await s.pool.query(
             "SELECT status FROM rescue.scheduled_jobs WHERE tenant_id=$1 AND id=$2",
@@ -353,6 +379,34 @@ export class Agent {
       )
         throw new Fault("conflict");
       current.language = lang;
+      await event(
+        db,
+        s.tenant,
+        current.shipment_id,
+        "interpreted_" + d.intent,
+        "conversation:ai:" + id + ":" + request,
+        current.id,
+      );
+      if (result.state)
+        await event(
+          db,
+          s.tenant,
+          current.shipment_id,
+          result.state === "CLOSED"
+            ? "conversation_closed"
+            : "human_escalation",
+          "conversation:state:" + id + ":" + request,
+          current.id,
+        );
+      else if (!result.action && result.text && memory.flow)
+        await event(
+          db,
+          s.tenant,
+          current.shipment_id,
+          "details_requested",
+          "conversation:details:" + id + ":" + request,
+          current.id,
+        );
       await db.query(
         "UPDATE rescue.conversations SET collected=$3 WHERE tenant_id=$1 AND id=$2",
         [s.tenant, id, s.protect(JSON.stringify(memory), "memory:" + id)],

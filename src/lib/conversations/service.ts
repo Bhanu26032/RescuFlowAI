@@ -1,9 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { affirmative } from "../security/gateway";
+import { affirmative, timeAcceptance } from "../security/gateway";
 import { say } from "../ai/copy";
 import { z } from "zod";
-import { Store, transaction } from "../db/store";
+import { Store, transaction, event } from "../db/store";
 import type { PoolClient } from "pg";
 import { Executor } from "../tms/actions";
 import { type Action, checked, Fault, validate } from "../tms/schemas";
@@ -122,9 +122,19 @@ export class Conversations {
         }
         return { kind: "opt_out" as const, ref: correlation };
       }
-      if (
+      const consent =
         dialogue &&
-        affirmative(text) &&
+        c.confirmation &&
+        (affirmative(text) ||
+          (timeAcceptance(text) &&
+            (
+              await db.query(
+                "SELECT kind FROM rescue.confirmations WHERE tenant_id=$1 AND conversation_id=$2 AND id=$3",
+                [s.tenant, c.id, c.confirmation],
+              )
+            ).rows[0]?.kind === "reattempt"));
+      if (
+        consent &&
         c.confirmation &&
         ["EXECUTING_ACTION", "ACTION_UNCERTAIN", "RESOLVED"].includes(c.state)
       )
@@ -137,7 +147,7 @@ export class Conversations {
         c.owner === "automation" &&
         c.state === "AWAITING_CONFIRMATION" &&
         c.confirmation &&
-        affirmative(text)
+        consent
       ) {
         return {
           kind: "action" as const,
@@ -145,6 +155,15 @@ export class Conversations {
         };
       }
       const previousProposal = c.state === "AWAITING_CONFIRMATION";
+      if (previousProposal)
+        await event(
+          db,
+          s.tenant,
+          c.shipment_id,
+          "proposal_superseded",
+          "supersede:" + c.confirmation,
+          c.id,
+        );
       const next =
         (await withdrawUnsent(db, s, c, now)) ||
         ["NEW", "AWAITING_REPLY", "AWAITING_CONFIRMATION"].includes(c.state)
@@ -250,6 +269,14 @@ export class Conversations {
     );
     await change(db, s, c, "accepted", now, "EXECUTING_ACTION");
     await enqueue(db, s, "action", now, c.id, ref);
+    await event(
+      db,
+      s.tenant,
+      c.shipment_id,
+      "action_queued",
+      "queue:" + ref,
+      c.id,
+    );
     return ref;
   }
   async detect(id: string, version: number, value: z.infer<typeof language>) {

@@ -91,7 +91,7 @@ export const content = z.string().trim().min(1).max(4000);
 export function safeOutbound(value: string) {
   const text = checked(content, value);
   if (
-    /refund|discount|free\s*(delivery|shipping)|रिफंड|छूट|मुफ्त|தள்ளுபடி|இலவச/i.test(
+    /refund|discount|free\s*(delivery|shipping)|guarantee|compensation|upi\s*pin|\botp\b|https?:|रिफंड|छूट|मुफ्त|गारंटी|पैसे वापस|தள்ளுபடி|இலவச|பணம் திரும்ப/i.test(
       text.normalize("NFKC"),
     )
   )

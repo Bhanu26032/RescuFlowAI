@@ -309,6 +309,15 @@ export async function append(
       role === "operator" ? c.operator_id : null,
     ],
   );
+  if (role === "customer")
+    await event(
+      db,
+      s.tenant,
+      c.shipment_id,
+      "customer_message",
+      "conversation:received:" + mid,
+      c.id,
+    );
 }
 export async function history(accounts: Accounts, id: string, access: Access) {
   const s = accounts.store;

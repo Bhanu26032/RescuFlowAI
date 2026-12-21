@@ -1,5 +1,9 @@
 # Foundation decisions
 
+## Milestone 5
+
+Use a new migration for database-enforced action identity and shared ingress throttling. Permit scoped local address review and restrict time-specific consent to reattempts. Keep conflict evidence uncertain. Enrich the existing shipment trail instead of copying an event stream. Count replies as contact and explicitly separate unknown outcomes. Use an outcome-stratified grouped partition, including all silence in one group. See [operational assumptions](hardening.md).
+
 ## Milestone 4
 
 Choose the official SDK and require explicit model selection. Use reviewed four-language copy selected via structured decisions, with no raw model prose or tools. Favor privacy over recognition breadth. Persist encrypted slots and meter model attempts separately. Restrict prepaid proposals to COD_NOT_READY until the live contract supplies eligibility. Accept only standalone explicit consent. The interactive STOP receipt supersedes the prior zero-receipt choice. Retain silent background suppression. Share worker leases with the evaluator and fail closed on ambiguous lookup. See [limits and defaults](agent.md).

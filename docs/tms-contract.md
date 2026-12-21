@@ -57,3 +57,7 @@ The server uses Bearer authentication except for bootstrap. Redirects are forbid
 ### Remaining live checks
 
 When this environment can reach the supplied host, create or reuse one tenant and save the key directly in ignored .env.local without console output. Read one open page and one matching shipment. Record only status, field types and pagination keys. Check tenant response fields, empty pages, stable IDs, webhook authenticity, deduplication lifetime, delivery signals and reconciliation after timeout. Restrict write checks to dedicated synthetic shipments.
+
+## Milestone 5 recheck
+
+The participant reconfirmed the same eleven operations. One ordinary curl GET of the official root failed DNS resolution again with exit 6 and no HTTP response. No credential was available. No alternate host or mutation was used. Response parsing and idempotency retention remain unverified. Contradictory same-key action, failure or reference evidence now leaves the ledger uncertain. No undocumented response fields were added.

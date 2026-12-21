@@ -154,7 +154,7 @@ export class Executor {
     )
       throw new Fault("storage");
     const args = [s.tenant, aid, lease];
-    const record = async (label: string) => {
+    const record = async (label: string, sequence = 0) => {
       await transaction(s.pool, async (db) => {
         if (label === "attempt" && kind !== "opt-out")
           await this.authorizeAttempt?.(db, confirmation);
@@ -170,7 +170,7 @@ export class Executor {
           s.tenant,
           sid,
           label,
-          lease + ":" + label + ":" + count,
+          lease + ":" + label + ":" + count + ":" + sequence,
           aid,
         );
       });
@@ -222,11 +222,20 @@ export class Executor {
       });
       return state;
     };
+    let review = 0;
     const evidence = async () => {
+      await record("reconciliation_attempted", ++review);
       try {
-        return (await s.tms.shipment(awb)).timeline?.find(
-          (x) => x.success && x.action === kind && x.idempotency_key === idem,
+        const matches = (await s.tms.shipment(awb)).timeline?.filter(
+          (x) => x.idempotency_key === idem,
         );
+        if (!matches?.length) return;
+        if (
+          matches.some((x) => !x.success || x.action !== kind) ||
+          new Set(matches.map((x) => x.reference).filter(Boolean)).size > 1
+        )
+          return null;
+        return matches[0];
       } catch {
         return undefined;
       }
@@ -234,7 +243,8 @@ export class Executor {
     if (entry.attempts > 0) {
       const prior = await evidence();
       if (prior) return finish("SUCCEEDED", undefined, prior.reference, true);
-      if (proofOnlyAfterAttempt) return finish("UNCERTAIN", "review");
+      if (prior === null || proofOnlyAfterAttempt)
+        return finish("UNCERTAIN", "review");
     }
     let attempts = entry.attempts;
     let response;

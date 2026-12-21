@@ -1,5 +1,30 @@
 # Local verification · 21 December 2026
 
+## Milestone 5
+
+Final Windows run passed 191 tests, retaining the 149 baseline cases. TypeScript, ESLint, standalone worker compilation, Next production build with both evaluator paths and Edge regressions passed. The browser harness reported only a color setting warning.
+
+- npm test passed 102 including 26 new cases in tests/unit/hardening.test.ts for consent, corrections, refusal, context and scoring.
+- npm run test:db passed 87 on native PostgreSQL 17.12. Ledger 17, conversations 29, agent and evaluator 39, restart 2. Exercised fresh 001 through 004 on the separate empty database and the existing populated upgrade path. Verified immutable identity, conflicting 503 evidence, tenant-scoped query results, all five dispositions, STOP before and during processing, confirmed-but-unsent withdrawal, in-flight outcome retention, concurrent worker and synchronous claim, throttling and streamed size limits. Compiled worker smoke used a synthetic tenant and disabled inference. Restart tests used a fresh Node process after pg_ctl restart.
+- npm run e2e passed 2 at 375 and 1280.
+- The first PostgreSQL run found that joining a flat number to a street with a comma broke recognition. Corrected the delimiter and passed the original test on rerun. A short Tamil test string overlapped a pilot phrase. After rewording and separating acceptance and correction cases, reran typecheck, lint and all unit and integration tests. The staged scan found zero credential-pattern hits and zero selected pilot field matches of eight or more characters. No external credential, model or sandbox mutation used.
+
+### Local evaluator samples in milliseconds
+
+One route-handler measurement each from a prepaid request through its confirmation after conversation startup. Real PostgreSQL and intercepted SDK and TMS transports. The timed fixture bypasses ordinary TMS reservation waits, verified separately in ledger tests. No HTTP network or hosting overhead.
+
+| Condition | ms |
+|---|---:|
+| Normal | 151 |
+| Provider delay 120 ms | 317 |
+| TMS delay 120 ms | 294 |
+| HTTP 429 then retry after one second | 1182 |
+| First response lost | 481 |
+| Two concurrent confirmations | 141 |
+| Conversation row locked 120 ms | 237 |
+
+These samples do not predict live latency. The [operating guide](hardening.md) explains bounds and remaining checks.
+
 ## Milestone 4
 
 Final local run passed 149 tests, preserving all 98 existing cases. Node 24.12.0, Windows, PostgreSQL 17.12, Edge. npm run typecheck, lint, worker:build and build passed. Both evaluator routes appeared in the production output. Browser run issued a harmless color environment warning.
