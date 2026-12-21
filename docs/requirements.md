@@ -2,13 +2,13 @@
 
 The supplied Round 2 brief, local pilot README, client brief and kickoff transcript govern this project. See [traceability](traceability-matrix.md) for individual obligations, [discovery](discovery.md) for measurement and [TMS contract](tms-contract.md) for all paths and payload fields. Cover every reason in [dataset analysis](dataset-analysis.md).
 
-## Evaluator interface to preserve (pending)
+## Evaluator interface to preserve (implemented locally)
 
-Development milestone 3 delivers the [conversation backend](conversations.md) and [durable worker](worker.md). Competition M3 still requires multilingual dialogue, M5 still requires a console and M6 still requires runtime model privacy and safety checks. A successful ledger disposition never counts as a delivery by itself.
+Development milestone 4 adds the shared agent and gated HTTP handlers. Genuine multilingual and TMS acceptance and the operations console remain open. A successful ledger disposition never counts as a delivery by itself.
 
-The evaluator foundation can encrypt the supplied key against its tenant and conversation and recover it through an expiring opaque reference after restart. The eventual message handler must use only the conversation bound to that reference, redact the handle in request logging and wait for applicable TMS completion. It must not fall back to a project credential.
+The evaluator foundation can encrypt the supplied key against its tenant and conversation and recover it through an expiring opaque reference after restart. The message handler must use only the conversation bound to that reference, redact the handle in request logging and wait for applicable TMS completion. It must not fall back to a project credential.
 
-Enable only when ENABLE_EVAL_API=true. No routes are installed today.
+Enable only when ENABLE_EVAL_API=true. Both routes return 404 when disabled. See [agent configuration](agent.md).
 
 ```http
 POST /api/eval/conversations

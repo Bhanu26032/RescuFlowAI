@@ -1,6 +1,8 @@
 import "server-only";
 
 import { getFoundation } from "../config/server";
+import { say } from "../ai/copy";
+import type { Brand } from "../ai/provider";
 import { Store, transaction } from "../db/store";
 import { Executor } from "../tms/actions";
 import { Fault } from "../tms/schemas";
@@ -16,6 +18,8 @@ import { policyFor, safeOutbound, terminal } from "../conversations/policy";
 import { enqueue, owns, Queue, type Job, type Result } from "./queue";
 
 type Draft = (input: {
+  id: string;
+  brand: Brand;
   kind: "outreach" | "reminder";
   language: string;
   reason: string;
@@ -31,8 +35,8 @@ export class Handlers {
   ) {
     this.queue = new Queue(store, clock);
   }
-  async step(polling = true) {
-    const j = await this.queue.claim(polling);
+  async step(polling = true, target?: string) {
+    const j = await this.queue.claim(polling, target);
     if (!j) return false;
     try {
       await this.queue.finish(j, await this.run(j));
@@ -127,6 +131,7 @@ export class Handlers {
         opening: brand.opening,
         version: c.version,
         policy: JSON.stringify(brand),
+        brand,
       };
     });
     if (!input) return "done";
@@ -134,6 +139,8 @@ export class Handlers {
     // Generating text outside locks is safe. Publication is the committed inbox row.
     const text = safeOutbound(
       await this.draft({
+        id: j.conversation_id!,
+        brand: input.brand,
         kind: j.kind === "outreach" ? "outreach" : "reminder",
         language: input.language,
         reason: input.reason,
@@ -227,6 +234,42 @@ export class Handlers {
       )
         return "done" as const;
       const now = this.clock();
+      if (
+        c.collected &&
+        c.owner === "automation" &&
+        c.open &&
+        !(await suppressed(db, s, c.shipment_id, c.contact))
+      ) {
+        const brand = await policyFor(db, s, c.brand_id);
+        if (brand.active) {
+          const kind = (
+            await db.query(
+              "SELECT kind FROM rescue.confirmations WHERE tenant_id=$1 AND id=$2",
+              [s.tenant, ref],
+            )
+          ).rows[0].kind;
+          const l = c.language ?? c.preferred ?? "en";
+          if (c.state === "EXECUTING_ACTION" || state === "SUCCEEDED")
+            await append(
+              db,
+              s,
+              c,
+              "agent",
+              state === "SUCCEEDED" ? ref : j.id,
+              say(
+                brand.languages.includes(l) ? l : brand.languages[0],
+                state === "SUCCEEDED"
+                  ? kind === "payment-mode"
+                    ? "paidMode"
+                    : "done"
+                  : state === "FAILED"
+                    ? "human"
+                    : "uncertain",
+              ),
+              now,
+            );
+        }
+      }
       if (state === "UNCERTAIN") {
         if (c.state === "EXECUTING_ACTION") {
           c.escalation = "uncertain";

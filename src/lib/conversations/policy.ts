@@ -71,6 +71,13 @@ export async function policyFor(db: PoolClient, s: Store, id: string) {
   return checked(brandPolicy, row);
 }
 export function explicitStop(text: string) {
+  const normalized = text.normalize("NFKC").trim().replace(/\s+/g, " ");
+  if (
+    /(?:^|[!.,;।]\s*)(?:please\s+)?(?:stop|unsubscribe|opt[ -]?out)(?:$|[!.,;।])|\bstop\b.{0,50}\bband\b|\bband\b.{0,50}\bstop\b|\b(?:stop (?:all )?(?:messages|messaging|texts|contacting)|(?:don't|do not|never) (?:text|message|contact) me|(?:messages?|msg|sms) (?:band (?:karo|kar do)|mat (?:karo|bhejo)))\b|(?:संदेश|मैसेज) (?:बंद|मत)|(?:செய்தி|தகவல்) அனுப்ப வேண்டாம்/iu.test(
+      normalized,
+    )
+  )
+    return true;
   return /^(?:stop|unsubscribe|opt[ -]?out|(?:please )?(?:stop (?:messaging|texting|contacting) me|do not (?:message|contact|text) me|don't (?:message|contact|text) me)|मैसेज मत भेजो|संदेश बंद करें|message mat bhejo|செய்தி அனுப்ப வேண்டாம்)$/iu.test(
     text
       .normalize("NFKC")

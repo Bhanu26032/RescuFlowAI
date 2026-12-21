@@ -1,5 +1,7 @@
 # Submission checklist
 
+Milestone 4 adds a disabled-by-default evaluator. Before exposure, disable request body and capability path logs at every proxy, verify provider retention, throttle paid requests, inspect expired-credential deletion and test with dedicated synthetic shipments only. No pilot transcripts belong in external requests.
+
 Milestone 3 added backend access controls only. Test credentials are ephemeral and synthetic. No judge login is active. Before exposing routes, verify least-privilege roles, authentication throttling, CSRF, secure cookies, token removal from logs, retention cleanup for each tenant, AI redaction and multilingual prohibition checks. Provide judges access through a dedicated temporary demo tenant, with private credentials delivered outside Git. No RLS or deployment claim.
 
 Milestone 2 review — no publication, external tenant, paid service or public write route. Keep private/ ignored for local PostgreSQL binaries, generated credentials and stopped test clusters. Review backend roles, database backups, suppression continuity across credential changes, production logging and idempotency lifetime before live use. Confirm all real sandbox writes target dedicated synthetic shipments.

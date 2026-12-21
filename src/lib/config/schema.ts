@@ -24,7 +24,14 @@ export const features = {
     TMS_BASE_URL: z.literal("https://d1koyi9gmfyw6w.cloudfront.net"),
     TMS_API_KEY: required,
   }),
-  ai: z.object({ OPENAI_API_KEY: required, OPENAI_MODEL: required }),
+  ai: z.object({
+    OPENAI_API_KEY: required,
+    OPENAI_MODEL: z.string().regex(/^[\w.:-]{1,150}$/),
+    AI_CONTEXT_WORDS: interval.min(8).max(128).default(48),
+    AI_INPUT_USD_PER_M: z.coerce.number().positive().optional(),
+    AI_OUTPUT_USD_PER_M: z.coerce.number().positive().optional(),
+    AI_PRICING_DATE: z.iso.date().optional(),
+  }),
   db: z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) }),
   security: z
     .object({

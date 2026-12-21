@@ -1,5 +1,15 @@
 # Local verification · 21 December 2026
 
+## Milestone 4
+
+Final local run passed 149 tests, preserving all 98 existing cases. Node 24.12.0, Windows, PostgreSQL 17.12, Edge. npm run typecheck, lint, worker:build and build passed. Both evaluator routes appeared in the production output. Browser run issued a harmless color environment warning.
+
+- npm test passed 76, including 28 [agent unit cases](../tests/unit/agent.test.ts) for the five reasons, native scripts, schedule expressions, explicit acceptance, policy and invalid decisions.
+- npm run test:db passed 71. Ledger 17, conversations and worker 29, [agent and evaluator](../tests/postgres/agent.test.ts) 23, restart 2. Applied 001 then 002 then 003 to a populated disposable cluster. The additional clean database test covers 001 and 002. A compiled worker smoke used disabled AI. Real database restart preceded the fresh-process recovery tests.
+- npm run e2e with BROWSER_CHANNEL=msedge passed 2 at 375 and 1280.
+- SDK tests intercepted fetch for contracts, privacy, two credentials, synchronous delayed acknowledgement, 401, 404, 408, 429, long cooldown, 500 and malformed output. Other fixtures covered protected addresses, uncertain write, duplicate confirmation, takeover, stale generation, STOP, missing provider, brand override and forced SQL failure. No real provider timeout, translation quality, webhook, TMS write, live billing or delivery was verified.
+- npm run dataset validated all rows. After worker build, node --conditions=react-server scripts/evaluate.mjs counted 236 development and 64 reserved rows. Explicit STOP matched all 15 labeled cases and zero others. No AI replay or generalization score.
+
 ## Milestone 3
 
 Final commands were npm run typecheck, npm run lint, npm test, npm run test:db (including npm run worker:build), npm run build and npm run e2e with BROWSER_CHANNEL=msedge. TypeScript, ESLint and Next production compilation passed. The existing dependencies were reused. The browser server emitted a color-setting warning only.

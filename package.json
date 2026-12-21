@@ -21,6 +21,7 @@
   "dependencies": {
     "lucide-react": "latest",
     "next": "16.5.3",
+    "openai": "^7.80.0",
     "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

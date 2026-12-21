@@ -15,6 +15,7 @@ import {
 import type { Access, Accounts } from "./access";
 
 export type Conversation = {
+  collected?: Buffer | null;
   id: string;
   shipment_id: string;
   ndr_id: string;

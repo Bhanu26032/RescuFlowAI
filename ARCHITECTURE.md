@@ -1,6 +1,10 @@
 # Architecture
 
-The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The diagram includes planned AI, customer, evaluation and console components. Nothing is deployed.
+The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. Customer and console interfaces remain planned. Nothing is deployed.
+
+## Milestone 4
+
+Agent.respond accepts authenticated turns. The local privacy gateway projects a bounded delivery vocabulary and field references into a structured OpenAI request. Model decisions inform a typed planner. Encrypted details and any proposal commit with the rendered message under the version and contact locks. STOP and narrow affirmative commands run directly in the inbound transaction. The HTTP path claims the same durable jobs as the worker. Migration 003 adds encrypted memory and per-attempt usage. See [agent design](docs/agent.md).
 
 ## Milestone 3 implementation
 

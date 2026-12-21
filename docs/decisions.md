@@ -1,5 +1,9 @@
 # Foundation decisions
 
+## Milestone 4
+
+Choose the official SDK and require explicit model selection. Use reviewed four-language copy selected via structured decisions, with no raw model prose or tools. Favor privacy over recognition breadth. Persist encrypted slots and meter model attempts separately. Restrict prepaid proposals to COD_NOT_READY until the live contract supplies eligibility. Accept only standalone explicit consent. The interactive STOP receipt supersedes the prior zero-receipt choice. Retain silent background suppression. Share worker leases with the evaluator and fail closed on ambiguous lookup. See [limits and defaults](agent.md).
+
 ## Milestone 3 additions
 
 - Use PostgreSQL and the existing TypeScript compiler for a standalone worker. Default to two loops, six job claims, 180-second leases and explicit polling opt-in. Limit feed reservations to alternate normal slots. Reconsider throughput with live evidence.

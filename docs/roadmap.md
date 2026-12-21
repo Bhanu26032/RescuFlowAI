@@ -9,6 +9,9 @@
 - [x] 3a Migrate conversations, ordered encrypted messages, state history and exact proposals.
 - [x] 3b Add durable queue, polling coordination, publication boundary, reminder and escalation policies.
 - [x] 3c Verify takeover, STOP, brand and credential boundaries, migration and restart behavior.
-- [ ] 4 Build the shared multilingual engine, model redaction and dialogue evaluations. Verify all safety cases before real outreach.
+- [x] 4a Constrain model inputs and decisions, meter attempts and render in four languages.
+- [x] 4b Connect persistent confirmations, guarded jobs and synchronous evaluator routes.
+- [x] 4c Verify on disposable PostgreSQL, inspect privacy and document local results.
+- [ ] 4d Verify genuine provider and sandbox behavior before real outreach.
 - [ ] 5 Ship console filters and metrics, evaluate all samples, review cost and brand configuration.
 - [ ] 6 Review compliance, public hosting and final walkthrough with participant approval.

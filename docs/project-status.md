@@ -1,5 +1,9 @@
 # 21 December 2026
 
+## Milestone 4 local implementation
+
+149 checks passed with PostgreSQL 17.12, intercepted SDK calls, isolated decisions and synthetic TMS. Gated evaluator routes, constrained dialogue, persistent usage and worker integration are implemented. Genuine AI verification awaits approved credentials and model access. TMS verification awaits a runner with working DNS and a dedicated tenant. No public deployment or real outreach. Review [agent limits](agent.md) and [verification](test-report.md).
+
 ## Milestone 3 local acceptance
 
 - Verified with PostgreSQL 17.12 — 001 upgrade and clean 001 plus 002, 18 tables, encrypted conversations, role and token checks, lease fencing, worker startup and shutdown, persistent evaluator access and restart recovery. All 98 tests passed.

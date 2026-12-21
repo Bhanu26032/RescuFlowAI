@@ -1,5 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { affirmative } from "../security/gateway";
+import { say } from "../ai/copy";
 import { z } from "zod";
 import { Store, transaction } from "../db/store";
 import type { PoolClient } from "pg";
@@ -11,10 +13,19 @@ import {
   content,
   explicitStop,
   language,
+  policyFor,
   safeOutbound,
   terminal,
 } from "./policy";
-import { allowed, append, change, duplicate, lock, uuid } from "./records";
+import {
+  allowed,
+  append,
+  change,
+  duplicate,
+  lock,
+  uuid,
+  suppressed,
+} from "./records";
 import type { Conversation } from "./records";
 
 // The dispatch gate holds the same conversation lock when recording attempts.
@@ -54,7 +65,13 @@ export class Conversations {
   ) {
     this.accounts = new Accounts(store);
   }
-  async receive(id: string, token: string, request: string, input: string) {
+  async receive(
+    id: string,
+    token: string,
+    request: string,
+    input: string,
+    dialogue = false,
+  ) {
     const s = this.store,
       text = checked(content, input);
     return transaction(s.pool, async (db) => {
@@ -64,6 +81,12 @@ export class Conversations {
       const now = this.clock();
       if (explicitStop(text)) {
         if (c.state === "OPTED_OUT") return;
+        const receipt =
+          dialogue &&
+          !terminal(c.state) &&
+          c.owner === "automation" &&
+          c.open &&
+          !(await suppressed(db, s, c.shipment_id, c.contact));
         await append(db, s, c, "customer", request, text, now);
         const correlation = randomUUID();
         await new Executor(s).prepare(db, c.awb, correlation, {
@@ -83,54 +106,101 @@ export class Conversations {
           if (other === c) other.replied_at = now;
           await change(db, s, other, "stop", now, "OPTED_OUT");
         }
-        return;
+        if (receipt) {
+          const b = await policyFor(db, s, c.brand_id);
+          const lang = c.language ?? c.preferred ?? "en";
+          if (b.active)
+            await append(
+              db,
+              s,
+              c,
+              "agent",
+              request,
+              say(b.languages.includes(lang) ? lang : b.languages[0], "stop"),
+              now,
+            );
+        }
+        return { kind: "opt_out" as const, ref: correlation };
       }
+      if (
+        dialogue &&
+        affirmative(text) &&
+        c.confirmation &&
+        ["EXECUTING_ACTION", "ACTION_UNCERTAIN", "RESOLVED"].includes(c.state)
+      )
+        return { kind: "action" as const, ref: c.confirmation };
       await allowed(db, s, c, false);
       await append(db, s, c, "customer", request, text, now);
       c.replied_at = now;
-      // Until semantic interpretation exists, free text may change the proposal.
-      // Explicit acceptance has its own authenticated, proposal-bound command.
+      if (
+        dialogue &&
+        c.owner === "automation" &&
+        c.state === "AWAITING_CONFIRMATION" &&
+        c.confirmation &&
+        affirmative(text)
+      ) {
+        return {
+          kind: "action" as const,
+          ref: await this.acceptLocked(db, c, c.confirmation),
+        };
+      }
+      const previousProposal = c.state === "AWAITING_CONFIRMATION";
       const next =
         (await withdrawUnsent(db, s, c, now)) ||
         ["NEW", "AWAITING_REPLY", "AWAITING_CONFIRMATION"].includes(c.state)
           ? "COLLECTING_DETAILS"
           : undefined;
       await change(db, s, c, "reply", now, next);
+      if (
+        dialogue &&
+        c.owner === "automation" &&
+        c.state === "COLLECTING_DETAILS"
+      )
+        return {
+          kind: "reply" as const,
+          c,
+          previousProposal,
+          brand: await allowed(db, s, c),
+        };
     });
   }
   async propose(id: string, version: number, action: Action) {
     const s = this.store;
     return transaction(s.pool, async (db) => {
       const c = await lock(db, s, id, version);
-      const policy = await allowed(db, s, c);
-      const now = this.clock();
-      const parsed = validate(action, now.getTime());
-      if (parsed.kind === "opt-out" || !policy.actions.includes(parsed.kind))
-        throw new Fault("invalid");
-      if (c.state === "AWAITING_CONFIRMATION")
-        await change(db, s, c, "proposal_replaced", now, "COLLECTING_DETAILS");
-      if (c.state !== "COLLECTING_DETAILS") throw new Fault("conflict");
-      const ref = randomUUID(),
-        json = JSON.stringify(parsed);
-      await db.query(
-        `INSERT INTO rescue.confirmations(id,tenant_id,conversation_id,shipment_id,kind,payload,digest,version,created_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          ref,
-          s.tenant,
-          c.id,
-          c.shipment_id,
-          parsed.kind,
-          s.protect(json, "proposal:" + ref),
-          s.digest(c.awb + ":" + json),
-          c.version + 1,
-          now,
-        ],
-      );
-      c.confirmation = ref;
-      await change(db, s, c, "proposal", now, "AWAITING_CONFIRMATION");
-      return ref;
+      return this.proposeLocked(db, c, action);
     });
+  }
+  async proposeLocked(db: PoolClient, c: Conversation, action: Action) {
+    const s = this.store;
+    const policy = await allowed(db, s, c);
+    const now = this.clock();
+    const parsed = validate(action, now.getTime());
+    if (parsed.kind === "opt-out" || !policy.actions.includes(parsed.kind))
+      throw new Fault("invalid");
+    if (c.state === "AWAITING_CONFIRMATION")
+      await change(db, s, c, "proposal_replaced", now, "COLLECTING_DETAILS");
+    if (c.state !== "COLLECTING_DETAILS") throw new Fault("conflict");
+    const ref = randomUUID(),
+      json = JSON.stringify(parsed);
+    await db.query(
+      `INSERT INTO rescue.confirmations(id,tenant_id,conversation_id,shipment_id,kind,payload,digest,version,created_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        ref,
+        s.tenant,
+        c.id,
+        c.shipment_id,
+        parsed.kind,
+        s.protect(json, "proposal:" + ref),
+        s.digest(c.awb + ":" + json),
+        c.version + 1,
+        now,
+      ],
+    );
+    c.confirmation = ref;
+    await change(db, s, c, "proposal", now, "AWAITING_CONFIRMATION");
+    return ref;
   }
   async accept(id: string, token: string, confirmation: string) {
     const s = this.store,
@@ -138,45 +208,49 @@ export class Conversations {
     return transaction(s.pool, async (db) => {
       await this.accounts.customer(db, id, token);
       const c = await lock(db, s, id);
-      const p = (
-        await db.query(
-          "SELECT * FROM rescue.confirmations WHERE tenant_id=$1 AND conversation_id=$2 AND id=$3 FOR UPDATE",
-          [s.tenant, c.id, ref],
-        )
-      ).rows[0];
-      if (!p || c.confirmation !== ref) throw new Fault("conflict");
-      if (p.status === "accepted") return ref;
-      if (
-        p.status !== "proposed" ||
-        c.state !== "AWAITING_CONFIRMATION" ||
-        c.version !== p.version
-      )
-        throw new Fault("conflict");
-      const policy = await allowed(db, s, c);
-      const now = this.clock();
-      const action = validate(
-        s.recover(p.payload, "proposal:" + ref) as Action,
-        now.getTime(),
-      );
-      if (
-        action.kind === "opt-out" ||
-        !policy.actions.includes(action.kind) ||
-        s.digest(c.awb + ":" + JSON.stringify(action)) !== p.digest
-      )
-        throw new Fault("conflict");
-      await db.query(
-        "UPDATE rescue.confirmations SET status='accepted',accepted_at=$3 WHERE tenant_id=$1 AND id=$2",
-        [s.tenant, ref, now],
-      );
-      await new Executor(s).prepare(db, c.awb, ref, action);
-      await db.query(
-        "UPDATE rescue.action_ledger SET conversation_id=$3 WHERE tenant_id=$1 AND confirmation=$2",
-        [s.tenant, ref, c.id],
-      );
-      await change(db, s, c, "accepted", now, "EXECUTING_ACTION");
-      await enqueue(db, s, "action", now, c.id, ref);
-      return ref;
+      return this.acceptLocked(db, c, ref);
     });
+  }
+  private async acceptLocked(db: PoolClient, c: Conversation, ref: string) {
+    const s = this.store;
+    const p = (
+      await db.query(
+        "SELECT * FROM rescue.confirmations WHERE tenant_id=$1 AND conversation_id=$2 AND id=$3 FOR UPDATE",
+        [s.tenant, c.id, ref],
+      )
+    ).rows[0];
+    if (!p || c.confirmation !== ref) throw new Fault("conflict");
+    if (p.status === "accepted") return ref;
+    if (
+      p.status !== "proposed" ||
+      c.state !== "AWAITING_CONFIRMATION" ||
+      c.version !== p.version
+    )
+      throw new Fault("conflict");
+    const policy = await allowed(db, s, c);
+    const now = this.clock();
+    const action = validate(
+      s.recover(p.payload, "proposal:" + ref) as Action,
+      now.getTime(),
+    );
+    if (
+      action.kind === "opt-out" ||
+      !policy.actions.includes(action.kind) ||
+      s.digest(c.awb + ":" + JSON.stringify(action)) !== p.digest
+    )
+      throw new Fault("conflict");
+    await db.query(
+      "UPDATE rescue.confirmations SET status='accepted',accepted_at=$3 WHERE tenant_id=$1 AND id=$2",
+      [s.tenant, ref, now],
+    );
+    await new Executor(s).prepare(db, c.awb, ref, action);
+    await db.query(
+      "UPDATE rescue.action_ledger SET conversation_id=$3 WHERE tenant_id=$1 AND confirmation=$2",
+      [s.tenant, ref, c.id],
+    );
+    await change(db, s, c, "accepted", now, "EXECUTING_ACTION");
+    await enqueue(db, s, "action", now, c.id, ref);
+    return ref;
   }
   async detect(id: string, version: number, value: z.infer<typeof language>) {
     const s = this.store;

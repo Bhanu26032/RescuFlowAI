@@ -3,7 +3,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { getFoundation } from "../config/server";
 import { openDatabase, connectTenant, transaction } from "../db/store";
 import { seedBrands } from "../conversations/policy";
-import { Handlers } from "./handlers";
+import { Agent } from "../ai/agent";
+import { configured } from "../ai/provider";
 
 async function main() {
   const config = getFoundation();
@@ -21,15 +22,16 @@ async function main() {
     });
   try {
     const s = await connectTenant(pool);
-    const handlers = new Handlers(s);
+    const provider = configured();
+    const handlers = new Agent(s, provider).jobs;
     await seedBrands(s);
+    if (provider) await handlers.queue.wakeMessaging();
     const polling = config.data.WORKER_POLLING;
     if (polling) await handlers.queue.schedulePolls();
     async function purge() {
       await transaction(pool, (db) =>
         db.query(
-          "DELETE FROM rescue.evaluator_credentials WHERE tenant_id=$1 AND expires<=clock_timestamp()",
-          [s.tenant],
+          "DELETE FROM rescue.evaluator_credentials WHERE expires<=clock_timestamp()",
         ),
       );
     }

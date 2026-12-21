@@ -62,6 +62,8 @@ function suite(file) {
       windowsHide: true,
       env: {
         ...process.env,
+        OPENAI_API_KEY:"",
+        OPENAI_MODEL:"",
         RESCUE_TEST_PORT: String(port),
         RESCUE_TEST_PASSWORD: password,
         RESCUE_FIXTURE_SEED: seed,
@@ -73,6 +75,7 @@ const seed = randomBytes(32).toString("hex");
 try {
   suite("tests/postgres/ledger.test.ts");
   suite("tests/postgres/conversations.test.ts");
+  suite("tests/postgres/agent.test.ts");
   // Reopen the same data directory, then run a fresh application process.
   run(
     "pg_ctl",

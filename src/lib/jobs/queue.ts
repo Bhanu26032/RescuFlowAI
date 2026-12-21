@@ -74,7 +74,7 @@ export class Queue {
       await enqueue(db, s, "poll_closed", this.clock());
     });
   }
-  async claim(polling = true) {
+  async claim(polling = true, target?: string) {
     const s = this.store;
     return transaction(s.pool, async (db) => {
       const args = [s.tenant, this.clock()];
@@ -87,11 +87,12 @@ export class Queue {
         `WITH next AS (
  SELECT id FROM rescue.scheduled_jobs WHERE tenant_id=$1 AND attempts<max_attempts
  AND ($3::boolean OR kind NOT IN ('poll_open','poll_closed'))
+ AND ($4::uuid IS NULL OR id=$4)
  AND ((status='ready' AND due<=$2) OR (status='running' AND expires<=$2))
  ORDER BY priority,due,id LIMIT 1 FOR UPDATE SKIP LOCKED)
  UPDATE rescue.scheduled_jobs j SET status='running',attempts=attempts+1,lease=gen_random_uuid(),
  expires=$2::timestamptz+interval '180 seconds',updated_at=$2 FROM next WHERE j.id=next.id RETURNING j.*`,
-        [...args, polling],
+        [...args, polling, target],
       );
       return row.rows[0] ?? null;
     });
@@ -132,13 +133,21 @@ export class Queue {
       return true;
     });
   }
-  async wakeMessaging() {
+  async wakeMessaging(id?: string) {
     const s = this.store;
     await transaction(s.pool, (db) =>
       db.query(
-        `UPDATE rescue.scheduled_jobs SET status='ready',attempts=0,updated_at=now()
- WHERE tenant_id=$1 AND status='waiting' AND kind IN ('outreach','reminder')`,
-        [s.tenant],
+        `UPDATE rescue.scheduled_jobs j SET status='ready',attempts=0,updated_at=now()
+ FROM rescue.conversations c JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
+ JOIN rescue.shipments h ON (h.tenant_id,h.id)=(c.tenant_id,c.shipment_id)
+ JOIN rescue.brands b ON (b.tenant_id,b.id)=(c.tenant_id,c.brand_id)
+ WHERE j.tenant_id=$1 AND j.status='waiting' AND (j.tenant_id,j.conversation_id)=(c.tenant_id,c.id)
+ AND ($2::uuid IS NULL OR c.id=$2) AND c.owner='automation' AND c.replied_at IS NULL
+ AND ((j.kind='outreach' AND c.state='NEW' AND c.outreach_at IS NULL)
+ OR (j.kind='reminder' AND c.state='AWAITING_REPLY' AND c.reminder_at IS NULL AND c.outreach_at IS NOT NULL))
+ AND b.active AND n.status='open' AND h.contact IS NOT NULL AND NOT EXISTS
+ (SELECT 1 FROM rescue.opt_outs o WHERE o.tenant_id=c.tenant_id AND o.contact IN (h.contact,'shipment:'||h.id))`,
+        [s.tenant, id],
       ),
     );
   }

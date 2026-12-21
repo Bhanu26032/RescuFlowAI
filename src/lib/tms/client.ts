@@ -193,9 +193,11 @@ export class Tms {
       current = data.next_page;
     }
   }
-  async lookup(awb: string, signal?: AbortSignal) {
+  async lookup(awb: string, signal?: AbortSignal, openOnly = false) {
     const data = await this.#request(
-      "/ndr?awb=" + encodeURIComponent(checked(id, awb)),
+      "/ndr?awb=" +
+        encodeURIComponent(checked(id, awb)) +
+        (openOnly ? "&status=open" : ""),
       page,
       signal,
     );

@@ -8,13 +8,13 @@ Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. 
 
 ## Environment
 
-Defaults work without a file for the landing page. Copy .env.example to .env.local for overrides. APP_BASE_URL defaults to the local origin. ENABLE_EVAL_API defaults to false and no evaluation handlers exist. REMINDER_DELAY_MINUTES (45 after publication), ESCALATION_DELAY_MINUTES (30 after reminder) and POLL_INTERVAL_SECONDS (300) are provisional positive integers.
+Defaults work without a file for the landing page. Copy .env.example to .env.local for overrides. APP_BASE_URL defaults to the local origin. ENABLE_EVAL_API defaults to false and gates both evaluator routes. REMINDER_DELAY_MINUTES (45 after publication), ESCALATION_DELAY_MINUTES (30 after reminder) and POLL_INTERVAL_SECONDS (300) are provisional positive integers.
 
-Leave TMS_BASE_URL at the supplied host. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. OPENAI_API_KEY and OPENAI_MODEL remain unused.
+Leave TMS_BASE_URL at the supplied host. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set OPENAI_API_KEY and OPENAI_MODEL privately for genuine inference. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
 
-## Milestone 3
+## Milestone 4
 
-Apply both migrations using [database setup](docs/database.md). Run `npm run worker` separately from Next.js. WORKER_CONCURRENCY defaults to 2. WORKER_POLLING defaults to false. Existing actions and opt-outs can still dispatch. Review [worker operation](docs/worker.md) before using a real tenant. The worker parks message jobs until a real generator is supplied.
+Apply migrations 001 through 003 using [database setup](docs/database.md). Run `npm run worker` separately from Next.js. WORKER_CONCURRENCY defaults to 2. WORKER_POLLING defaults to false. Existing actions and opt-outs can still dispatch. Review [worker operation](docs/worker.md) before using a real tenant. The worker parks message jobs until a real generator is supplied.
 
 See [conversation and access rules](docs/conversations.md) for secure operator provisioning. There are no hardcoded judge accounts or public login routes. The backend supports encrypted messages, customer access tokens, human ownership, confirmations, opt-outs, escalation, brand policies and protected evaluator references.
 
@@ -24,13 +24,15 @@ Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. For bro
 
 Authorized participants can put ndr_events.jsonl and sample_conversations.jsonl in ignored pilot/ and run `npm run dataset`. Never commit or serve those files.
 
-The landing page, application health, settings, scheduling policy and aggregate inspection work locally. Both migrations, worker and persistence run on disposable PostgreSQL 17.12 in tests. TMS and message generation use synthetic fixtures only in tests. Live TMS verification remains blocked in Codex. No hosted database, provider, real outreach, AI engine, customer UI, console, evaluator routes or deployment is active.
+The landing page, application health, settings, scheduling policy and aggregate inspection work locally. All three migrations, worker and persistence run on disposable PostgreSQL 17.12 in tests. TMS and message generation use synthetic fixtures only in tests. Live TMS verification remains blocked in Codex. The AI engine and evaluator are implemented locally. Genuine model verification, real outreach, hosted database, customer UI, console and deployment remain pending.
 
 See [database setup](docs/database.md) for the separate `npm run test:db` suite, migration and worker calls. The backend requires private database, TMS and security settings. No external service is needed for the landing page. Review [contract assumptions](docs/tms-contract.md) before enabling any live work.
 
 See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), [status](docs/project-status.md), [tests](docs/test-report.md), [traceability](docs/traceability-matrix.md) and [submission checklist](docs/compliance.md).
 
 ## AI usage log
+
+Milestone 4 - Codex implemented the guarded agent, usage tracking, evaluator and isolated verification. See the [log](docs/ai-usage-log.md).
 
 Milestone 3 — Codex implemented and exercised conversation storage, job processing, security boundaries and recovery. [Detailed evidence](docs/test-report.md).
 
