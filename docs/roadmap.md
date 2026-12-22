@@ -39,3 +39,11 @@
 
 - [x] 9C Implement invitation access, bounded outcome reads, contact metrics, safe intent signals, onboarding and judging checks.
 - [ ] Verify the real terminal event contract, genuine AI interpretation, synthetic writes, Docker, hosted recovery and external evaluation in separately authorized stages.
+
+## 9D
+
+- [x] Fit an embedded multilingual classifier and separate paid provider selection.
+- [x] Exercise official sandbox writes on fresh records and apply conservative receipt checks.
+- [x] Preserve contact-wide STOP, add a bounded private batch worker and document hosting constraints.
+- [ ] Obtain distinct synthetic contacts and verify address echoes, corrected writes and physical outcomes.
+- [ ] Verify containers, hosted readiness and external judging before authorized publication.

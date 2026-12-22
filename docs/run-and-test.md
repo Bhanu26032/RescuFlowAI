@@ -4,6 +4,8 @@ Use PowerShell in the existing checkout. These steps need Node 24, npm and the e
 
 ## Local interactive demo
 
+One-command startup on the prepared computer is npm.cmd run demo:local. This uses local TF-IDF inference and simulated TMS. The equivalent separate steps follow.
+
 ```powershell
 Set-Location -LiteralPath 'D:\Inida AI Open Hackathon'
 npm.cmd run local:db
@@ -70,6 +72,8 @@ $env:BROWSER_CHANNEL = 'msedge'
 npm.cmd run e2e
 npm.cmd run test:chat
 npm.cmd run evaluate -- controlled
+npm.cmd run evaluate -- local
+npm.cmd run evaluate:holdout
 ```
 
 The enabled evaluator tests use isolated SDK and TMS transports in tests/postgres/agent.test.ts. No key or paid call is needed. The official sandbox's eleven operations are external dependencies. The [TMS map](milestone-9b-audit.md) and tests/unit/tms.test.ts cover transport behavior. Optional `npm.cmd run tms:check` makes a public documentation GET only. Do not pass provisioning, authentication or write flags during the offline rehearsal.

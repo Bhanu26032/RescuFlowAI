@@ -1,3 +1,9 @@
+## Milestone 9D
+
+The prepared Windows checkout supports npm.cmd run demo:local with an embedded multilingual intent classifier. [Run guide](run-and-test.md) · [Acceptance results](test-report.md) · [Sandbox evidence](tms-contract.md) · [Deployment constraints](deployment.md).
+
+332 automated checks passed, controlled outcomes 300/300, local hybrid outcomes 296/300, separate linguistic checks 40/40. The four missed Hindi refusals produced no mutation. The existing private sandbox credential worked. Six synthetic records shared one contact. The STOP command suppressed further related changes. Its ledger job recovered with the corrected adapter after restart. Do not infer physical delivery, successful prepaid payment, complete live acceptance or public readiness. Voice, container execution, new distinct-contact testing and external acceptance remain open. No paid inference, AWS provisioning, publishing or submission.
+
 ## Milestone 9C · 22 December 2026
 
 [Local verification](test-report.md) reached 316 passes and 300/300 controlled outcomes with zero unauthorized mutations. [Run the demo and test routes](run-and-test.md). Invitations, bounded follow-up reads, corrected metrics, language handling, brand onboarding and strict preflight are in place. Physical outcomes remain pending without authenticated terminal evidence. Release remains on hold for isolated container rehearsal, genuine external checks and participant review.

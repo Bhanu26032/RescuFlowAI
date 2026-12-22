@@ -70,3 +70,9 @@ Keep the original evaluation inputs because both JSONL files match the official 
 ## 9C implementation
 
 Reused customer_tokens, action_ledger and shipment_events to avoid a migration or destructive reset. Serialized access exchange and revocation on the same case. Kept the public evaluator independent. Use explicit pilot authorization at first encounter and escalation for restricted brands. Preserve payment data locally and pass only bounded intent signals. Separate generic health from judging configuration. No terminal TMS interpretation has been invented. Decline to count an intervention as delivery without proof.
+
+## 9D local inference and scoped evidence
+
+Use an original CPU-only sparse classifier behind the common provider boundary. Fit once per process and avoid a customer text cache. The privacy vocabulary sacrifices some recall. Keep commands and confirmation in deterministic code. Use a single atomic usage insert and map driver errors to storage. A POST snapshot must match the requested change. The live repeated synthetic contact demonstrated why consent must remain broader than a shipment. Preserve suppression across cases.
+
+Voice remains unavailable. A genuine outbound browser call requires an active consented browser, private signaling, microphone permission and a reachable media path. A no-reply customer may never have opened the invitation. Direct connectivity cannot be assumed across NAT and no authorized TURN service exists. Avoid exposing SDP, ICE candidates or customer media. See [WebRTC relay guidance](https://webrtc.org/getting-started/turn-server) and [microphone permission requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). No PSTN service, call or TTS substitute was added.

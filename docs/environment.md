@@ -23,7 +23,7 @@ WORKER_CONCURRENCY | Worker loops per instance | optional | optional, 1–8 | 2 
 REMINDER_DELAY_MINUTES / ESCALATION_DELAY_MINUTES | Outreach timers | optional | optional | 45 / 30 | no
 ENABLE_EVAL_API | Web evaluator gate | optional | opt-in only | false | no
 EVAL_HTTP_MS / EVAL_JOB_MS | HTTP and job deadlines | optional | optional | 95000 / 65000 | no
-OPENAI_API_KEY | Server and paid CLI provider access | provider only | required for AI, polling or enabled evaluator | absent | yes
+OPENAI_API_KEY | Server and paid CLI provider access | provider only | only for explicit openai mode | absent | yes
 OPENAI_MODEL | Provider model | with key | with key | none | internal
 AI_CONTEXT_WORDS | Provider history bound | optional | optional, 8–128 | 48 | no
 AI_INPUT_USD_PER_M / AI_OUTPUT_USD_PER_M / AI_PRICING_DATE | Verified prices per million and ISO date | optional group | optional group with AI, required for paid benchmark | no estimate | internal
@@ -49,3 +49,7 @@ MESSAGING_INR_PER_SHIPMENT | Web | Messaging allocation per eligible shipment | 
 OTHER_INR_PER_SHIPMENT | Web | Other operational allocation per eligible shipment | Optional, unavailable | internal
 
 Use verified figures for a common reporting period. Explicit zero is valid for an allocation only where supported. Keep service settings consistent across replicas. Costs are withheld in simulation.
+
+## 9D local provider
+
+Use AI_PROVIDER=local and AI_MODEL=rescue-tfidf-knn-v1. Leave OpenAI credentials and prices absent. Unknown providers and mismatched local model identifiers fail validation. AI_PROVIDER=openai is a separate, potentially billable opt-in. Keep it disabled. See [the agent](agent.md) and [Amplify constraints](deployment.md). The local demonstration always uses the embedded classifier. The simulator replaces TMS only.

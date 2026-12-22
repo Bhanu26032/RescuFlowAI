@@ -49,3 +49,7 @@ Codex reviewed the repository, downloaded the official v1.1 archive privately, c
 ## Milestone 9C
 
 Codex implemented private chat invitations, periodic outcome reconciliation, corrected operational measures and optional INR cost allocation, payment and Tamil interpretation changes, restricted brand onboarding, judging checks and regression suites. It investigated initial payment, timestamp precision and browser revocation regressions. It prepared personal learning notes and the endpoint guide. No paid model calls, remote TMS actions, deployment or external publication occurred. The participant still needs to review and explain the implementation personally.
+
+## Milestone 9D
+
+Codex inspected the workspace, generated training fragments and independent test examples, implemented and exercised the sparse classifier, reviewed the privacy gateway, ran authorized dedicated synthetic TMS operations, diagnosed receipt mismatches and STOP suppression, revised adapters and tests, and prepared study and rehearsal material. The participant supplied the brief and constraints. The coding assistant authored examples and tests, so these are not independent human judgments. No paid inference or cloud resources were used. Review and rehearse before claiming personal understanding.

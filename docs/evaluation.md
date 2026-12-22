@@ -1,3 +1,7 @@
+## Zero-cost 9D modes
+
+Use npm run evaluate -- local for the embedded classifier, npm run evaluate -- controlled for the historical rule interpreter and npm run evaluate:holdout for the separate linguistic check. The stored mode genuine is distinguished by model ID. The older genuine, smoke and live CLI arguments below are paid-provider paths and must remain disabled for a zero-cost run. The sandbox lab is separate and requires specific write authorization.
+
 # Milestone 8 evaluation guide
 
 Run from the repository root in Windows PowerShell with Node 24, existing dependencies, local Git history, PostgreSQL binaries and the original private pilot folder. Keep private/ and .env.local on an access-controlled disk. Never attach them to a submission.

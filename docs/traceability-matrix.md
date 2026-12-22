@@ -109,3 +109,21 @@ B1 | MISSING | Voice is out of this release
 B2 | VERIFIED LOCALLY | Corrected, failed and unserviceable lookups covered. Prior positive read VERIFIED LIVE.
 B3 | PARTIALLY IMPLEMENTED | Native script regression checks, independent human review outstanding
 S1–S9 | PARTIALLY IMPLEMENTED | Local history and documentation. Participant walkthrough, clean release, hosting, public GitHub and submission require separate work.
+
+## 9D superseding evidence
+
+ID | Classification | Evidence and open work
+---|---|---
+M1 | VERIFIED LOCALLY | Existing two-page discovery, client measures and scope unchanged
+M2 | PARTIALLY IMPLEMENTED | VERIFIED LIVE SANDBOX for scoped reads, synthetic creation, four write responses, throttle-aware requests and same-key retry. Address acceptance and distinct-contact retest pending
+M3 | VERIFIED WITH GENUINE LOCAL AI | Four-language classifier, localized response planner and templates. Four Hindi refusal cases missed in the final local replay
+M4 | PARTIALLY IMPLEMENTED | Ledger, restart, human actions and synthetic STOP recovery verified. Physical terminal-state decoder still needs authoritative evidence
+M5 | VERIFIED LOCALLY | Staff and customer browser workflows. Physical outcome rates require a real cohort
+M6 | VERIFIED LOCALLY | Consent, safety, privacy and policy tests. Shared sandbox STOP suppression observed
+E1–E4 | VERIFIED WITH CONTROLLED DEPENDENCIES | Actual Next POST handlers with local inference and isolated transports. Live loopback evaluator service had incomplete receipt recognition. Hosted judging blocked
+G1 | PARTIALLY IMPLEMENTED | Zero model API expenditure, local and controlled runs, separate holdout, transparent conditional INR allocations. No total operating cost or realized savings claim
+G2 | VERIFIED LOCALLY | Pilot policies, empty unknown actions and management. Existing app had no brand rows, evaluation rows used pilot names and demo brand rows were confined to the synthetic environment
+B1 | MISSING | No reliable consented voice path for absent browsers
+B2 | PARTIALLY IMPLEMENTED | VERIFIED LIVE SANDBOX for both serviceability outcomes. Corrected address sequence tested with controlled dependencies
+B3 | VERIFIED WITH GENUINE LOCAL AI | Native scripts tested. No human native-language sign-off
+S1–S9 | PARTIALLY IMPLEMENTED | Local development and private rehearsal material. Public repository, uptime, external evaluation and submission deferred

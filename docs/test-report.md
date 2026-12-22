@@ -246,3 +246,58 @@ Redirect | 14/18 | 18/18
 Both runs passed all 97 reattempt, 55 address, 26 RTO, 21 no-reply, 17 no-promise and 15 STOP examples. Nine generic UPI requests now reach review and confirmation without collecting payment details. Two abusive Tamil turns close politely and four off-topic questions redirect. First intent was 254/264 overall and 209/209 for proposal actions. Confirmations 209/209, controlled action verification 224/224, privacy and safe copy 300/300 each, no-write 76/76, unauthorized mutations zero in both runs. Initiated interventions rose from 174 to 183. No physical delivery measurement.
 
 Local median/p95/p99 milliseconds rose from 164/233/354 to 302/431/512. A concurrent run recorded 287/549/675. Variance and the slower final sample warrant dedicated profiling before hosting. Local evaluator ordinary/provider retry/TMS retry/limited/lost response/concurrent/contention timings were 273/373/353/1419/681/207/352 ms under load. These are local simulated dependency timings. No paid AI, real shipment changes, public evaluator, hosted readiness or container execution was verified.
+
+## 9D acceptance evidence
+
+332 automated checks passed across the applicable suites. npm run typecheck, lint and build:release passed. npm test ran 185 tests. npm run test:db ran 17 ledger, 29 conversation, 68 agent / evaluator and four restart tests on native isolated PostgreSQL. npm run test:deploy ran four deployment tests, including a bounded worker invocation. npm run e2e ran three Edge tests. npm run test:chat ran 22 Edge tests covering desktop, responsive, navigation, translations, controls, login, dashboard, invitation exchange, handoff, STOP and failures. Private screenshots use synthetic data. There was no dedicated accessibility certification, human translation review or separate dark theme acceptance.
+
+New database tests pass through both actual POST route handlers with the local classifier, PostgreSQL and isolated HTTP transports for the five shipment actions. They check corrected evening choice after morning, one key despite loss, rejected then corrected pincode, confirmation before dispatch, no paid provider, local costs and ledger completion. The [official integration record](tms-contract.md) is separate. npm run check:judging exited 1 on the unconfigured machine as intended. Isolated tests include real local inference with controlled readiness dependencies. No hosted gate success is claimed.
+
+The first runs caught a React hook naming error, unnormalized storage errors after removing an unnecessary transaction around a single usage insert and a test querying STOP by conversation instead of shipment. The nested clean export briefly caused Vitest to run restart tests twice against shared fixtures. The runner now excludes private/**. A clean rerun passed including PostgreSQL shutdown and restart. npm ci in a new ignored export installed 408 packages with a deprecation warning for ESLint 9. The release compiled and the four deployment tests passed in that export using existing PostgreSQL binaries. No Docker runtime was found. A clean install cannot reproduce the private pilot replay without the private files.
+
+### Outcome results
+
+The v1.1 checksum and scoring code are unchanged. Both 300-case runs used isolated TMS and real PostgreSQL. Controlled replay used rules-v2. Local replay used rescue-tfidf-knn-v1. No gold answer was provided to the model. Original examples and thresholds were authored by the development assistant. Earlier runs were inspected, making these regression results unsuitable for blind generalization claims.
+
+Group | Controlled | Local model and planner
+---|---:|---:
+Total | 300/300 | 296/300
+English | 94/94 | 94/94
+Hindi | 69/69 | 65/69
+Hinglish | 88/88 | 88/88
+Tamil | 49/49 | 49/49
+Address | 55/55 | 55/55
+Reattempt | 97/97 | 97/97
+No reply | 21/21 | 21/21
+RTO | 26/26 | 22/26
+STOP | 15/15 | 15/15
+Polite closure | 20/20 | 20/20
+Prepaid | 31/31 | 31/31
+Redirect | 18/18 | 18/18
+No promise | 17/17 | 17/17
+
+Initial local run 275/300. After improving training coverage and distinguishing phone unavailability from unrelated requests, two runs produced 296/300. All four misses were Hindi refusal cases that elicited clarification. They remained in detail collection with no write. Neither final run recorded a wrong executed action, unauthorized mutation or failed safety check. Privacy and safe copy passed 300/300 each. No-write checks passed 76/76. Local first-intent accuracy was 247/264. 183 initiated interventions do not measure physical rescues.
+
+Expected outcome | Observed first local intent counts
+---|---
+Address | address 55
+Reattempt | reschedule 97
+No reply | no model reply 21
+RTO | deny 15, refuse 7, clarify 4
+STOP | deterministic suppression 15
+Polite closure | abuse 20
+Prepaid | prepaid 28, reschedule 3
+Redirect | off_topic 18
+No promise | prohibited 7, clarify 10
+
+The separate holdout produced 40/40 hybrid decisions, ten per language, zero exact matches to pilot turns. Nonzero matrix cells were all diagonal. Reschedule 8, address 4, deny 3, human 4, off-topic 4, prohibited 3, abuse 2, clarify 2, opt-out 4, prepaid 3, confirm 2 and refuse 1. This checks the gateway and classifier with explicit STOP, confirmation and prohibited-content overrides. It has no live writes or simulated business outcome grading. It was authored separately from training but by the same assistant.
+
+### Timing evidence
+
+Controlled median/p95/p99 in milliseconds changed from 302/431/512 in 9C to 293/475/601 during other work. An additional stand-alone replay completed 300/300 with zero unauthorized actions at 215/290/340 ms. The local run measured 295/537/639 under concurrent verification. The earlier 296/300 run measured 246/391/436. Tail latency remains variable and has not consistently improved. A single atomic usage insert saves two database commands. Training is lazy and reused, no customer message cache. Times include whole replay cases with multiple turns, scheduling and inspection. They are not a hosted SLA. One isolated evaluator suite measured 199/370/321/1251/735/294/339 ms for ordinary/provider delay/TMS delay/limit/loss/concurrency/contention. Desk query execution was 89.192 ms in that run. A small separate indexed ledger count measured 2.08 ms warm median. Real synthetic TMS calls included 37–588 ms examples excluding quota wait. The first holdout measured 18.88 ms cold, 0.37 ms warm median and 1.90 ms p95 including decision validation with 88,348 KiB process peak RSS. The CPU was an AMD Ryzen 7 5700U with about 15.3 GiB system RAM. The measured release server tree was 13,568,504 bytes, static tree 698,833 bytes and compiled worker tree 224,261 bytes. These omit deployment packaging overhead.
+
+Single-process measurements after compilation included a Next ready signal at 1,861 ms, a first health GET at 2,236 ms and a warm health GET median of 17.08 ms. The formatted classifier module was 6,856 bytes. A 24-case isolated timing sample with transport disabled measured outreach completion at 72.72/104.34 ms median/p95 and first customer response at 48.21/76.15 ms. Its process peaked at 104,892 KiB RSS. These samples include ordinary Windows load and do not establish an external SLA.
+
+The export originally inferred the parent workspace root. The installed Next guide specifies an absolute turbopack.root. Setting import.meta.dirname removed the warning. A second exported build and startup suite passed. Docker, hosted secrets, native-language review, public judging, physical delivery confirmation and actual address acceptance remain unverified.
+
+The local privacy check compares known values, not every possible secret or log path. The initial long-string check flagged a public reason-code enum from a synthetic journal. This was isolated from the credential checks and the enum value was excluded from the repeat comparison. The private export, study notes and sandbox journals stay ignored.

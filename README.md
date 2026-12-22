@@ -2,6 +2,10 @@
 
 India AI Open Round 2 · Forward Deployed Engineer, Build track. A local customer chat and backend for multilingual failed-delivery rescue at Dellivery.
 
+## Start here
+
+On the prepared Windows machine run npm.cmd run demo:local. The private launcher uses real local classification and a simulated TMS. Follow the [route checklist](docs/run-and-test.md) and [9D test evidence](docs/test-report.md). Keep paid modes disabled. Deployment, physical outcome decoding, voice and live address acceptance remain open.
+
 ## Production readiness
 
 See the [release and recovery guide](docs/deployment.md), [configuration matrix](docs/environment.md), [external verification gates](docs/external-verification.md) and [submission checklist](docs/compliance.md). Web and worker start independently after a separate migration job. Docker execution, hosting and external acceptance remain pending. Never use demo credentials or the demo launcher in a managed release.
@@ -22,7 +26,7 @@ See [private chat and demo instructions](docs/customer.md). With PostgreSQL bina
 
 Defaults work without a file for the landing page. Copy .env.example to .env.local for overrides. APP_BASE_URL defaults to the local origin. ENABLE_EVAL_API defaults to false and gates both evaluator routes. REMINDER_DELAY_MINUTES (45 after publication), ESCALATION_DELAY_MINUTES (30 after reminder) and POLL_INTERVAL_SECONDS (300) are provisional positive integers.
 
-Set TMS_BASE_URL to https://d2fx6o52qv8n2b.cloudfront.net in each server environment. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set OPENAI_API_KEY and OPENAI_MODEL privately for genuine inference. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
+Set TMS_BASE_URL to https://d2fx6o52qv8n2b.cloudfront.net in each server environment. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set AI_PROVIDER=local and AI_MODEL=rescue-tfidf-knn-v1 for embedded CPU inference. Leave paid provider keys unset. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
 
 ## Milestone 5
 
