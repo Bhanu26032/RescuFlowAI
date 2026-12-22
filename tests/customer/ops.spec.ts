@@ -172,3 +172,45 @@ test("administrator can review evaluation history without launching jobs", async
   ).toHaveCount(0);
   await shot(p, "evaluation");
 });
+
+test("administrator issues a private chat link and a separate customer session exchanges it once", async ({
+  page: p,
+  browser,
+}) => {
+  await login(p);
+  await p.goto("/ops/inbox");
+  await p.locator(".thread").filter({ hasText: "handoff-" }).first().click();
+  await p.getByText("Customer chat invitation", { exact: true }).click();
+  // Use browser-local memory instead of touching the participant's clipboard.
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (s: string) => {
+          Reflect.set(window, "testInvitation", s);
+        },
+      },
+    });
+  });
+  p.on("dialog", (d) => d.accept());
+  await p.getByRole("button", { name: "Replace and copy" }).click();
+  await expect(p.getByText(/Private link copied/)).toBeVisible();
+  const link = await p.evaluate(() => Reflect.get(window, "testInvitation"));
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 820 },
+  });
+  try {
+    const chat = await context.newPage();
+    await chat.goto(link);
+    await expect(chat.locator("article").first()).toBeVisible();
+    await expect(chat).toHaveURL(/\/chat$/);
+    await chat.locator("textarea").fill("Hello there");
+    await chat.keyboard.press("Enter");
+    await expect(chat.locator(".customer")).toHaveCount(1);
+    await p.getByRole("button", { name: "Revoke access" }).click();
+    await expect(p.getByText("Access revoked.")).toBeVisible();
+    await chat.reload();
+    await expect(chat.locator("textarea")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

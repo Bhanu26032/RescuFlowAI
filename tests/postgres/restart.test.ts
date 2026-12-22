@@ -1,4 +1,5 @@
 import { afterAll, expect, it, vi } from "vitest";
+import { Accounts } from "../../src/lib/conversations/access";
 import { Executor } from "../../src/lib/tms/actions";
 import { Store, SharedBudget } from "../../src/lib/db/store";
 import { Tms } from "../../src/lib/tms/client";
@@ -62,4 +63,25 @@ it("retains evaluation history across database restart", async () => {
       )
     ).rows,
   ).toEqual([{ status: "failed" }]);
+});
+
+it("exchanges the persisted customer invitation once after a database restart", async () => {
+  const s = await Store.bind(
+    pool,
+    new Tms("audit-restart", new SharedBudget(pool)),
+    process.env.RESCUE_FIXTURE_SEED!,
+  );
+  const { ref, id } = s.recover(
+    (
+      await pool.query(
+        "SELECT secured FROM public.restart_access WHERE tenant=$1",
+        [s.tenant],
+      )
+    ).rows[0].secured,
+    "restart-invite",
+  ) as { ref: string; id: string };
+  const a = new Accounts(s);
+  const session = await a.exchange(ref);
+  expect(await a.scoped(a.sessionToken(session))).toBe(id);
+  await expect(a.exchange(ref)).rejects.toThrow();
 });

@@ -67,6 +67,9 @@ export function cohort(
  c.id conversation,c.operator_id,c.version,c.outreach_at,c.replied_at,c.resolved_at,c.escalation,
  coalesce(c.updated_at,n.discovered_at) activity,a.kind action,a.state execution,a.updated_at executed,
  p.kind proposal,p.status confirmation,
+ CASE WHEN a.state='SUCCEEDED' AND a.kind<>'opt-out' THEN
+ (SELECT CASE WHEN count(distinct kind)=1 THEN min(kind) WHEN count(*)>0 THEN 'outcome_unavailable' END FROM rescue.shipment_events e WHERE e.tenant_id=$1 AND e.shipment_id=n.shipment_id AND e.source='downstream' AND e.kind IN ('delivery_confirmed','rto_confirmed') AND e.at>a.updated_at) END terminal,
+ (SELECT kind FROM rescue.shipment_events e WHERE e.tenant_id=$1 AND e.shipment_id=n.shipment_id AND e.correlation=a.id AND e.kind IN ('outcome_unavailable','outcome_read_failed','outcome_check') ORDER BY id DESC LIMIT 1) last_check,
  CASE WHEN a.state='UNCERTAIN' OR c.state='ACTION_UNCERTAIN' THEN 'Uncertain'
  WHEN c.state='OPTED_OUT' THEN 'Stopped' WHEN c.resolved_at IS NOT NULL THEN 'Verified'
  WHEN c.state='CLOSED' THEN 'Closed' WHEN a.state='FAILED' THEN 'Failed' ELSE 'Pending' END resolution,
@@ -128,10 +131,19 @@ export async function analytics(
  evidence AS (SELECT shipment_id,min(kind) kind,min(at) at FROM rescue.shipment_events WHERE tenant_id=$1 AND source='downstream'
  AND kind IN ('delivery_confirmed','rto_confirmed') GROUP BY shipment_id HAVING count(distinct kind)=1),
  facts AS (SELECT c.*,d.kind outcome,d.at delivered,execution='SUCCEEDED' AND action IN ('address','reattempt','payment-mode') initiated,
- extract(epoch FROM resolved_at-attempted_at) seconds FROM cases c LEFT JOIN evidence d ON d.shipment_id=c.shipment_id AND d.at>c.origin),
+ row_number() OVER(PARTITION BY c.shipment_id ORDER BY resolved_at NULLS LAST,c.origin,c.id) resolution_rank,
+ extract(epoch FROM resolved_at-min(c.origin) OVER(PARTITION BY c.shipment_id)) seconds FROM cases c LEFT JOIN evidence d ON d.shipment_id=c.shipment_id AND d.at>c.origin),
  costs AS (SELECT count(*)::int calls,sum(estimated_usd) cost,bool_and(estimated_usd IS NOT NULL AND provider='openai') priced FROM rescue.ai_usage u JOIN cases c ON c.conversation=u.conversation_id WHERE u.tenant_id=$1),
  summary AS (SELECT count(*)::int reports,count(distinct shipment_id)::int shipments,
- count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL)::int contacted,
+ count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL)::int outreach,
+ count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL)::int contacted,
+ count(distinct shipment_id) FILTER(WHERE initiated AND action='address')::int addresses,
+ count(distinct shipment_id) FILTER(WHERE initiated AND action='payment-mode')::int prepaid,
+ count(distinct shipment_id) FILTER(WHERE initiated AND action='reattempt')::int scheduled,
+ count(distinct shipment_id) FILTER(WHERE execution='SUCCEEDED' AND action='rto')::int rto_started,
+ count(distinct shipment_id) FILTER(WHERE initiated AND (outcome IS NULL OR delivered<=executed))::int pending,
+ count(distinct shipment_id) FILTER(WHERE state='OPTED_OUT')::int opted_out,
+ count(distinct shipment_id) FILTER(WHERE EXISTS(SELECT 1 FROM rescue.conversation_events ce WHERE ce.tenant_id=$1 AND ce.conversation_id=facts.conversation AND ce.kind='takeover'))::int takeovers,
  count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL)::int responded,
  count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL)::int resolved,
  count(distinct shipment_id) FILTER(WHERE initiated)::int initiated,
@@ -142,14 +154,19 @@ export async function analytics(
  count(distinct shipment_id) FILTER(WHERE initiated AND action='reattempt' AND executed<delivered AND outcome='delivery_confirmed')::int successful,
  count(*) FILTER(WHERE state='ESCALATED')::int help,count(*) FILTER(WHERE resolution='Uncertain')::int uncertain,
  count(*) FILTER(WHERE issue IS NOT NULL)::int queue,
- percentile_cont(.5) WITHIN GROUP(ORDER BY seconds) FILTER(WHERE seconds>=0) median FROM facts),
- groups AS (SELECT dimension,label,count(*)::int volume,count(outreach_at)::int contacted,count(replied_at)::int responded,count(resolved_at)::int resolved,
+ percentile_cont(.5) WITHIN GROUP(ORDER BY seconds) FILTER(WHERE seconds>=0 AND resolution_rank=1) median FROM facts),
+ groups AS (SELECT dimension,label,count(distinct shipment_id)::int volume,count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL)::int outreach,count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL)::int contacted,count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL)::int responded,count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL)::int resolved,
  count(*) FILTER(WHERE state='ESCALATED')::int help,count(*) FILTER(WHERE resolution='Uncertain')::int uncertain
  FROM facts CROSS JOIN LATERAL(VALUES ('Day',to_char(origin AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')),('Reason',reason),('Outcome',resolution),('Language',coalesce(language,'Unknown')),('Brand',brand),
  ('Resolution time',CASE WHEN seconds<0 OR seconds IS NULL THEN 'Unknown' WHEN seconds<3600 THEN 'Under 1 h' WHEN seconds<7200 THEN '1–2 h' ELSE '2 h or more' END)) g(dimension,label)
  GROUP BY dimension,label),
  places AS (SELECT *,row_number() over(partition by dimension order by CASE WHEN dimension='Day' THEN label END DESC,volume DESC,label) pos FROM groups)
- SELECT summary.*,costs.calls,CASE WHEN costs.priced THEN costs.cost END cost,
+ SELECT summary.*,
+ contacted*100.0::float8/nullif(shipments,0) contact_rate,
+ resolved*100.0::float8/nullif(shipments,0) resolution_rate,
+ CASE WHEN known>0 THEN rescued*100.0::float8/nullif(shipments,0) END rescue_rate,
+ successful*100.0::float8/nullif(completed,0) reattempt_success_rate,
+ costs.calls,CASE WHEN costs.priced THEN costs.cost END cost,
  coalesce((SELECT json_agg(places ORDER BY dimension,pos) FROM places WHERE pos<=30),'[]') series FROM summary,costs`,
       params,
     )

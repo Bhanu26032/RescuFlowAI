@@ -103,6 +103,7 @@ export function context(i: Input, limit: number) {
       (k) => field.safeParse(k).success,
     ),
     references: i.local?.refs,
+    localIntent: i.local?.signal,
     words: i.local?.words.slice(-limit),
   });
 }

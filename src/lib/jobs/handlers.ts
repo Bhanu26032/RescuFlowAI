@@ -1,4 +1,5 @@
 import "server-only";
+import { reconcileOne } from "./outcomes";
 
 import { getFoundation } from "../config/server";
 import { say } from "../ai/copy";
@@ -52,6 +53,8 @@ export class Handlers {
     if (j.kind === "poll_open" || j.kind === "poll_closed") {
       const status = j.kind === "poll_open" ? "open" : "closed";
       await s.poll(status, undefined, true);
+      if (status === "open" && getFoundation().data?.WORKER_POLLING)
+        await reconcileOne(s);
       return transaction(s.pool, async (db) => {
         const checkpoint = (
           await db.query(

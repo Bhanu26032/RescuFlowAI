@@ -72,3 +72,9 @@ The participant reconfirmed the same eleven operations. One ordinary curl GET of
 The participant can load the official documentation in their regular browser. In this runtime Windows returned HostNotFound and Node 24.12.0 returned ENOTFOUND. Direct A and AAAA queries using configured resolvers each returned ENODATA. A clean Edge session reported ERR_NAME_NOT_RESOLVED. No authenticated HTTP result is available. See [read-only diagnostics](external-verification.md).
 
 The reported Windows terminal timeout and these no-data responses are separate observations. No explicit Windows user proxy or PAC URL was configured and Node had no HTTPS proxy environment variable. The browser could have different DNS preferences or cached state. Its exact path remains unknown. No DNS setting, resolver, IP mapping, certificate validation or official URL was changed. No creation request was sent.
+
+## 9C outcome synchronization
+
+When polling is authorized, jobs/handlers.ts invokes jobs/outcomes.ts reconcileOne after an open feed page. Only recent successful non-opt-out actions are eligible, beginning after five minutes and ending at 28 days. The tenant advisory lock serializes a committed outcome_check claim. Cap at one check per tenant per minute with per-action backoff from 15 minutes to 16 hours. The normal shared TMS key budget also applies. A crash leaves the claim visible for a later retry. Unknown responses and read failures leave separate timeline evidence. A later successful action takes precedence. An injected test decoder validates downstream storage and analytics under controlled conditions.
+
+No official terminal status mapping has been established. officialOutcome therefore returns no physical proof. This prevents interpreting a receipt, closed NDR or ordinary timeline text as delivery or return. Require authenticated samples with authoritative completion times before implementing the production mapping. Ordinary web requests do not run this sweep.

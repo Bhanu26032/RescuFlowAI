@@ -1,3 +1,7 @@
+## Milestone 9C · 22 December 2026
+
+[Local verification](test-report.md) reached 316 passes and 300/300 controlled outcomes with zero unauthorized mutations. [Run the demo and test routes](run-and-test.md). Invitations, bounded follow-up reads, corrected metrics, language handling, brand onboarding and strict preflight are in place. Physical outcomes remain pending without authenticated terminal evidence. Release remains on hold for isolated container rehearsal, genuine external checks and participant review.
+
 ## Milestone 9B · 22 December 2026
 
 [Independent audit](milestone-9b-audit.md) reproduced 266 local passes, 285/300 controlled outcomes and zero unauthorized mutations. Release remains on hold. The [deployment plan](release-planning.md) separates infrastructure health from judging readiness. No publication, provisioning, remote writes or paid inference.

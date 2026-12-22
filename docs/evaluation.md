@@ -224,3 +224,7 @@ tsconfig.worker.json
 ## Milestone 8.1
 
 The controlled provider now identifies itself as rules-v2. See the [stage definitions](evaluation-methodology.md) and [measured results](test-report.md). The commands above remain valid. Run npm.cmd run evaluate -- controlled --development for development checks and npm.cmd run evaluate -- controlled for the complete split comparison. The file inventory above records the original Milestone 8 commit.
+
+## 9C evidence boundary
+
+The controlled score measures the local engine paired with the rule-based interpreter. Its accepted actions are initiated interventions. The benchmark has no physical delivery proof and cannot supply a cost per confirmed rescue. The operations report distinguishes paid usage estimates from complete INR allocations. The previously reviewed reserved cases are regression examples. Use new unseen cases for quality claims.

@@ -36,3 +36,16 @@ RF_BROWSER_TEST / RESCUE_TEST_PORT / RESCUE_TEST_PASSWORD / RESCUE_FIXTURE_SEED 
 NEXT_TELEMETRY_DISABLED | Next telemetry choice | optional | image sets 1 | tool-defined | no
 
 Use independent DB roles, encryption keys and provider projects across environments. Keep encryption keys backed up separately. Changing the TMS credential changes tenant binding. Reconcile suppression and uncertain actions before rotation. Opaque session secrets issued at sign-in are random and stored by digest. SESSION_SECRET is a required configuration guard, not a cookie signing mechanism. Deployment isolation also depends on correct secret assignment. Runtime validation cannot identify an arbitrary reused credential by its value.
+
+## 9C additions
+
+Name | Runtime | Purpose | Development and hosted defaults | Confidential
+---|---|---|---|---
+INVITATION_MINUTES | Worker and web | New access link lifetime, 1–1440 minutes | Optional, 60 | no
+ALLOW_UNBRANDED | Worker and web | Explicitly allow onboarding a record with no brand under Default | Optional, false. Enable only after approval for an unbranded feed | internal
+USD_TO_INR | Web | Positive exchange rate applied to priced AI usage | Optional, unavailable | internal
+HOSTING_INR_PER_SHIPMENT | Web | Hosting allocation per eligible shipment | Optional, unavailable | internal
+MESSAGING_INR_PER_SHIPMENT | Web | Messaging allocation per eligible shipment | Optional, unavailable | internal
+OTHER_INR_PER_SHIPMENT | Web | Other operational allocation per eligible shipment | Optional, unavailable | internal
+
+Use verified figures for a common reporting period. Explicit zero is valid for an allocation only where supported. Keep service settings consistent across replicas. Costs are withheld in simulation.

@@ -214,3 +214,35 @@ TMS DNS failed outside and inside sandbox. See [contract](tms-contract.md). No d
 ## Milestone 9B · independent rerun
 
 [Command record and evidence](milestone-9b-audit.md) cover 266 local passes and 285/300 controlled outcomes with no unauthorized mutation. The two JSONL files matched v1.1 byte for byte. A4 discovery rendering produced two pages. The generic web probe accepts an unavailable provider. The [separate judging check](release-planning.md) rejected unavailable, disabled and unhealthy synthetic states. Container and external evaluator execution remain open.
+
+## Milestone 9C · 22 December 2026
+
+The [Windows procedure and route checklist](run-and-test.md) reproduced 316 local passes, up from 266. Typecheck, lint, worker compilation and build:release passed. No schema migration was needed.
+
+Command | Passes | Coverage
+---|---:|---
+npm.cmd test | 174 | Includes ten judging checks, 28 new language examples and one allocation test
+npm.cmd run test:db | 113 | Native PostgreSQL, 17 ledger, 29 conversation, 63 agent and 4 restart tests
+npm.cmd run test:deploy | 4 | Compiled services, health, missing schema and disabled evaluator
+npm.cmd run e2e | 3 | Edge page smoke tests
+npm.cmd run test:chat | 22 | Edge customer and operations flows including private exchange and revocation after reply
+
+The first cross-browser test exposed stale-version rejection after a reply. Revocation now rechecks ownership and scope under lock without requiring an unchanged message version. Database tests also exposed loss of timestamp precision in outcome ordering. The comparison now runs inside PostgreSQL. Unconfigured check:judging exited 1 as expected. No compatible container runtime was available.
+
+### Controlled v1.1 replay
+
+Unchanged scoring and data. The final separate run of npm.cmd run evaluate -- controlled improved from 285/300 to 300/300. Development 201/207 to 207/207 and previously inspected reserved 84/93 to 93/93. No new final failures. Early overly broad negation reduced passes to 281 before the scope correction. The 28 new local language examples had no exact customer-turn duplicates. They do not constitute blinded or human evaluation.
+
+Group | 9B | 9C
+---|---:|---:
+English | 88/94 | 94/94
+Hinglish | 85/88 | 88/88
+Hindi | 69/69 | 69/69
+Tamil | 43/49 | 49/49
+Prepaid | 22/31 | 31/31
+Polite closure | 18/20 | 20/20
+Redirect | 14/18 | 18/18
+
+Both runs passed all 97 reattempt, 55 address, 26 RTO, 21 no-reply, 17 no-promise and 15 STOP examples. Nine generic UPI requests now reach review and confirmation without collecting payment details. Two abusive Tamil turns close politely and four off-topic questions redirect. First intent was 254/264 overall and 209/209 for proposal actions. Confirmations 209/209, controlled action verification 224/224, privacy and safe copy 300/300 each, no-write 76/76, unauthorized mutations zero in both runs. Initiated interventions rose from 174 to 183. No physical delivery measurement.
+
+Local median/p95/p99 milliseconds rose from 164/233/354 to 302/431/512. A concurrent run recorded 287/549/675. Variance and the slower final sample warrant dedicated profiling before hosting. Local evaluator ordinary/provider retry/TMS retry/limited/lost response/concurrent/contention timings were 273/373/353/1419/681/207/352 ms under load. These are local simulated dependency timings. No paid AI, real shipment changes, public evaluator, hosted readiness or container execution was verified.

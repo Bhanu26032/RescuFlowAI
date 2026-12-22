@@ -1,4 +1,5 @@
 // Standalone loopback test harness. Never imported by Next or the worker.
+import { manageInvitation } from "../dist/conversations/invitations.js";
 import { desk } from "../dist/ops/http.js";
 import { validDays } from "../dist/security/gateway.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -163,6 +164,7 @@ async function main() {
   }
   process.env.NODE_ENV = "test";
   const a = agent.service.accounts;
+  await db.query("INSERT INTO rescue.brands(tenant_id,name) SELECT $1,unnest($2::text[]) ON CONFLICT DO NOTHING",[store.tenant,["River Goods","Parcel Studio","Indigo Sample"]]);
   if (testing || !existsSync(base + "desk.json")) {
     const users = {};
     for (const role of ["administrator", "operator"]) {
@@ -175,6 +177,8 @@ async function main() {
       mode: 0o600,
     });
   }
+  const { administrator: user } = JSON.parse(readFileSync(base+"desk.json","utf8"));
+  const session=await a.signIn(user.login,user.password);
   if (!process.argv.includes("--resume")) {
     await db.query(
       "UPDATE rescue.customer_tokens SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND revoked_at IS NULL",
@@ -213,7 +217,8 @@ async function main() {
       const id = await initialize(store, ndr.id, new Date());
       ids[label] = id;
       await agent.complete(id, "outreach");
-      const token = await agent.service.accounts.issueCustomer(id);
+      const [row]=await agent.service.desk(session,id);
+      const token=await manageInvitation(a,session,id,row.version,"issue",randomUUID());
       links[label] = origin + "/chat#" + token;
       if (label === "expiry")
         await agent.service.accounts.revoke({ customer: token });
@@ -265,15 +270,12 @@ async function main() {
       { mode: 0o600 },
     );
     if (process.argv.includes("--refresh")) {
+      await a.revoke({session});
       await db.end();
       console.log("Private invitations rotated.");
       return;
     }
   }
-  const { administrator: user } = JSON.parse(
-    readFileSync(base + "desk.json", "utf8"),
-  );
-  const session = await a.signIn(user.login, user.password);
   for (const type of [
     "proposal",
     "verified",

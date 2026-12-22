@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  api,
   type Data,
   type BrandPolicy,
   date,
@@ -32,6 +33,12 @@ export function Brands({ data, send }: { data: Data; send: Send }) {
           }}
         >
           <h2>{b.name}</h2>
+          {!b.actions.length && (
+            <p>
+              Review only · no shipment changes. An administrator can enable
+              individual actions.
+            </p>
+          )}
           <fieldset disabled={!admin}>
             <label>
               Tone
@@ -197,6 +204,94 @@ export type Options = {
   older: number;
   events: number;
 };
+function Invitation({ record: r }: { record: Data["detail"] }) {
+  const [notice, set] = useState(""),
+    [busy, wait] = useState(false),
+    [link, show] = useState("");
+  async function run(mode: string) {
+    if (
+      (mode === "rotate" || mode === "revoke") &&
+      !confirm(
+        "Invalidate all previous links and browser sessions for this conversation?",
+      )
+    )
+      return;
+    if (
+      mode === "distributed" &&
+      !confirm(
+        "Confirm that you shared this link privately with the intended customer?",
+      )
+    )
+      return;
+    wait(true);
+    show("");
+    set("");
+    try {
+      const result = await api({
+        command: "invitation",
+        conversation: r.conversation,
+        version: r.version,
+        request: crypto.randomUUID(),
+        mode,
+      });
+      if (result.link) {
+        try {
+          await navigator.clipboard.writeText(result.link);
+          set("Private link copied. Share only with the intended recipient.");
+        } catch {
+          show(result.link);
+          set("Select the private link below to copy manually.");
+        }
+      } else
+        set(
+          mode === "revoke"
+            ? "Access revoked."
+            : "Manual distribution recorded.",
+        );
+    } catch {
+      set("Unavailable or expired. Refresh the case or generate a new link.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        if (!e.currentTarget.open) {
+          show("");
+          set("");
+        }
+      }}
+    >
+      <summary>Customer chat invitation</summary>
+      <p>
+        Single use. Copying does not send a message. Replacing a link signs out
+        existing sessions.
+      </p>
+      <div className="actions">
+        {[
+          ["issue", "Copy link"],
+          ["rotate", "Replace and copy"],
+          ["distributed", "Record manual sharing"],
+          ["revoke", "Revoke access"],
+        ].map(([mode, label]) => (
+          <button key={mode} disabled={busy} onClick={() => void run(mode)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p role="status">{notice}</p>
+      {link && (
+        <input
+          aria-label="Private invitation"
+          readOnly
+          value={link}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      )}
+    </details>
+  );
+}
 export function RecordView({
   data: d,
   options: q,
@@ -227,6 +322,21 @@ export function RecordView({
       <section className="panel">
         <span className="pill">{pretty(r.state)}</span>
         <h2>{r.awb}</h2>
+        {r.execution === "SUCCEEDED" && r.action !== "opt-out" && (
+          <p>
+            {r.action === "rto" ? "RTO initiated" : "Rescue action completed"} ·{" "}
+            {r.terminal
+              ? pretty(r.terminal)
+              : r.last_check === "outcome_read_failed"
+                ? "Outcome unavailable · read failed"
+                : r.last_check === "outcome_unavailable"
+                  ? "Outcome unavailable"
+                  : "Awaiting delivery outcome"}
+          </p>
+        )}
+        {r.conversation && !done && (r.mine || d.role !== "operator") && (
+          <Invitation key={r.conversation} record={r} />
+        )}
         <p>
           {r.brand} · {pretty(r.reason)} · {date(r.origin)} IST
         </p>

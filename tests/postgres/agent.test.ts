@@ -1,6 +1,8 @@
 import { it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { reconcileOne } from "../../src/lib/jobs/outcomes";
+import { fingerprint } from "../../src/lib/conversations/access";
 import { Agent } from "../../src/lib/ai/agent";
 import { Operations } from "../../src/lib/conversations/operations";
 import { desk } from "../../src/lib/ops/http";
@@ -64,7 +66,7 @@ const brand: Brand = {
   opening: "brief",
   languages: ["en"],
 };
-async function setup() {
+async function setup(key: string = randomUUID()) {
   let ms = Date.parse("2026-01-05T03:00Z");
   const clock = () => new Date(ms);
   const writes: string[] = [];
@@ -78,7 +80,7 @@ async function setup() {
   };
   const keys = new Set<string>();
   const t = new Tms(
-    randomUUID(),
+    key,
     { reserve: async () => 0, pause: async () => {} },
     async (url, init) => {
       if (String(url).includes("pincodes")) {
@@ -470,7 +472,11 @@ it("measures contact, response, accepted action and downstream delivery separate
   }
   await f.agent.complete(f.id, "outreach");
   expect(await stats()).toMatchObject({
-    contacted: 1,
+    outreach: 1,
+    contact_rate: 0,
+    rescue_rate: null,
+    reattempt_success_rate: null,
+    contacted: 0,
     responded: 0,
     median: null,
     cost: null,
@@ -491,6 +497,10 @@ it("measures contact, response, accepted action and downstream delivery separate
   );
   expect(await stats()).toMatchObject({
     rescued: 1,
+    contact_rate: 100,
+    resolution_rate: 100,
+    rescue_rate: 100,
+    reattempt_success_rate: 100,
     known: 1,
     completed: 1,
     successful: 1,
@@ -1243,4 +1253,223 @@ it("ignores approval without a proposal and cannot revive a superseded booking",
   expect((await f.state()).confirmation).not.toBe(old);
   await f.send("Yes, correct");
   expect(f.writes.map((body) => JSON.parse(body).slot)).toEqual(["evening"]);
+});
+
+async function manager(f: Awaited<ReturnType<typeof setup>>) {
+  const a = f.agent.service.accounts,
+    pw = randomUUID();
+  await a.provision("manager", pw, "supervisor");
+  const session = await a.signIn("manager", pw);
+  return async (mode: string) =>
+    opsRequest(f.s, session, {
+      command: "invitation",
+      mode,
+      request: randomUUID(),
+      conversation: f.id,
+      version: (await f.state()).version,
+    });
+}
+it("binds a generated invitation, audits distribution, rotates once and revokes browser access", async () => {
+  const f = await setup(),
+    g = await setup(),
+    manage = await manager(f);
+  const link = async (mode: string) =>
+    String((await (await manage(mode)).json()).link).split("#")[1];
+  const raw = await link("issue");
+  expect(Boolean(raw && raw.length === 43)).toBe(true);
+  expect((await manage("distributed")).status).toBe(200);
+  expect((await browser(g.agent, { invite: raw })).status).toBe(401);
+  const both = await Promise.all([
+    browser(f.agent, { invite: raw }),
+    browser(f.agent, { invite: raw }),
+  ]);
+  expect(both.map((x) => x.status).sort()).toEqual([200, 401]);
+  const cookie = both
+    .find((x) => x.ok)!
+    .headers.get("set-cookie")!
+    .split(";")[0];
+  expect((await browser(f.agent, undefined, cookie)).status).toBe(200);
+  expect((await manage("issue")).status).toBe(409);
+  const next = await link("rotate");
+  expect((await browser(f.agent, undefined, cookie)).status).toBe(401);
+  expect((await manage("revoke")).status).toBe(200);
+  expect((await browser(f.agent, { invite: next })).status).toBe(401);
+  const events = await f.s.timeline(ndr.awb);
+  expect(events.map((e) => e.kind)).toEqual(
+    expect.arrayContaining([
+      "invitation_generated",
+      "invitation_distributed",
+      "invitation_revoke",
+    ]),
+  );
+  expect(JSON.stringify(events).includes(raw)).toBe(false);
+});
+it("retains messages after expiry and rejects invitation reissue after STOP", async () => {
+  const f = await setup(),
+    manage = await manager(f);
+  await f.agent.complete(f.id, "outreach");
+  const raw = (await (await manage("issue")).json()).link.split("#")[1];
+  await pool.query(
+    "UPDATE rescue.customer_tokens SET expires=now() WHERE tenant_id=$1 AND digest<>$2",
+    [f.s.tenant, fingerprint(f.token)],
+  );
+  expect((await browser(f.agent, { invite: raw })).status).toBe(401);
+  expect((await f.history()).length).toBeGreaterThan(0);
+  await f.send("STOP");
+  expect((await manage("rotate")).status).toBe(409);
+});
+it("limits invitation access to a case owner or supervisor during takeover", async () => {
+  const f = await setup(),
+    session = await login(f);
+  const issue = async () =>
+    opsRequest(f.s, session, {
+      command: "invitation",
+      mode: "issue",
+      conversation: f.id,
+      version: (await f.state()).version,
+      request: randomUUID(),
+    });
+  expect((await issue()).status).toBe(400);
+  await f.agent.service.takeover(
+    f.id,
+    session,
+    (await f.state()).version,
+    "Review",
+  );
+  expect((await issue()).status).toBe(200);
+  expect((await f.state()).owner).toBe("human");
+});
+it("keeps unknown brands review-only until administrator onboarding", async () => {
+  const f = await setup();
+  const item = { ...ndr, brand: "Unconfigured", awb: "new", ndr_id: "new" };
+  await transaction(pool, (db) => f.s.save(db, item, "open"));
+  const nid = (
+    await pool.query(
+      "SELECT id FROM rescue.ndrs WHERE tenant_id=$1 AND external_id='new'",
+      [f.s.tenant],
+    )
+  ).rows[0].id;
+  const id = await initialize(f.s, nid, f.clock());
+  const actions = async () =>
+    (
+      await pool.query(
+        "SELECT actions FROM rescue.brands WHERE tenant_id=$1 AND name='Unconfigured'",
+        [f.s.tenant],
+      )
+    ).rows[0].actions;
+  expect(await actions()).toEqual([]);
+  const a = f.agent.service.accounts,
+    pw = randomUUID();
+  await a.provision("lead", pw, "administrator");
+  const session = await a.signIn("lead", pw);
+  expect(
+    (
+      await opsRequest(f.s, session, {
+        command: "brand",
+        policy: { ...brand, name: item.brand },
+      })
+    ).status,
+  ).toBe(200);
+  expect(await initialize(f.s, nid, f.clock())).toBe(id);
+  expect(await actions()).toEqual(["reattempt"]);
+});
+it("recognizes generic payment intent without exposing handles or bypassing confirmation", async () => {
+  const f = await setup();
+  await f.send("Can I pay through UPI for this parcel?");
+  expect((await f.state()).state).toBe("AWAITING_CONFIRMATION");
+  expect(f.writes).toHaveLength(0);
+  expect(f.calls.some((x) => /upi/i.test(x))).toBe(false);
+  await f.send("yes");
+  expect(JSON.parse(f.writes[0])).toEqual({ mode: "prepaid" });
+});
+it("closes Tamil direct abuse and redirects sport without booking", async () => {
+  const f = await setup();
+  await f.send("இன்றைய கிரிக்கெட் போட்டியில் வெற்றி யாருக்கு?");
+  expect((await f.state()).confirmation).toBeNull();
+  await f.send("நீ ஒரு முட்டாள்!");
+  expect((await f.state()).state).toBe("CLOSED");
+  expect(f.writes).toHaveLength(0);
+});
+it("reconciles only eligible actions, rejecting stale evidence and duplicate terminal events", async () => {
+  const f = await setup(),
+    session = await login(f);
+  const stats = async () =>
+    (await (await opsRequest(f.s, session, overview)).json()).stats;
+  expect(await reconcileOne(f.s)).toBe(false);
+  await f.send("tomorrow morning");
+  await f.send("yes");
+  await pool.query(
+    "UPDATE rescue.action_ledger SET updated_at=now()-interval '10 minutes' WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  const reset = () =>
+    pool.query(
+      "UPDATE rescue.shipment_events SET at=now()-interval '1 day' WHERE tenant_id=$1 AND kind='outcome_check'",
+      [f.s.tenant],
+    );
+  expect(await reconcileOne(f.s)).toBe(true);
+  expect(await stats()).toMatchObject({
+    pending: 1,
+    scheduled: 1,
+    rescued: 0,
+    known: 0,
+    contacted: 1,
+  });
+  expect(await reconcileOne(f.s)).toBe(false);
+  await reset();
+  await reconcileOne(f.s, () => ({
+    kind: "delivery_confirmed",
+    at: new Date(0),
+  }));
+  expect((await stats()).known).toBe(0);
+  await reset();
+  const check = () =>
+    reconcileOne(f.s, () => ({ kind: "delivery_confirmed", at: new Date() }));
+  expect((await Promise.all([check(), check()])).filter(Boolean)).toHaveLength(
+    1,
+  );
+  await reset();
+  expect(await check()).toBe(false);
+  expect(await stats()).toMatchObject({
+    pending: 0,
+    rescued: 1,
+    successful: 1,
+    completed: 1,
+    known: 1,
+  });
+});
+it("keeps RTO initiation distinct from a confirmed return", async () => {
+  const f = await setup(),
+    session = await login(f);
+  f.d.intent = "deny";
+  f.d.refusal = "denied";
+  await f.send("never ordered");
+  await f.send("I never ordered");
+  await f.send("yes");
+  const stats = async () =>
+    (await (await opsRequest(f.s, session, overview)).json()).stats;
+  expect(await stats()).toMatchObject({
+    rto_started: 1,
+    returned: 0,
+    rescued: 0,
+  });
+  await pool.query(
+    "UPDATE rescue.action_ledger SET updated_at=now()-interval '10 minutes' WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  await reconcileOne(f.s, () => ({ kind: "rto_confirmed", at: new Date() }));
+  expect(await stats()).toMatchObject({ returned: 1, rescued: 0, known: 1 });
+});
+
+it("persists a private invitation for the restart suite", async () => {
+  const f = await setup("audit-restart"),
+    manage = await manager(f),
+    ref = (await (await manage("issue")).json()).link.split("#")[1];
+  await pool.query(
+    "CREATE TABLE public.restart_access (tenant uuid,secured bytea)",
+  );
+  await pool.query("INSERT INTO public.restart_access VALUES($1,$2)", [
+    f.s.tenant,
+    f.s.protect(JSON.stringify({ ref, id: f.id }), "restart-invite"),
+  ]);
 });

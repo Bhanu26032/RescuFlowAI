@@ -45,3 +45,7 @@ Codex audited the supplied requirements and existing services, implemented manag
 ## 22 December 2026 · Milestone 9B
 
 Codex reviewed the repository, downloaded the official v1.1 archive privately, compared hashes, reran tests and controlled evaluation, inspected the 15 failures using filtered features, checked public TMS documentation and reviewed provider documentation. It prepared the evidence register, private learning notes, questions and release plan. Participant understanding and live acceptance remain unverified. No paid inference, remote write or publication occurred.
+
+## Milestone 9C
+
+Codex implemented private chat invitations, periodic outcome reconciliation, corrected operational measures and optional INR cost allocation, payment and Tamil interpretation changes, restricted brand onboarding, judging checks and regression suites. It investigated initial payment, timestamp precision and browser revocation regressions. It prepared personal learning notes and the endpoint guide. No paid model calls, remote TMS actions, deployment or external publication occurred. The participant still needs to review and explain the implementation personally.

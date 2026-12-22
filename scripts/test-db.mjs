@@ -62,6 +62,7 @@ function suite(file) {
       windowsHide: true,
       env: {
         ...process.env,
+        ALLOW_UNBRANDED:"true",
         OPENAI_API_KEY:"",
         OPENAI_MODEL:"",
         RESCUE_TEST_PORT: String(port),

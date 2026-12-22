@@ -36,3 +36,6 @@
 
 - [x] 9B Audit the actual implementation, compare v1.1, rerun regressions and plan hosting.
 - [ ] Resolve production invitation access, brand onboarding, outcome evidence and deployment gates before public release.
+
+- [x] 9C Implement invitation access, bounded outcome reads, contact metrics, safe intent signals, onboarding and judging checks.
+- [ ] Verify the real terminal event contract, genuine AI interpretation, synthetic writes, Docker, hosted recovery and external evaluation in separately authorized stages.

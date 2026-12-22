@@ -36,6 +36,8 @@ export type Row = {
   version: number;
   action: string;
   execution: string;
+  terminal?: string;
+  last_check?: string;
   proposal: string;
   confirmation: string;
   sender: string;
@@ -52,6 +54,7 @@ export type Detail = Row & {
 export type Series = {
   dimension: string;
   label: string;
+  outreach: number;
   volume: number;
   contacted: number;
   responded: number;
@@ -61,6 +64,23 @@ export type Series = {
 };
 export type Stats = {
   reports: number;
+  outreach: number;
+  addresses: number;
+  prepaid: number;
+  scheduled: number;
+  rto_started: number;
+  pending: number;
+  opted_out: number;
+  takeovers: number;
+  costs: {
+    ai: number | null;
+    messaging: number | null;
+    hosting: number | null;
+    other: number | null;
+    total: number | null;
+    perAction: number | null;
+    perRescue: number | null;
+  };
   shipments: number;
   contacted: number;
   responded: number;

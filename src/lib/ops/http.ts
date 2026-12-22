@@ -1,4 +1,6 @@
 import "server-only";
+import { operatingCosts } from "./costs";
+import { manageInvitation } from "../conversations/invitations";
 import { heartbeatStatus } from "../jobs/heartbeat";
 import { z } from "zod";
 import { transaction, type Store } from "../db/store";
@@ -109,6 +111,27 @@ export async function desk(
       return cookie("");
     }
     await permit(s, "ops:" + fingerprint(session), 120);
+    if (data?.command === "invitation") {
+      const t = checked(
+        z.strictObject({
+          command: z.literal("invitation"),
+          conversation: z.uuid(),
+          version: z.number().int().nonnegative(),
+          mode: z.enum(["issue", "rotate", "revoke", "distributed"]),
+          request: z.uuid(),
+        }),
+        data,
+      );
+      const raw = await manageInvitation(
+        accounts,
+        session,
+        t.conversation,
+        t.version,
+        t.mode,
+        t.request,
+      );
+      return reply(raw ? { link: origin + "/chat#" + raw } : { ok: true });
+    }
     if (data?.command === "brand") {
       if (actor.role !== "administrator") return reply({}, 403);
       const { policy } = checked(
@@ -208,8 +231,16 @@ export async function desk(
         };
       }
       if (q.screen === "brands") return base;
-      if (q.screen === "overview" || q.screen === "analytics")
-        return { ...base, stats: await analytics(db, s.tenant, actor.id, f) };
+      if (q.screen === "overview" || q.screen === "analytics") {
+        const stats = await analytics(db, s.tenant, actor.id, f);
+        return {
+          ...base,
+          stats: {
+            ...stats,
+            costs: operatingCosts(stats, simulation ? {} : process.env),
+          },
+        };
+      }
       if (q.screen === "priority") {
         f.priority ??= "all";
         f.order = "Priority";

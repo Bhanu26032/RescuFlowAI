@@ -109,7 +109,7 @@ async function processRequest(
         )
       ).rows[0].id;
     });
-    const cid = await initialize(s, nid, new Date());
+    const cid = await initialize(s, nid, new Date(), false);
     if (!cid) throw new Fault("conflict");
     const agent = new Agent(s, provider);
     const text = await agent.complete(cid, "outreach");

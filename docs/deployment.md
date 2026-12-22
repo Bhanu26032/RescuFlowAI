@@ -47,3 +47,11 @@ pg_restore --exit-on-error --single-transaction --no-owner --no-acl --dbname=ser
 ```
 
 Restore with the owner, reapply reviewed grants via the matching migration job and compare history, counts, suppression, ledger keys, pending jobs and decryptability privately. Keep egress and workers off until remote results since the snapshot are reconciled. Measure restore time and data loss. For rollback drain both services and switch to the previous digest only if its schema check and compatibility pass. Otherwise rehearse a forward repair or recover into a new database, reconcile and cut over together. Preserve the failed database for investigation. No destructive down migration. A hosted recovery drill is still required.
+
+## 9C · judging gate and rollout checks
+
+After building both targets, run `npm run check:judging` in the hosted web image with its normal environment, NODE_ENV=production and ENABLE_EVAL_API=true only for an approved judging window. The gate uses the configured HTTPS origin. It validates Node 24, managed settings, deadlines, provider and TMS configuration, migration names, visible schema, tenant heartbeat, public liveness and readiness and both evaluator handlers. Empty POST bodies encoded as {} must receive 400 invalid. Missing, disabled or redirected routes fail. No customer key or shipment is sent. Polling is reported separately because evaluator requests can process jobs directly. Keep WORKER_POLLING=false until feed access and backlog processing are authorized.
+
+The check cannot prove account access, real inference, writes or competition acceptance. Verify environment ownership, proxy redaction, DNS, worker replica status, clock accuracy, deploy digest and actual provider behavior separately. Generic health intentionally accepts unavailable AI. Follow [local rehearsal](run-and-test.md) and [external gates](external-verification.md).
+
+Review existing brand rows before upgrade. New pilot brands follow the allowlist in src/lib/conversations/policy.ts. New unknown names receive no action permissions. Existing operator choices are preserved. Explicitly disable any existing unreviewed policy before exposure. Do not treat future deployment as authorization for a historical backlog.

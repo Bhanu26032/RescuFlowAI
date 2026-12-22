@@ -90,3 +90,22 @@ S6–S8 | IMPLEMENTED exclusions, setup, architecture, environment and deploymen
 ## Milestone 9B · 22 December 2026
 
 The [audit evidence register](milestone-9b-audit.md) qualifies M1–M6a, G1–G2, B1–B3, C1–C17, E1–E4 and S1–S9. Key gaps include production chat invitation distribution, downstream delivery evidence, unknown-brand permissions and conflicting definitions of contact. The public TMS contract was checked again. Authenticated results remain historical.
+
+## 9C status
+
+Scope | Classification | Evidence and limit
+---|---|---
+M1 | VERIFIED LOCALLY | Discovery wording retained and presentation rechecked
+M2, C2–C4, C17 | PARTIALLY IMPLEMENTED | Prior VERIFIED LIVE documentation and reads. Local durable follow-ups use the shared budget. Terminal semantics and live write receipts pending.
+M3, C1, C5–C14 | VERIFIED LOCALLY | invitations.ts, gateway.ts and agent.ts. Private access and supervised web chat exercised. No live outreach SLA or genuine conversation quality claim.
+M4 | PARTIALLY IMPLEMENTED | Ledger and timeline tests plus jobs/outcomes.ts. New controlled physical results only. Official decoder requires evidence.
+M5, C15 | VERIFIED LOCALLY | Supervisor or assigned operator access, handback and browser revocation in tests/customer/ops.spec.ts
+M5a, C16 | PARTIALLY IMPLEMENTED | Corrected contact denominator, distinct actions and optional INR estimates. True delivery, costs and four-week targets await a measured cohort.
+M6, M6a | VERIFIED LOCALLY | Scope, expiry, privacy, consent, STOP and suppression tests. Hosted logging still requires review.
+E1–E4 | VERIFIED LOCALLY | Exact contracts and private judger checks. External execution BLOCKED pending authorization and hosting.
+G1 | PARTIALLY IMPLEMENTED | Controlled benchmark, fresh language tests and conditional pricing. No paid inference, invoice or delivered cost verification.
+G2 | VERIFIED LOCALLY | Pilot allowlist and first-use review-only defaults, administrator policy edits and removal checks. Review inherited rows before deployment.
+B1 | MISSING | Voice is out of this release
+B2 | VERIFIED LOCALLY | Corrected, failed and unserviceable lookups covered. Prior positive read VERIFIED LIVE.
+B3 | PARTIALLY IMPLEMENTED | Native script regression checks, independent human review outstanding
+S1–S9 | PARTIALLY IMPLEMENTED | Local history and documentation. Participant walkthrough, clean release, hosting, public GitHub and submission require separate work.

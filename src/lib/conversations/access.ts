@@ -1,4 +1,5 @@
 import "server-only";
+import { lock, suppressed } from "./records";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -126,6 +127,20 @@ export class Accounts {
     const next = token(),
       s = this.store;
     return transaction(s.pool, async (db) => {
+      const candidate = (
+        await db.query(
+          "SELECT conversation_id FROM rescue.customer_tokens WHERE tenant_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires>clock_timestamp()",
+          [s.tenant, digest(raw)],
+        )
+      ).rows[0];
+      if (!candidate) throw new Fault("auth");
+      const c = await lock(db, s, candidate.conversation_id);
+      if (
+        !c.open ||
+        c.state === "OPTED_OUT" ||
+        (await suppressed(db, s, c.shipment_id, c.contact))
+      )
+        throw new Fault("auth");
       const r = await db.query(
         `UPDATE rescue.customer_tokens SET revoked_at=clock_timestamp()
         WHERE tenant_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires>clock_timestamp()

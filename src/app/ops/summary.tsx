@@ -51,13 +51,17 @@ export function Summary({
     days = group("Day").reverse();
   const cards = [
     [Package, "NDR shipments", s.shipments],
-    [Send, "Contacted", s.contacted],
-    [MessagesSquare, "Responded", s.responded],
+    [Send, "Outreach initiated", s.outreach],
+    [MessagesSquare, "Contacted", s.contacted],
     [CircleCheck, "Resolved", s.resolved],
-    [Forward, "Rescue initiated", s.initiated],
+    [Forward, "Rescued %", s.known ? ratio(s.rescued, s.shipments) : "—"],
     [Truck, "Confirmed rescued", s.known ? s.rescued : "—"],
     [ShieldQuestion, "Human assistance", s.help],
-    [Clock3, "Uncertain writes", s.uncertain],
+    [
+      Clock3,
+      "Time to resolve",
+      s.median == null ? "—" : Math.round(s.median / 6) / 10 + " min",
+    ],
   ] as const;
   return (
     <>
@@ -72,6 +76,65 @@ export function Summary({
           </section>
         ))}
       </div>
+      <details className="panel">
+        <summary>Contact, actions and cost breakdown</summary>
+        <p>
+          One count per shipment within the selected IST cohort. Contact means a
+          customer reply. Outreach counts inbox publication. Rates use all
+          selected shipments unless specified.
+        </p>
+        {Object.entries({
+          "Customers responded": s.responded,
+          "Contact rate": ratio(s.contacted, s.shipments),
+          "Resolution rate": ratio(s.resolved, s.shipments),
+          "Rescue actions completed": s.initiated,
+          "Reattempt scheduled": s.scheduled,
+          "Address updated": s.addresses,
+          "Prepaid conversion": s.prepaid,
+          "Pending delivery outcome": s.pending,
+          "RTO initiated": s.rto_started,
+          "RTO confirmed": s.known ? s.returned : "—",
+          "Opt-outs": s.opted_out,
+          "Human takeovers": s.takeovers,
+          "Uncertain writes": s.uncertain,
+        }).map(([label, value]) => (
+          <div key={label} className="fact">
+            {label}
+            <b>{value}</b>
+          </div>
+        ))}
+        <p>
+          Median runs from first failure to verified resolution. Reattempt
+          success uses only completed reattempts. Rescue requires later
+          confirmed delivery.
+        </p>
+        <h3>Estimated operating costs · INR</h3>
+        {Object.entries({
+          "AI inference": s.costs.ai,
+          Messaging: s.costs.messaging,
+          Hosting: s.costs.hosting,
+          "Other operations": s.costs.other,
+          Total: s.costs.total,
+          "Per completed rescue action": s.costs.perAction,
+          "Per confirmed rescue": s.costs.perRescue,
+        }).map(([label, v]) => (
+          <div key={label} className="fact">
+            {label}
+            <b>{v == null ? "—" : "₹" + v.toFixed(2)}</b>
+          </div>
+        ))}
+        <p>
+          Estimates use recorded AI usage and configured allocations. Actual
+          invoices unavailable. Missing evidence appears as —.
+        </p>
+        {(s.costs.perRescue ?? 0) > 10 && (
+          <p role="status">
+            Above ₹10 per rescue. Check the expense breakdown and how many
+            initiated actions have confirmed delivery before changing the
+            workflow.
+          </p>
+        )}
+      </details>
       <div className="panels">
         <section className="panel">
           <h2>Delivery recovery</h2>
@@ -117,8 +180,8 @@ export function Summary({
                   {[
                     "Day",
                     "NDRs",
+                    "Outreach",
                     "Contacted",
-                    "Responded",
                     "Resolved",
                     "Help",
                     "Uncertain",
@@ -134,8 +197,8 @@ export function Summary({
                     {(
                       [
                         "volume",
+                        "outreach",
                         "contacted",
-                        "responded",
                         "resolved",
                         "help",
                         "uncertain",

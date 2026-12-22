@@ -63,3 +63,7 @@ Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](d
 ## Independent release audit
 
 See the [Milestone 9B evidence register](docs/milestone-9b-audit.md) and [hosting, Windows Docker and judging checks](docs/release-planning.md) for current limitations. Local demonstration access remains private.
+
+## Milestone 9C · local testing
+
+Start with the [local run and endpoint guide](docs/run-and-test.md) for interactive chat invitations, staff roles, every HTTP route and offline regression commands. Use [the judging preflight](docs/deployment.md) only in a configured environment. The service cannot infer physical delivery from booking. External evidence and approval remain required.

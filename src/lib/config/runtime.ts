@@ -82,6 +82,7 @@ export function runtimeConfig(env: Env) {
     env.OPERATOR_LOGIN ||
     env.OPERATOR_ROLE ||
     env.RF_BROWSER_TEST ||
+    env.RESCUE_TEST_PASSWORD ||
     env.RESCUE_TEST_PORT ||
     env.RESCUE_FIXTURE_SEED ||
     env.EVAL_RUN_ID ||

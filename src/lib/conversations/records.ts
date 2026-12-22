@@ -1,4 +1,5 @@
 import "server-only";
+import { generate } from "./invitations";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -7,6 +8,7 @@ import { checked, Fault } from "../tms/schemas";
 import { cancelAutomation, enqueue } from "../jobs/queue";
 import {
   language,
+  pilotBrands,
   policyFor,
   terminal,
   transition,
@@ -219,7 +221,12 @@ export async function change(
   c.version++;
   await audit(db, s, c, kind, from, now, operator, detail);
 }
-export async function initialize(s: Store, ndrId: string, now: Date) {
+export async function initialize(
+  s: Store,
+  ndrId: string,
+  now: Date,
+  invite = true,
+) {
   return transaction(s.pool, async (db) => {
     const n = (
       await db.query(
@@ -233,9 +240,16 @@ export async function initialize(s: Store, ndrId: string, now: Date) {
     if (await suppressed(db, s, n.shipment_id, contact)) return null;
     const brand = (
       await db.query(
-        `INSERT INTO rescue.brands(tenant_id,name) VALUES($1,$2)
+        `INSERT INTO rescue.brands(tenant_id,name,actions) VALUES($1,$2,$3::text[])
  ON CONFLICT(tenant_id,name) DO UPDATE SET name=excluded.name RETURNING id,active`,
-        [s.tenant, n.brand ?? "Default"],
+        [
+          s.tenant,
+          n.brand ?? "Default",
+          pilotBrands.includes(n.brand) ||
+          (!n.brand && process.env.ALLOW_UNBRANDED === "true")
+            ? ["reattempt", "address", "payment-mode", "rto"]
+            : [],
+        ],
       )
     ).rows[0];
     if (!brand.active) return null;
@@ -253,6 +267,7 @@ export async function initialize(s: Store, ndrId: string, now: Date) {
         )
       ).rows[0].id;
     await audit(db, s, c, "initialized", null, now);
+    if (invite) await generate(db, s, c);
     await enqueue(db, s, "outreach", now, c.id);
     await enqueue(
       db,

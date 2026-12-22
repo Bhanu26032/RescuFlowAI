@@ -12,6 +12,7 @@ scripts/*
 !scripts/start-web.mjs
 !scripts/start-worker.mjs
 !scripts/check-service.mjs
+!scripts/check-judging.mjs
 !scripts/create-operator.mjs
 !scripts/migrate.mjs
 !supabase/

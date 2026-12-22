@@ -46,14 +46,22 @@ export async function plan(
 ): Promise<Plan> {
   const answer = (key: Parameters<typeof say>[1]) => ({ text: say(l, key) });
   const desk = { ...answer("human"), state: "ESCALATED" as const };
-  if (x.sensitive || x.unsafe || d.intent === "prohibited")
+  if (
+    (x.sensitive && x.signal !== "prepaid") ||
+    x.unsafe ||
+    d.intent === "prohibited"
+  )
     return answer("redirect");
   if (d.optOut || d.intent === "opt_out")
     return { text: "", state: "ESCALATED" };
-  if (d.abuse || d.intent === "abuse")
+  if (x.signal === "complaint") return desk;
+  if (x.signal === "off_topic") return answer("redirect");
+  if (x.signal === "unclear") return answer("clarify");
+  if (x.signal === "abuse" || d.abuse || d.intent === "abuse")
     return { ...answer("close"), state: "CLOSED" };
   if (d.intent === "human" || d.escalate) return desk;
   if (d.intent === "off_topic") return answer("redirect");
+  if (!b.actions.length) return desk;
   if (x.conditional || x.multi) return answer("clarify");
   if (
     x.reject ||
@@ -67,8 +75,10 @@ export async function plan(
   }
   if (!x.words.length && !x.refs.length && !x.date && !x.slot)
     return answer("clarify");
-  if (!d.relevant && !x.refs.length) return answer("redirect");
-  if (d.intent === "prepaid") {
+  if (!d.relevant && !x.refs.length && x.signal !== "prepaid")
+    return answer("redirect");
+  if (x.signal === "prepaid" || d.intent === "prepaid") {
+    if (x.signal !== "prepaid" || x.date || x.slot) return answer("clarify");
     if (!x.words.length || x.ambiguous || x.refs.length)
       return answer("clarify");
     if (reason !== "COD_NOT_READY" || !b.actions.includes("payment-mode"))

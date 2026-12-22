@@ -100,12 +100,56 @@ export function affirmative(text: string) {
 }
 // Only canonical dictionary members and opaque field names can leave this module.
 // Unrecognized spans (including names, arbitrary identifiers and numbers) disappear.
+// Only a small local category leaves the device-facing gateway. No matched text
+// or arbitrary Unicode substrings are forwarded to the interpreter.
+export function localSignal(v: string) {
+  const method =
+    /\b(?:upi|prepaid|online)\b|यूपीआई|ऑनलाइन|प्रीपेड|யூபிஐ|ஆன்லை|முன்பணம்|ப்ரீபெய்டு/iu.test(
+      v,
+    );
+  const delivery =
+    /delivery|courier|parcel|shipment|order|address|பார்சல்|டெலிவரி|விநியோக|ஆர்டர்|முகவரி|வருமா|கூரியர்/iu.test(
+      v,
+    );
+  if (method) {
+    const request = v.replace(
+      /\b(?:do\s+not|not|don't|dont)\s+(?:have|carry|had|carrying)\s+(?:any\s+|enough\s+)?cash\b|\bcash\s+(?:nahi|nahin|nhi)\b|नकद\s+नहीं|कैश\s+नहीं/giu,
+      "",
+    );
+    if (
+      /\p{N}|[@<>:/]|\b(?:pin|otp|account|bank|ifsc|bearer|credentials|code|upiid|vpa|cvv|card|password|secret|token|handle|id|paid|not|no|never|don't|wrong|failed|or|nahi|nahin|mat|maybe|if|status)\b|पिन|खाता|नहीं|बैंक|வேண்டா|கணக்கு|செலுத்திவிட்ட|வங்கி|பின்\s*எண்|illa\b|\b(?:lost|declined|accidentally|already|cancel|problem|refund|discount|pending|yesterday|received|history)\b/iu.test(
+        request,
+      )
+    )
+      return "unclear";
+    return /\b(?:pay|switch|convert|send\s+(?:me\s+)?(?:a\s+)?(?:payment\s+|upi\s+)?link|karna|karo|kar\s+sakt\w*|pan[n]?a\w*|selutha\w*)\b|भुगतान|पेमेंट|करना|कर सक|செலுத்த|கட்டலா|பணம்|பண்ண|லிங்க்|^(?:prepaid|online)[.!]?$/iu.test(
+      v,
+    )
+      ? "prepaid"
+      : "unclear";
+  }
+  if (
+    /முட்டாள்|மடைய|போடா|போடி|\b(?:muttal|muttaal|madaiya\w*|poda)\b|(?:நீங்|நீங்கள்|நீங்க|நீயே|நீ\s|நீங்கெல்லாம்).{0,32}(?:பயனற்ற|பயனில்ல|உதவாத)/iu.test(
+      v,
+    )
+  )
+    return "abuse";
+  if (
+    !delivery &&
+    /மேட்(?:ச்|சு|சி|சை|சா)|கிரிக்கெட்|சினிமா|வானிலை|மழை|கால்பந்த|ஸ்கோர்|படத்தி|நகைச்சுவை|\b(?:cricket|cinema|weather|football|padam|mazhai|vaanilai)\b/iu.test(
+      v,
+    )
+  )
+    return "off_topic";
+  if (/மோசம|தாமத|தாமதம்|ஏமாற்ற|mosama|thaamatham/iu.test(v)) return "complaint";
+}
 export function extract(text: string, now: Date, asked?: keyof Fields) {
   const value = text.normalize("NFKC").trim(),
     lower = value.toLowerCase();
   const fields: Fields = {};
+  const signal = localSignal(lower);
   const sensitive =
-    /[@<>]|(?:otp|upi|password|bearer|token|secret|api.key|card|cvv|https?:|sk-)|(?:\d[ -]?){9}/iu.test(
+    /[@<>]|(?:otp|upi|யூபிஐ|यूपीआई|ifsc|bank account|password|bearer|token|secret|api.key|card|cvv|https?:|sk-)|(?:\d[ -]?){9}/iu.test(
       value,
     );
   if (!sensitive) {
@@ -263,7 +307,18 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
         refs.length > 0),
     fields,
     refs,
-    words,
+    signal,
+    // Canonical, non-identifying terms for interpreters using the bounded vocabulary.
+    words:
+      signal === "prepaid"
+        ? ["prepaid"]
+        : signal === "abuse" && /பயனற்ற/u.test(lower)
+          ? ["useless"]
+          : signal === "off_topic" && /மேட்/u.test(lower)
+            ? ["match"]
+            : signal === "unclear" || signal === "complaint"
+              ? []
+              : words,
     date: selected[0],
     slot: slots[0],
     ambiguous,

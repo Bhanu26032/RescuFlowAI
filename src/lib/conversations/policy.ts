@@ -16,7 +16,7 @@ export const brandPolicy = z.strictObject({
     .max(4),
   active: z.boolean(),
 });
-const names = [
+export const pilotBrands = [
   "Wakefit",
   "Plum",
   "boAt",
@@ -27,13 +27,17 @@ const names = [
   "Bombay Shaving Co",
   "Snitch",
   "The Souled Store",
-  "Default",
 ];
 export async function seedBrands(s: Store) {
   await transaction(s.pool, (db) =>
     db.query(
       "INSERT INTO rescue.brands(tenant_id,name) SELECT $1,unnest($2::text[]) ON CONFLICT DO NOTHING",
-      [s.tenant, names],
+      [
+        s.tenant,
+        process.env.ALLOW_UNBRANDED === "true"
+          ? [...pilotBrands, "Default"]
+          : pilotBrands,
+      ],
     ),
   );
 }

@@ -14,7 +14,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build /app/dist ./dist
 COPY package.json next.config.mjs ./
-COPY scripts/start-web.mjs scripts/start-worker.mjs scripts/check-service.mjs scripts/migrate.mjs scripts/create-operator.mjs ./scripts/
+COPY scripts/start-web.mjs scripts/start-worker.mjs scripts/check-service.mjs scripts/check-judging.mjs scripts/migrate.mjs scripts/create-operator.mjs ./scripts/
 COPY supabase/migrations/*.sql ./supabase/migrations/
 USER node
 EXPOSE 3000

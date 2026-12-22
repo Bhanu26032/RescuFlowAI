@@ -66,3 +66,7 @@ Use a single Node 24 image and direct Node entry points for independent signal h
 ## 22 December 2026 · Audit scope
 
 Keep the original evaluation inputs because both JSONL files match the official update. Preserve the historical benchmark after inspecting failures and use fresh examples for future independent validation. Separate generic readiness from the stricter judging preflight. Require verified PostgreSQL certificates when comparing hosts. Keep expanded pilot materials and participant notes out of Git.
+
+## 9C implementation
+
+Reused customer_tokens, action_ledger and shipment_events to avoid a migration or destructive reset. Serialized access exchange and revocation on the same case. Kept the public evaluator independent. Use explicit pilot authorization at first encounter and escalation for restricted brands. Preserve payment data locally and pass only bounded intent signals. Separate generic health from judging configuration. No terminal TMS interpretation has been invented. Decline to count an intervention as delivery without proof.

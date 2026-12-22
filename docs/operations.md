@@ -42,7 +42,8 @@ Default window is all tenant NDRs. Optional filter dates use attempt time with d
 
 | Measure | Calculation |
 | --- | --- |
-| Contacted | Shipment has recorded initial outreach publication. No read receipt is inferred |
+| Outreach initiated | First recorded publication in the web inbox. No external message or read receipt is inferred |
+| Contacted | A customer replied. Compare this definition with the 35% baseline |
 | Responded | Shipment has a recorded customer reply |
 | Resolved | Shipment has a ledger-verified resolution timestamp |
 | Rescue initiated | Successful reattempt, address or payment-mode ledger action on a selected case |
@@ -51,11 +52,11 @@ Default window is all tenant NDRs. Optional filter dates use attempt time with d
 | Confirmed rescue rate | Confirmed rescued divided by all selected shipments, withheld if no downstream evidence |
 | RTO rate | Confirmed downstream returns divided by shipments with a known downstream result |
 | Reattempt success | Deliveries after accepted reattempts divided by accepted reattempt shipments with later delivery or return evidence |
-| Median time | Median valid interval from recorded attempt to verified resolution, excluding missing or reversed times |
+| Median time | Median interval from earliest selected failure (discovery fallback) to first verified resolution per shipment, excluding reversed times |
 | Human assistance and uncertain | Current escalated reports and cases with uncertain execution |
 | Estimated AI cost per rescue | Attributable priced OpenAI usage in USD divided by confirmed rescues, only with complete pricing and a positive denominator outside simulation |
 
-Conflicting downstream evidence is excluded. No estimated savings. Four-week targets are comparison references. The legacy Operations.metrics field contacted historically counts replies. The desk uses the brief's initial outreach definition and separates replies. The existing SDK usage estimates do not verify actual invoices.
+Conflicting downstream evidence is excluded. No estimated savings. Four-week targets are comparison references. Both desk and Operations.metrics use replies as successful contact. The existing SDK usage estimates do not verify actual invoices.
 
 ## Health and limitations
 
@@ -293,3 +294,11 @@ D:\Inida AI Open Hackathon\private\screenshots\ops-timeline.png
 ## Milestone 8 administrator reports and worker status
 
 Open /ops/evaluation after administrator login. Select a run to inspect the mode, grouped outcomes, safety, costs, latency and the first twelve failures. The API rejects operators and omits case rows and individual provider calls. Follow the [CLI guide](evaluation.md) to launch or export results. On the system screen, a heartbeat younger than 45 seconds indicates availability. Missing data is unavailable. Old or future timestamps are stale. The worker loop targets a ten-second interval. Long jobs can delay it. A recent heartbeat cannot establish successful job completion. Check pending, failed and uncertain counts separately. The local demo records its own simulation heartbeat.
+
+## 9C invitation and measurement guide
+
+An administrator or supervisor can use Customer chat invitation on an eligible case. Regular operators need assignment. Copying an invitation does not distribute it. Record manual sharing only after sharing through an authorized private channel. This assertion is separate from generation, first published message and actual reply. Replacement or revocation invalidates all links and sessions for this case. Revoke can act on a stale view after a new reply, with fresh role and ownership checks. Telegram, WhatsApp and SMS are not contacted. No token should appear in screenshots, logs or analytics. A private fragment is exchanged once, then removed. The session ends at the earlier of invitation expiry and one hour. Reload after expiry requires a replacement link. History remains intact.
+
+Filters use failure time or discovery time when missing, with inclusive IST calendar dates. Measures count distinct shipments in the selected cohort. A group can overlap another group if a shipment has multiple reports. Contact rate and resolution rate divide respective distinct counts by eligible shipments. Count an opt-out when the case is OPTED_OUT and a takeover when a takeover event exists. Separate reattempt, address and prepaid counts require SUCCEEDED, as does RTO initiation. Pending means an initiated rescue with no subsequent qualifying terminal observation. Confirmed RTO requires downstream evidence. Review the known-outcome count with the rate. No evidence produces a dash. Queue and help figures are counts of cases.
+
+Cost estimates use total priced OpenAI usage for selected cases multiplied by USD_TO_INR. Add each configured INR allocation times the number of distinct eligible shipments. Divide the complete total by distinct successful rescue-action shipments or confirmed rescued shipments respectively. Any missing component, incomplete price coverage or zero denominator withholds the corresponding estimate. Above ₹10 per confirmed rescue, inspect cost drivers and delivery evidence coverage. No invoice or realized savings claim.

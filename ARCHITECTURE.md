@@ -113,3 +113,9 @@ The local CLI validates and partitions private input. Only context enters the ex
 ## Managed process boundary · 9A
 
 HTTPS proxy → Next.js web replicas → private PostgreSQL ← persistent Node workers. Web handlers can perform evaluator work directly. Both processes share the same provider, policy, PostgreSQL locks, rate budgets and action ledger. Services use one pool each and can restart independently. An optional second read-only pool serves scoped reports. A separate owner job applies SQL under an advisory lock. Health probes do no provider work. The [runbook](docs/deployment.md) explains startup order and limits. This design needs a continuously supervised process and a database connection budget. It preserves job state across restarts without relying on a web request or local filesystem.
+
+## 9C · access, evidence and measurement
+
+Store.save → durable initialize job → records.initialize → generate. New customer invitations and their timeline events commit together. A random event nonce and a tenant-specific secret derive an opaque capability. Only a digest is used to authenticate it. An authorized desk command can reconstruct an unspent invitation. Exchange takes the conversation lock before rotating to a scoped session. Replacing or revoking access also invalidates active sessions. Evaluator initialization skips invitation generation and keeps its own encrypted credential flow.
+
+An existing open-feed job runs at most one eligible follow-up read. The ledger supplies durable candidates. Shipment events record claim time, backoff, errors and terminal evidence. No additional schema or all-shipment scan job is needed. The default decoder classifies no physical outcomes until genuine TMS semantics are known. SQL counts customer replies as successful contact. Cost estimates require explicitly entered assumptions and verified denominators.
