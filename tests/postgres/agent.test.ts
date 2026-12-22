@@ -1171,3 +1171,72 @@ it("uses configured greetings and suspends inactive brand outreach while honorin
   await other.send("STOP");
   expect((await other.state()).state).toBe("OPTED_OUT");
 });
+
+it.each([
+  [
+    "prepaid",
+    "I did not have cash, can I pay online instead?",
+    "Yes, correct",
+    "payment-mode",
+  ],
+  ["deny", "Maine order nahi kiya", "Haan sahi hai", "rto"],
+  ["reschedule", "कल सुबह", "हाँ, सही है", "reattempt"],
+  [
+    "address",
+    "address: 12 Test Way; landmark: Test Park; city: Test City; pin 12345",
+    "ஆம், சரி",
+    "address",
+  ],
+] as const)(
+  "binds natural approval to a single persisted %s write",
+  async (intent, text, consent, kind) => {
+    const f = await setup();
+    f.d.intent = intent;
+    if (intent === "deny") f.d.refusal = "denied";
+    await f.send(text);
+    if (intent === "address") {
+      expect((await f.state()).confirmation).toBeNull();
+      await f.send("Sorry, 110001 hai");
+      expect(f.calls.join()).not.toMatch(/Test Way|Test Park|110001/);
+    }
+    const c = await f.state();
+    expect(c.state).toBe("AWAITING_CONFIRMATION");
+    expect(
+      (
+        await pool.query(
+          "SELECT status,kind,version FROM rescue.confirmations WHERE id=$1 AND conversation_id=$2",
+          [c.confirmation, f.id],
+        )
+      ).rows,
+    ).toEqual([{ status: "proposed", kind, version: c.version }]);
+    expect(f.writes).toHaveLength(0);
+    const replies = await Promise.all([f.send(consent), f.send(consent)]);
+    expect(f.writes).toHaveLength(1);
+    if (intent === "prepaid")
+      expect(replies.flat().join()).toContain("Payment is unconfirmed");
+    expect(
+      (
+        await pool.query(
+          "SELECT state,kind FROM rescue.action_ledger WHERE confirmation=$1 AND conversation_id=$2",
+          [c.confirmation, f.id],
+        )
+      ).rows,
+    ).toEqual([{ state: "SUCCEEDED", kind }]);
+    expect((await f.state()).state).toBe("RESOLVED");
+  },
+);
+it("ignores approval without a proposal and cannot revive a superseded booking", async () => {
+  const f = await setup();
+  await f.send("Yes, correct");
+  expect(f.writes).toHaveLength(0);
+  await f.send("Tomorrow morning");
+  const old = (await f.state()).confirmation;
+  await f.send("Yes, tomorrow evening instead");
+  expect(f.writes).toHaveLength(0);
+  await expect(f.agent.service.accept(f.id, f.token, old)).rejects.toThrow(
+    "conflict",
+  );
+  expect((await f.state()).confirmation).not.toBe(old);
+  await f.send("Yes, correct");
+  expect(f.writes.map((body) => JSON.parse(body).slot)).toEqual(["evening"]);
+});

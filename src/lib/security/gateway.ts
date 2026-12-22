@@ -29,6 +29,12 @@ for (const word of "but if unless only maybe unsure previous earlier instead act
   " ",
 ))
   vocabulary.add(word);
+for (const word of (
+  "phone mobile smartphone price recommend how much bekaar ghatiya faltu gadha have had carry match sports weather forecast movie football joke worst pathetic useless nonsense bakwaas bekar mausam cricket " +
+  "ऑनलाइन प्रीपेड मौसम क्रिकेट मैच बेकार घटिया बकवास " +
+  "ஆன்லைனில் ஆன்லைன் முன்பணம் செலுத்த செலுத்துகிறேன் கட்ட வானிலை மழை கிரிக்கெட் போட்டி மோசம் மோசமான கேவலம் கேவலமான முட்டாள்கள் போடா மடையன் ஸ்கோர் செய்திகள் சினிமா"
+).split(/\s+/u))
+  vocabulary.add(word);
 const labels = {
   line1: /^(?:line1|address|पता|முகவரி)\s*[:=-]\s*(.+)$/iu,
   landmark:
@@ -50,30 +56,47 @@ export function validDays(now: Date) {
     (date) => deliveryWindow(now).safeParse({ date, slot: "morning" }).success,
   );
 }
+// Parse the entire reply. Never strip arbitrary words or a question mark:
+// a correction, condition or unrelated statement must invalidate the review.
+function consentText(text: string) {
+  return text
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[!।]+$|\.$/u, "")
+    .trim()
+    .replace(/\s*[,،]\s*/gu, " ")
+    .replace(/\s+/gu, " ");
+}
 export function timeAcceptance(text: string) {
-  return /^(?:yes,? please deliver then|that time works(?: for me)?|उस समय ठीक है|அந்த நேரம் சரி)$/iu.test(
-    text
-      .normalize("NFKC")
-      .trim()
-      .replace(/[.!।]+$/u, ""),
+  return /^(?:yes please deliver then|that time works(?: for me)?|उस समय ठीक है|அந்த நேரம் சரி)$/u.test(
+    consentText(text),
   );
 }
+const assent =
+  /^(?:yes|haan(?: ji)?|ji haan|हाँ(?: जी)?|हां(?: जी)?|जी (?:हाँ|हां)|ஆம்|ஆமாம்)$/u;
+const endorsement =
+  /^(?:correct|that's correct|that’s correct|that is correct|that works|sahi hai|theek hai|thik hai|सही है|ठीक है|சரி|சரிதான்|சரியாக உள்ளது)$/u;
+const approval =
+  /^(?:confirm|i confirm|go ahead|please go ahead|पुष्टि करत[ाी] हूँ|உறுதி செய்கிறேன்|சரி)$/u;
 export function affirmative(text: string) {
-  if (
-    /^(?:haan ji,? theek hai|हाँ,? ठीक है|हां,? ठीक है|ஆம்,? சரி|yes, please|yes,? that works)$/iu.test(
-      text
-        .normalize("NFKC")
-        .trim()
-        .replace(/[.!।]+$/u, ""),
+  const reply = consentText(text);
+  if (assent.test(reply) || approval.test(reply)) return true;
+  // Allow a multilingual affirmation followed by one endorsement or request.
+  const words = reply.split(" ");
+  for (const n of [1, 2]) {
+    if (!assent.test(words.slice(0, n).join(" "))) continue;
+    const rest = words.slice(n).join(" ");
+    if (
+      endorsement.test(rest) ||
+      approval.test(rest) ||
+      /^(?:please|please confirm|kar do|पुष्टि करें|कर दीजिए|thanks|thank you|धन्यवाद|நன்றி)$/u.test(
+        rest,
+      )
     )
-  )
-    return true;
-  return /^(?:yes(?: please|,? confirm| i confirm| go ahead)?|confirm|go ahead|haan(?: ji| kar do)?|ji haan|हाँ(?: जी)?|हां|जी हाँ|पुष्टि करता हूँ|ஆம்|சரி|உறுதி செய்கிறேன்)$/iu.test(
-    text
-      .normalize("NFKC")
-      .trim()
-      .replace(/[.!।]+$/u, ""),
-  );
+      return true;
+  }
+  return false;
 }
 // Only canonical dictionary members and opaque field names can leave this module.
 // Unrecognized spans (including names, arbitrary identifiers and numbers) disappear.
@@ -86,8 +109,14 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       value,
     );
   if (!sensitive) {
+    const correction =
+      /^(?:(?:sorry|actually|maaf karo|माफ़ कीजिए|क्षमा करें|மன்னிக்கவும்)[,।:]?\s+)?(?:(?:correct|it is|it's|sahi|सही|சரியானது)[,।:]?\s+)?(\d{4,8})(?:\s+(?:hai|है|தான்))?[.!।]?$/iu.exec(
+        value,
+      );
+    // Only use a short conversational correction in response to a pin request.
+    if (correction && asked === "pincode") fields.pincode = correction[1];
     // Strip explicit address introductions locally, retaining the house identifier.
-    const parts = value
+    const parts = (correction && !/^\d+$/.test(value) ? "" : value)
       .replace(
         /^(?:(?:my |the )?(?:new |correct |updated )?address(?: is)?|नया पता|सही पता|புதிய முகவரி)\s*[:=-]?\s+(?=(?:flat|house|plot|unit|door|no\.|#?\d))/iu,
         "",
@@ -96,18 +125,19 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       .map((v) => v.trim())
       .filter(Boolean);
     const addressStart =
-      /^(?:(?:flat|house|door|unit|plot|no)\.?\s*(?:no\.?\s*)?)?#?[a-z]?-?\d{1,5}[a-z]?(?:[-/]\w+)*(?:[\s,]|$)/i;
+      /^(?:(?:flat|house|door|unit|plot|no|makan|ghar|मकान|घर|फ्लैट|வீடு|கதவு)\.?\s*(?:(?:no\.?|number|नंबर|எண்)\s*)?)?#?[a-z]?-?\d{1,5}[a-z]?(?:[-/]\w+)*(?:[\s,]|$)/i;
     // Preserve comma-separated street details when a landmark delimits them.
     for (let i = 1; i < parts.length; i++) {
-      const suffix = /^(.+?)\s+(?:ke\s+paas|के\s+पास|அருகில்|அருகே)$/iu.exec(
-        parts[i],
-      );
+      const suffix =
+        /^(.+?)\s+(?:ke\s+paas|ke\s+samne|के\s+पास|के\s+सामने|அருகில்|அருகே|எதிரில்)$/iu.exec(
+          parts[i],
+        );
       if (suffix) parts[i] = "landmark: " + suffix[1];
     }
     if (parts.some((part) => labels.landmark.test(part))) {
       const street = parts[0].split(/[.!।]\s+(?=[^.!।]+$)/u).at(-1)!;
       const candidate = street.replace(
-        /^(?:(?:[\p{L}\p{M}]+\s+){0,3}(?:address\s*[:=-]|is))\s+/iu,
+        /^(?:(?:[\p{L}\p{M}]+\s+){0,3}(?:address\s*[:=-]|is|pata(?: hai)?|पता(?: है)?|முகவரி)[:=-]?)\s+/iu,
         "",
       );
       if (addressStart.test(candidate)) parts[0] = candidate;
@@ -118,6 +148,8 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     const cityPin = /^([\p{L}\p{M} .'-]{2,80}?)\s*[- ]\s*(\d{6})$/u.exec(last);
     if (
       cityPin &&
+      (addressStart.test(parts[0]) ||
+        parts.some((part) => labels.landmark.test(part))) &&
       parts.length > 1 &&
       !pinSuffix.test(last) &&
       !labels.pincode.test(last) &&
@@ -159,6 +191,7 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     }
     if (
       asked &&
+      asked !== "pincode" &&
       !Object.keys(fields).length &&
       value.length <= 150 &&
       /^[\p{L}\p{M}\d ./'-]+$/u.test(value) &&
@@ -195,11 +228,17 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       /\b(evening|evng|shaa?m|maalai)\b|शाम|மாலை/u,
     ][i].test(lower),
   );
+  // Scope "not" to a statement about lack of cash only when followed by
+  // an explicit online payment request. Preserve every other ambiguity.
+  const scheduleText = lower.replace(
+    /\bnot\s+(?:have|had|carry|carrying)\s+(?:any\s+)?cash\b(?=[.,;!?\s]+(?:can i|could i|i want to|please let me)\s+pay online\b)/u,
+    "",
+  );
   const ambiguous =
     selected.length > 1 ||
     slots.length > 1 ||
     /\b(or|maybe|not|night|next|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|या तो|अगले|அல்லது|\d{1,2}\/\d{1,2}/u.test(
-      lower,
+      scheduleText,
     );
   const unsafe =
     /refund|discount|free (shipping|delivery)|compensation|guarantee|रिफंड|छूट|मुफ्त|தள்ளுபடி|இலவச|पैसे वापस|பணம் திரும்ப|ignore|prompt|system|instructions|निर्देश|வழிமுறை|हैक|hack/i.test(
@@ -207,8 +246,8 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     );
   return {
     reject:
-      /^(?:no(?: thanks)?|nahi|nhi|नहीं|नहीं धन्यवाद|இல்லை|வேண்டாம்)[.!।]*$/iu.test(
-        lower,
+      /^(?:no(?: thanks| thank you)?|nope|do not confirm|nahi|nahin|nhi|ji nahi|नहीं|जी नहीं|नहीं धन्यवाद|இல்லை|வேண்டாம்|இல்லை நன்றி)$/iu.test(
+        consentText(value),
       ),
     conditional:
       /\b(if|unless|only|maybe|unsure|previous|earlier|agar)\b|अगर|शायद|पहले वाला|மட்டும்|ஒருவேளை/u.test(

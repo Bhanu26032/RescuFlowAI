@@ -168,6 +168,8 @@ async function run() {
         state: o.state,
         proposal: o.proposalKind ?? null,
         intents: o.intents,
+        review: o.review,
+        writes: o.writes,
         execution: o.kind ?? null,
         verified: o.verified,
         ...result,

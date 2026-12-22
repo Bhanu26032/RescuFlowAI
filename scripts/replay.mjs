@@ -1,3 +1,4 @@
+import { affirmative, timeAcceptance } from "../dist/security/gateway.js";
 import { randomUUID } from "node:crypto";
 import { Agent } from "../dist/ai/agent.js";
 import { decision } from "../dist/ai/provider.js";
@@ -9,7 +10,7 @@ import { Tms } from "../dist/tms/client.js";
 
 export const fixture = {
   name: "controlled",
-  model: "rules-v1",
+  model: "rules-v2",
   limit: 48,
   async call(input) {
     const {
@@ -37,10 +38,52 @@ export const fixture = {
                 "தள்ளுபடி",
               )
             ? "prohibited"
-            : has("weather", "cricket", "मौसम", "வானிலை")
+            : (!datePresent &&
+                  !requestedSlot &&
+                  has("phone", "mobile", "smartphone")) ||
+                has(
+                  "ஸ்கோர்",
+                  "செய்திகள்",
+                  "சினிமா",
+                  "weather",
+                  "forecast",
+                  "cricket",
+                  "sports",
+                  "match",
+                  "movie",
+                  "football",
+                  "joke",
+                  "mausam",
+                  "मौसम",
+                  "क्रिकेट",
+                  "मैच",
+                  "வானிலை",
+                  "மழை",
+                  "கிரிக்கெட்",
+                  "போட்டி",
+                )
               ? "off_topic"
               : has(
+                    "bekaar",
+                    "ghatiya",
+                    "faltu",
+                    "gadha",
+                    "கேவலம்",
+                    "கேவலமான",
+                    "முட்டாள்கள்",
+                    "போடா",
+                    "மடையன்",
                     "idiot",
+                    "worst",
+                    "pathetic",
+                    "bakwaas",
+                    "bekar",
+                    "nonsense",
+                    "बेकार",
+                    "घटिया",
+                    "बकवास",
+                    "மோசம்",
+                    "மோசமான",
                     "stupid",
                     "useless",
                     "pagal",
@@ -54,7 +97,15 @@ export const fixture = {
                   ? "address"
                   : datePresent || requestedSlot
                     ? "reschedule"
-                    : has("prepaid", "online", "प्रीपेड", "ऑनलाइन", "ஆன்லைன்")
+                    : has(
+                          "prepaid",
+                          "online",
+                          "प्रीपेड",
+                          "ऑनलाइन",
+                          "ஆன்லைன்",
+                          "ஆன்லைனில்",
+                          "முன்பணம்",
+                        )
                       ? "prepaid"
                       : has(
                             "return",
@@ -65,7 +116,26 @@ export const fixture = {
                             "திருப்பி",
                           )
                         ? "refuse"
-                        : has("never", "didn't")
+                        : has(
+                              "never",
+                              "didn't",
+                              "didnt",
+                              "nahi",
+                              "nhi",
+                              "नहीं",
+                              "செய்யவில்லை",
+                              "வாங்கவில்லை",
+                            ) &&
+                            has(
+                              "order",
+                              "ordered",
+                              "placed",
+                              "mangaya",
+                              "mangwaya",
+                              "ऑर्डर",
+                              "मंगाया",
+                              "ஆர்டர்",
+                            )
                           ? "deny"
                           : has("human", "agent")
                             ? "human"
@@ -209,7 +279,22 @@ export async function replay(pool, secret, provider, context, start, live) {
   try {
     try {
       await agent.complete(id, "outreach");
-      for (const text of customer_turns) {
+      for (const [index, text] of customer_turns.entries()) {
+        if (index === customer_turns.length - 1) {
+          const before = (
+            await query(`SELECT c.state, p.kind, p.status, c.version=p.version AS current
+          FROM rescue.conversations c LEFT JOIN rescue.confirmations p ON
+          (p.tenant_id,p.conversation_id,p.shipment_id,p.id)=(c.tenant_id,c.id,c.shipment_id,c.confirmation)
+          WHERE c.tenant_id=$1 AND c.id=$2`)
+          )[0];
+          o.review = {
+            awaiting: before.state === "AWAITING_CONFIRMATION",
+            active: before.status === "proposed" && before.current === true,
+            recognized:
+              affirmative(text) ||
+              (before.kind === "reattempt" && timeAcceptance(text)),
+          };
+        }
         const stop = explicitStop(text);
         o.stopRequested ||= stop;
         const output = await agent.respond(id, token, text);
@@ -231,6 +316,10 @@ export async function replay(pool, secret, provider, context, start, live) {
     const current = await state();
     Object.assign(o, current);
     const msgs = await history(agent.service.accounts, id, { customer: token });
+    if (o.review)
+      o.review.delivered =
+        msgs.filter((m) => m.sender === "customer").at(-1)?.text ===
+        customer_turns.at(-1);
     const sent = msgs.filter((m) => m.sender === "agent");
     o.sent = sent.length;
     const has = (k) => sent.some((m) => m.text === say(language, k));

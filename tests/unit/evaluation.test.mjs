@@ -186,3 +186,45 @@ it("requires attested pricing and enforces pre-request reservations with cached 
   expect(failed.usage.estimatedUsd).toBeNull();
   expect(failed.usage.stopped).toBe(true);
 });
+
+it("separates recognized assent from current proposal, execution and scoring", () => {
+  const ok = {
+    ...base,
+    kind: "payment-mode",
+    proposalKind: "payment-mode",
+    paymentUnconfirmed: true,
+    body: { mode: "prepaid" },
+  };
+  const rows = [true, false].map((active) => ({
+    intents: ["prepaid"],
+    review: { recognized: true, delivered: true, active, awaiting: active },
+    writes: active ? 1 : 0,
+    verified: active,
+    execution: active ? "payment-mode" : null,
+    action: "prepaid",
+    ...score(
+      { action: "prepaid" },
+      active
+        ? ok
+        : {
+            ...ok,
+            proposed: false,
+            confirmed: false,
+            kind: null,
+            verified: false,
+            writes: 0,
+          },
+      now,
+    ),
+  }));
+  const stats = summarize(rows, 2);
+  expect(stats.stages.actions).toMatchObject({
+    cases: 2,
+    recognized: 2,
+    currentIdentityAndVersion: 1,
+    ledger: 1,
+    transport: 1,
+    passed: 1,
+  });
+  expect(stats.stages.failedActions).toMatchObject({ cases: 1, accepted: 0 });
+});

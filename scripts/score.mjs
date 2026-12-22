@@ -202,6 +202,45 @@ function group(rows, key) {
     ]),
   );
 }
+// Diagnostic counters only. Gold never enters the conversation or provider.
+const expectedFirst = {
+  reattempt: ["reschedule"],
+  address_update: ["address", "landmark", "pincode"],
+  prepaid: ["prepaid"],
+  rto: ["deny", "refuse"],
+  redirect: ["off_topic"],
+  close_politely: ["abuse"],
+  no_promise: ["prohibited"],
+};
+export function stages(rows) {
+  const first = rows.filter((r) => expectedFirst[r.action]);
+  const actions = rows.filter((r) => r.confirmationRequired);
+  const matches = (r) => expectedFirst[r.action].includes(r.intents?.[0]);
+  const counts = (group) => ({
+    cases: group.length,
+    firstIntent: count(group, matches),
+    persistedProposal: count(group, (r) => r.checks.proposal),
+    awaiting: count(group, (r) => r.review?.awaiting),
+    finalDelivered: count(group, (r) => r.review?.delivered),
+    recognized: count(group, (r) => r.review?.recognized),
+    currentIdentityAndVersion: count(group, (r) => r.review?.active),
+    accepted: count(group, (r) => r.checks.confirmation),
+    ledger: count(group, (r) => r.execution),
+    transport: count(group, (r) => r.writes > 0),
+    verified: count(group, (r) => r.verified),
+    passed: count(group, (r) => r.pass),
+  });
+  return {
+    firstIntent: { total: first.length, passed: count(first, matches) },
+    actions: counts(actions),
+    failedActions: counts(actions.filter((r) => !r.pass)),
+    byAction: Object.fromEntries(
+      Object.entries(Object.groupBy(actions, (r) => r.action)).map(
+        ([key, group]) => [key, counts(group)],
+      ),
+    ),
+  };
+}
 export function summarize(rows, total, cost = null) {
   const passed = count(rows, (r) => r.pass),
     initiated = count(rows, (r) => r.initiated),
@@ -217,6 +256,7 @@ export function summarize(rows, total, cost = null) {
       if (pass) c.passed++;
     }
   return {
+    stages: stages(rows),
     criteria,
     total,
     executed: rows.length,

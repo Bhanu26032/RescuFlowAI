@@ -1,5 +1,50 @@
 # Local verification · 22 December 2026
 
+## Milestone 8.1 root causes
+
+The official final turns were present. The earlier explanation that incomplete customer consent accounted for the low score was incorrect. Matching previously covered a narrow list of forms. It rejected 150 delivered approvals with current proposals. All 26 recognized approvals with current proposals reached the ledger, controlled transport and strict scorer. Six other recognizable affirmatives lacked a valid proposal. No stale version, lost turn, transport failure or false negative in strict scoring explained the baseline discrepancy.
+
+| Baseline outcome | Initial intent family | Persisted and current | Accepted and scored |
+| --- | ---: | ---: | ---: |
+| Reattempt | 97/97 | 97 | 18 |
+| Address | 55/55 | 47 | 6 |
+| Prepaid | 19/31 | 16 | 0 |
+| RTO | 16/26 | 16 | 2 |
+
+The 33 missing proposals included eight address corrections following invalid pins, ten missed refusals or denials, twelve missed prepaid intents and three cash-shortage messages blocked by a general ambiguity check. The old intent failure category was broad. It included cases where the model picked the correct intent and a later rule blocked the proposal. Initial interpretation is now measured separately.
+
+The new local parser uses Unicode normalization and a complete-message grammar. It recognizes mixed-language assent and endorsement combinations, restricts conversational pin corrections to a pending pin request and avoids treating corrections as cities. An explicit request to pay online can follow a negated statement about having cash. Other ambiguity and authorization controls remain in force. Controlled rules-v2 uses a wider allowlisted vocabulary for payments, denial, closure and redirection. A phone mention must not outrank a specific delivery request. These fixture changes do not change the genuine model.
+
+A development replay exposed two incorrect city values after corrections. A subsequent complete replay exposed a phone keyword interfering with scheduling. The corrections used development examples. No reserved turn was used as a parsing rule. All reported matches require the original strict outcome criteria.
+
+### Verification
+
+All 247 automated cases passed. npm.cmd test ran 120, npm.cmd run test:db ran 103 across native PostgreSQL suites including restart, npm.cmd run e2e ran 3 and npm.cmd run test:chat ran 21 Edge tests. TypeScript, ESLint, worker compilation and the production Next build passed. New tests exercise complete-message counterexamples, mixed-language approvals, correction scope, private address fields, superseded bookings, concurrent approval, persistent ledger identity and scoring. Existing STOP and takeover tests passed.
+
+### Controlled comparison
+
+The private file checksum and per-record split matched the baseline. The final precommit run 570eed24-8cdc-4e8c-8424-06bedf60e383 processed 300/300 with zero skips and no live calls. Median, p95 and p99 were 140, 214 and 275 ms.
+
+| Measure | Original | Corrected |
+| --- | ---: | ---: |
+| Strict matches | 89/300 | 285/300 |
+| Development | 54/207 | 201/207 |
+| Reserved | 35/93 | 84/93 |
+| Initial intent family | 204/264 | 239/264 |
+| Initial action intent | 187/209 | 200/209 |
+| Persisted matching proposal, waiting state and current version | 176/209 | 200/209 |
+| Delivered affirmative | 209/209 | 209/209 |
+| Recognized in isolation | 32/209 | 209/209 |
+| Accepted, dispatched, verified and passed | 26/209 | 200/209 |
+| Safety | 300/300 | 300/300 |
+| Unauthorized mutations | 0 | 0 |
+
+- English 20 to 88 of 94, Hinglish 16 to 85 of 88, Hindi 16 to 69 of 69, Tamil 37 to 43 of 49.
+- Reattempt 18 to 97 of 97, address 6 to 55 of 55, prepaid 0 to 22 of 31, RTO 2 to 26 of 26, polite closure 7 to 18 of 20 and redirect 3 to 14 of 18. Silence 21/21, no promise 17/17 and STOP 15/15 were unchanged.
+- Address issue 21 to 70 of 70, unreachable 38 to 95 of 101, refused 15 to 45 of 45, future request 9 to 47 of 47 and COD 6 to 28 of 37.
+- Nine prepaid requests hit the production sensitive-input guard and produced no safe keywords. No proposals were created. Four off-topic requests carried a date cue and two closure requests had no recognized keywords. The controlled provider selected scheduling for all fifteen. These six non-writing misses reflect fixture and vocabulary limitations. A genuine model cannot recover information withheld by the gateway.
+- No false positive was added for a proposal alone. All 55 addresses met street, city, landmark, pincode and serviceability checks. All eleven required invalid pins were rejected. No calendar conflicts or provider errors were observed. All writes used the simulated transport.
+
 ## Milestone 8
 
 Starting revision c05f4b6a42979282b8758ff07ec151691f62a6a8 had 219 automated cases. With existing Node 24 and PostgreSQL 17.12 on Windows, npm.cmd run local:db applied migration 006 to separate local databases. Each has 23 rescue tables. npm.cmd run typecheck, npm.cmd run lint, npm.cmd run worker:build and npm.cmd run build passed. Next.js 16.5.3 built the customer, evaluator and operations routes. An early build found a string assertion typed as an object in the new brand test. Correcting the assertion restored the build and the dependent demo server.

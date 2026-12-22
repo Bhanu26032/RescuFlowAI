@@ -28,3 +28,4 @@
 - [ ] 8d Run approved genuine smoke, full AI evaluation and cost review.
 - [ ] 8e Verify isolated sandbox and external evaluator when connectivity and authorization permit.
 - [ ] Later review hosting and submission with participant approval.
+- [x] 8.1 Diagnose confirmation stages, correct consent and field handling, retest and compare grouped results.

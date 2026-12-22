@@ -220,3 +220,7 @@ tests/unit/tms.test.ts
 tsconfig.json
 tsconfig.worker.json
 ```
+
+## Milestone 8.1
+
+The controlled provider now identifies itself as rules-v2. See the [stage definitions](evaluation-methodology.md) and [measured results](test-report.md). The commands above remain valid. Run npm.cmd run evaluate -- controlled --development for development checks and npm.cmd run evaluate -- controlled for the complete split comparison. The file inventory above records the original Milestone 8 commit.

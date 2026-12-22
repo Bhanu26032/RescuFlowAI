@@ -25,3 +25,7 @@ Milestone 2 follow-up — the participant supplied the official browser text. Co
 ## 22 December 2026 · Milestone 8
 
 Codex assisted with reviewing prior work, evaluation isolation, scoring, multilingual address handling, usage limits, dashboard, heartbeat, tests and documentation. Development-only address structure informed general extraction changes. Reserved aggregate scores were observed. Controlled replay uses rules. No genuine provider inference, telephony, live TMS write or deployment was performed. Participant review and walkthrough remain outstanding.
+
+## 22 December 2026 · Milestone 8.1
+
+Codex inspected the prior local run, instrumented the unchanged baseline, compared aggregate stage counts, revised multilingual matching and local extraction, extended the deterministic fixture, and added counterexample, persistence and scoring regressions. Development examples informed changes. Reserved results were examined in aggregate only. No provider call, live TMS write, deployment or publication was authorized or performed.

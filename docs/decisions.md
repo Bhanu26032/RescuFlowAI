@@ -46,3 +46,7 @@ Choose the official SDK and require explicit model selection. Use reviewed four-
 ## 22 December 2026 · Milestone 8
 
 Use the existing grouped partition and production Agent with a separate PostgreSQL role and database. A fixed weekday clock makes relative schedules comparable. Preserve safety rules even when literal pilot replies do not meet confirmation requirements. Treat proposal accuracy and execution as separate criteria. Prefer local CLI authorization, unique run IDs and single-run locking over browser spending controls. Require verified prices and stop on unknown usage. Keep global evaluation summaries in one reporting database bound to one designated tenant. Do not authorize telephony or deployment through an evaluation flag.
+
+## Milestone 8.1 · Explicit consent
+
+Match a complete normalized assent plus at most one endorsement or polite request. Preserve question marks, conditions, unrelated clauses and changed delivery details as reasons to withhold authorization. Keep the existing transactional proposal ID, owner, version, state, policy and ledger checks. Short conversational numeric corrections require a pending pin question. Infer a city from a trailing city and pin only with street or landmark context. Restrict the cash-negation exception to an explicit online payment request. Use first-intent and confirmation diagnostics independently of the strict scorer.
