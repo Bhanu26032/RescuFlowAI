@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "../../scripts/synthetic-receipt.mjs";
 import { it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -98,7 +99,7 @@ async function setup(key: string = randomUUID()) {
         await mode.gate?.();
         if (mode.afterMutation) return new Response(null, { status: 503 });
         if (mode.lose) throw Error("lost");
-        return Response.json({ success: true });
+        return syntheticReceipt(url, init);
       }
       const proof = {
         action: "reattempt",
@@ -807,6 +808,7 @@ it.each([
 );
 function configure() {
   vi.stubEnv("ENABLE_EVAL_API", "true");
+  vi.stubEnv("AI_PROVIDER", "openai");
   vi.stubEnv("OPENAI_API_KEY", randomUUID());
   vi.stubEnv("OPENAI_MODEL", "fixture");
   vi.stubEnv("APP_ENCRYPTION_KEY", seed);
@@ -928,7 +930,7 @@ it("measures evaluator route scenarios with isolated SDK and TMS transports", as
           headers: { "Retry-After": "1" },
         });
       if (phase === "loss" && writes === 1) throw Error("lost");
-      return Response.json({ success: true });
+      return syntheticReceipt(url, init);
     }
     return Response.json({ awb: ndr.awb });
   });
@@ -1008,7 +1010,7 @@ it("uses exact contracts, separates credentials, masks SDK requests and waits fo
       sent.push(auth === "Bearer " + keys[0] ? "first" : "second");
       started.resolve();
       await gate.promise;
-      return Response.json({ success: true });
+      return syntheticReceipt(url, init);
     }
     return Response.json({ awb: ndr.awb });
   });
@@ -1473,3 +1475,116 @@ it("persists a private invitation for the restart suite", async () => {
     f.s.protect(JSON.stringify({ ref, id: f.id }), "restart-invite"),
   ]);
 });
+
+import { validDays } from "../../src/lib/security/gateway";
+it.each([
+  [
+    "en",
+    "FUTURE_DELIVERY_REQUESTED",
+    [validDays(new Date()).at(-1)! + " morning", "evening", "yes"],
+    "reattempt",
+  ],
+  [
+    "hi",
+    "ADDRESS_ISSUE",
+    [
+      "12 Lab Road, near Test Park, city: Delhi, 000000",
+      "999999",
+      "110001",
+      "हाँ",
+    ],
+    "address",
+  ],
+  [
+    "hinglish",
+    "COD_NOT_READY",
+    ["UPI se pay karna hai", "haan"],
+    "payment-mode",
+  ],
+  ["ta", "CUSTOMER_REFUSED", ["திருப்பி அனுப்புங்கள்", "ஆம்"], "rto"],
+  ["ta", "CUSTOMER_NOT_REACHABLE", ["STOP"], "opt-out"],
+] as const)(
+  "uses genuine local inference and isolated HTTP receipts in %s for %s",
+  async (lang, reason, turns, action) => {
+    configure();
+    vi.stubEnv("AI_PROVIDER", "local");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("OPENAI_MODEL", "");
+    const key = randomUUID(),
+      keys = new Set<string>();
+    const row = {
+      ...ndr,
+      brand: "Plum",
+      reason_code: reason,
+      customer: { ...ndr.customer, preferred_language: lang },
+    };
+    const pins: string[] = [];
+    let writes = 0,
+      other = false,
+      confirmed = false;
+    vi.spyOn(SharedBudget.prototype, "reserve").mockResolvedValue(0);
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (new Headers(init.headers).get("authorization") !== "Bearer " + key) {
+        other = true;
+        throw Error("scope");
+      }
+      if (path === "/v1/ndr")
+        return Response.json({ data: [row], next_page: null });
+      if (path.includes("pincodes/")) {
+        const pincode = path.split("/").at(-1)!;
+        pins.push(pincode);
+        return Response.json({
+          pincode,
+          valid: true,
+          serviceable: pincode !== "999999",
+        });
+      }
+      if (init.method === "POST") {
+        if (!path.endsWith("/" + action) || !confirmed) other = true;
+        keys.add(new Headers(init.headers).get("Idempotency-Key")!);
+        writes++;
+        if (action === "reattempt") {
+          if (JSON.parse(String(init.body)).slot !== "evening") other = true;
+          if (writes === 1) throw Error("discarded");
+        }
+        return syntheticReceipt(url, init);
+      }
+      return Response.json({ awb: ndr.awb });
+    });
+    const launched = await start(request({ awb: ndr.awb, tms_api_key: key }));
+    expect(launched.status).toBe(200);
+    const { conversation_id: id } = await launched.json();
+    expect(id).toMatch(/^[\w-]{43}$/);
+    for (const [i, text] of turns.entries()) {
+      confirmed = i === turns.length - 1;
+      const res = await message(id, text);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        messages: [{ text: expect.any(String) }],
+      });
+      if (!confirmed) expect(writes).toBe(0);
+    }
+    expect(other).toBe(false);
+    expect(keys.size).toBe(1);
+    if (action === "address")
+      expect(pins).toEqual(["999999", "110001", "110001"]);
+    const { conversationId } = await Store.evaluator(pool, id, seed);
+    expect(
+      (
+        await pool.query(
+          "select provider,estimated_usd::int cost from rescue.ai_usage where conversation_id=$1",
+          [conversationId],
+        )
+      ).rows[0],
+    ).toEqual({ provider: "local", cost: 0 });
+    expect(
+      (
+        await pool.query(
+          "SELECT a.state FROM rescue.action_ledger a JOIN rescue.conversations c ON (a.tenant_id,a.shipment_id)=(c.tenant_id,c.shipment_id) WHERE c.id=$1",
+          [conversationId],
+        )
+      ).rows[0]?.state,
+    ).toBe("SUCCEEDED");
+  },
+);

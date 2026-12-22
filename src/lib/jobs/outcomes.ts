@@ -8,6 +8,8 @@ type Observation = { kind: "delivery_confirmed" | "rto_confirmed"; at: Date };
 type Decoder = (snapshot: Response) => Observation | null;
 // A successful command, arbitrary status string and ordinary history are not
 // proof of physical completion. Extend only after verified terminal samples.
+// RTO_CONFIRMED is immediately observable on command acceptance. It
+// confirms the RTO decision only and does not prove a physical return.
 export const officialOutcome: Decoder = () => null;
 
 export async function reconcileOne(

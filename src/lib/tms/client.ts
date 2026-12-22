@@ -11,6 +11,7 @@ import {
   page,
   pin,
   receipt,
+  shipmentReceipt,
   sandbox,
   service,
   shipment,
@@ -269,7 +270,7 @@ export class Tms {
       !(await this.serviceability(parsed.body.pincode, signal)).serviceable
     )
       throw new Fault("unserviceable");
-    return this.#request(path, receipt, signal, {
+    return this.#request(path, shipmentReceipt(awb, parsed), signal, {
       key,
       body: parsed.body,
       hooks,

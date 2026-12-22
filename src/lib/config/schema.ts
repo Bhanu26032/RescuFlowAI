@@ -23,6 +23,17 @@ export const foundation = z.object({
     .transform((v) => v === "true"),
 });
 export const tmsOrigin = "https://d2fx6o52qv8n2b.cloudfront.net";
+export const modelId = "rescue-tfidf-knn-v1";
+export function localEnabled(env: Record<string, string | undefined>) {
+  if (env.AI_PROVIDER === "local") {
+    if (env.AI_MODEL && env.AI_MODEL !== modelId) throw Error("local model");
+    return true;
+  }
+  if (env.AI_PROVIDER && env.AI_PROVIDER !== "openai") throw Error("provider");
+  if (!env.AI_PROVIDER && (env.OPENAI_API_KEY || env.OPENAI_MODEL))
+    throw Error("select AI_PROVIDER explicitly");
+  return false;
+}
 export const features = {
   tms: z.object({
     TMS_BASE_URL: z.literal(tmsOrigin),

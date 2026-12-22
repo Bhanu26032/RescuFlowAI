@@ -13,6 +13,7 @@ const env = {
   APP_ENCRYPTION_KEY: randomUUID(),
   SESSION_SECRET: randomUUID(),
   ENABLE_EVAL_API: "true",
+  AI_PROVIDER: "openai",
   OPENAI_API_KEY: randomUUID(),
   OPENAI_MODEL: "model",
 };
@@ -85,4 +86,19 @@ it("fails before HTTP for unsafe configuration", async () => {
     await expect(preflight({ ...env, ...override }, ...deps)).rejects.toThrow();
     expect(deps[0]).not.toHaveBeenCalled();
   }
+});
+
+it("verifies a real local inference probe without remote provider keys", async () => {
+  const local = {
+    ...env,
+    AI_PROVIDER: "local",
+    OPENAI_API_KEY: "",
+    OPENAI_MODEL: "",
+  };
+  expect(await preflight(local, ...dependencies())).toMatchObject({
+    inference: "local probe passed",
+  });
+  await expect(
+    preflight({ ...local, AI_MODEL: "wrong" }, ...dependencies()),
+  ).rejects.toThrow();
 });

@@ -80,7 +80,7 @@ export class Fault extends Error {
     super(code);
   }
 }
-// Keep the minimum required NDR projection. Write receipts remain provisional.
+// Keep the minimum required NDR projection.
 export const ndr = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
   attempted_at: z.iso.datetime({ offset: true }).optional(),
@@ -113,6 +113,42 @@ export const receipt = z.object({
   success: z.literal(true),
   reference: id.optional(),
 });
+// A write response is scoped by the original POST. A later GET cannot
+// independently prove which request produced the same snapshot.
+export function shipmentReceipt(awb: string, action: Action) {
+  const common = z.object({ awb: z.literal(awb), status: text });
+  const proof = (() => {
+    switch (action.kind) {
+      case "reattempt":
+        return common.extend({
+          status: z.literal("REATTEMPT_SCHEDULED"),
+          next_attempt: z.object({
+            date: z.literal(action.body.date),
+            slot: z.literal(action.body.slot),
+          }),
+        });
+      case "payment-mode":
+        return common.extend({
+          payment_mode: z.literal("PREPAID_PENDING"),
+          payment_link: text,
+        });
+      case "rto":
+        return common.extend({ status: z.literal("RTO_CONFIRMED") });
+      case "opt-out":
+        return common.extend({ opted_out: z.literal(true) });
+      case "address":
+        return common.extend({
+          address: z.object({
+            line1: z.literal(action.body.line1),
+            landmark: z.literal(action.body.landmark),
+            city: z.literal(action.body.city),
+            pincode: z.literal(action.body.pincode),
+          }),
+        });
+    }
+  })();
+  return proof.transform((): z.infer<typeof receipt> => ({ success: true }));
+}
 // Only explicit per-key proof can resolve an uncertain mutation. Ordinary
 // sandbox events have no such proof. Discard free-text details at the boundary.
 const proof = z.object({

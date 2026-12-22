@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "../../scripts/synthetic-receipt.mjs";
 import { afterAll, beforeAll, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { fork } from "node:child_process";
@@ -176,7 +177,7 @@ async function setup(key: string = randomUUID(), generate = draft) {
         writes.push(new URL(String(url)).pathname);
         if (mode.gate) await mode.gate();
         if (mode.failed) throw Error("simulated loss");
-        return Response.json({ success: true });
+        return syntheticReceipt(url,init);
       }
       return Response.json({
         awb: sample.awb,

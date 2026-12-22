@@ -171,7 +171,7 @@ export function List({
                   <td>—</td>
                   <td>
                     {r.action === "payment-mode" && r.execution === "SUCCEEDED"
-                      ? "Prepaid"
+                      ? "Prepaid requested · payment unconfirmed"
                       : "—"}
                   </td>
                 </tr>
@@ -415,8 +415,14 @@ export function RecordView({
               r.action === "payment-mode" && r.execution === "SUCCEEDED"
                 ? "Prepaid"
                 : null,
-            "Courier remark": null,
-            "Attempt number": null,
+            "Next step":
+              r.execution === "UNCERTAIN"
+                ? "Check evidence before another booking"
+                : r.asked
+                  ? "Waiting for " + pretty(r.asked)
+                  : r.execution === "SUCCEEDED"
+                    ? "Action accepted · check physical outcome separately"
+                    : null,
           }).map(([label, v]) => (
             <div className="fact" key={label}>
               {label}

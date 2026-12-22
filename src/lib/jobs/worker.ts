@@ -53,8 +53,14 @@ async function main() {
     let cleanup = Date.now() + 3600000;
     log(provider ? "ready" : "ready_ai_unavailable");
     process.send?.("ready");
+    const scheduled = process.argv.includes("--once");
+    const until = Date.now() + 20000;
+    let remaining = 10;
     const loop = async () => {
-      while (!stopping) {
+      while (
+        !stopping &&
+        (!scheduled || (remaining-- > 0 && Date.now() < until))
+      ) {
         try {
           if (heartbeat && Date.now() >= nextBeat) {
             nextBeat = Date.now() + 10000;
@@ -64,8 +70,12 @@ async function main() {
             cleanup = Date.now() + 3600000;
             await purge();
           }
-          if (!(await handlers.step(polling))) await delay(500);
+          if (!(await handlers.step(polling))) {
+            if (scheduled) return;
+            await delay(500);
+          }
         } catch {
+          if (scheduled) throw Error("batch failed");
           log("database_operation_failed");
           await delay(1000);
         }

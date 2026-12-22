@@ -168,6 +168,7 @@ export async function localDatabase() {
             "SESSION_SECRET=" + secret(),
             "APP_BASE_URL=http://localhost:3000",
             "TMS_BASE_URL=https://d2fx6o52qv8n2b.cloudfront.net",
+            "AI_PROVIDER=local",
             "ENABLE_EVAL_API=false",
             "WORKER_POLLING=false",
             "",

@@ -21,9 +21,11 @@ export function operatingCosts(
   }
   const fx = Number(env.USD_TO_INR);
   const ai =
-    Number.isFinite(fx) && fx > 0 && s.cost != null
-      ? Number(s.cost) * fx
-      : null;
+    s.cost != null && Number(s.cost) === 0
+      ? 0
+      : Number.isFinite(fx) && fx > 0 && s.cost != null
+        ? Number(s.cost) * fx
+        : null;
   const messaging = allocation("MESSAGING_INR_PER_SHIPMENT"),
     hosting = allocation("HOSTING_INR_PER_SHIPMENT"),
     other = allocation("OTHER_INR_PER_SHIPMENT");

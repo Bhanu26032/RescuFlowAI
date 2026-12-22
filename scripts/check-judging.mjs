@@ -30,6 +30,10 @@ export async function preflight(
     env.TMS_API_KEY.trim().match(/\s/)
   )
     throw Error("configuration");
+  if (env.AI_PROVIDER === "local") {
+    const { classify } = await import("../dist/ai/local.js");
+    if (classify("talk agent") !== "human") throw Error("inference");
+  }
   const db = connect({ ...database, max: 1 });
   try {
     await schemaReady(db);
@@ -68,7 +72,7 @@ export async function preflight(
     workerHeartbeat: true,
     polling: config.WORKER_POLLING,
     providerConnectivity: "untested",
-    inference: "untested",
+    inference: env.AI_PROVIDER === "local" ? "local probe passed" : "untested",
     tmsWrites: "untested",
     officialEvaluation: "untested",
   };

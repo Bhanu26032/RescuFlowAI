@@ -11,6 +11,7 @@
   },
   "include": [
     "src/lib/jobs/worker.ts",
+    "src/lib/ai/evaluator.ts",
     "src/lib/customer/http.ts",
     "src/lib/ops/http.ts"
   ]

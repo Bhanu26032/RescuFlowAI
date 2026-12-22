@@ -152,6 +152,10 @@ export function Summary({
               s.median == null ? "—" : Math.round(s.median / 6) / 10 + " min",
             ],
             [
+              "Potential freight avoided (₹150–200 per confirmed rescue)",
+              s.known ? "₹" + 150 * s.rescued + "–" + 200 * s.rescued : "—",
+            ],
+            [
               "Estimated AI cost / rescue",
               !d.simulation && s.cost && s.rescued
                 ? "$" + (Number(s.cost) / s.rescued).toFixed(4)

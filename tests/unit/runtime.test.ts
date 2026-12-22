@@ -72,6 +72,7 @@ it("requires a configured provider before polling or enabling evaluator traffic"
   expect(
     runtimeConfig({
       ...env,
+      AI_PROVIDER: "openai",
       OPENAI_MODEL: "model",
       OPENAI_API_KEY: randomUUID(),
       ENABLE_EVAL_API: "true",

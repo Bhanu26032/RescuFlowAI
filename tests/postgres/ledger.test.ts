@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "../../scripts/synthetic-receipt.mjs";
 import { it, expect, vi, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -137,7 +138,7 @@ async function fixture() {
         throw Error("changed");
       remote.set(idem, String(init.body));
       if (mode.lose-- > 0) throw Error("simulated loss");
-      return Response.json({ success: true });
+      return syntheticReceipt(url,init);
     }
     return Response.json({
       awb: item.awb,
@@ -366,7 +367,7 @@ it("resumes a failed page, then suppresses the same contact across shipments", a
     randomUUID(),
     { reserve: async () => 0, pause: async () => {} },
     async (url, init) => {
-      if (init?.method === "POST") return Response.json({ success: true });
+      if (init?.method === "POST") return syntheticReceipt(url,init);
       const n = Number(new URL(String(url)).searchParams.get("page"));
       pages.push(n);
       if (pages.length === 2) return Response.json({});

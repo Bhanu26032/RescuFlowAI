@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { Pool, type PoolConfig } from "pg";
-import { features, foundation } from "./schema";
+import { features, foundation, localEnabled } from "./schema";
 import { z } from "zod";
 
 type Env = Record<string, string | undefined>;
@@ -97,14 +97,15 @@ export function runtimeConfig(env: Env) {
     env,
     true,
   );
-  const ai = !!(env.OPENAI_API_KEY || env.OPENAI_MODEL);
-  if (ai) features.ai.parse(env);
+  const offline = localEnabled(env);
+  const ai = offline || !!(env.OPENAI_API_KEY || env.OPENAI_MODEL);
+  if (ai && !offline) features.ai.parse(env);
   const prices = [
     env.AI_INPUT_USD_PER_M,
     env.AI_OUTPUT_USD_PER_M,
     env.AI_PRICING_DATE,
   ];
-  if (prices.some(Boolean) && (!ai || !prices.every(Boolean)))
+  if (prices.some(Boolean) && (offline || !ai || !prices.every(Boolean)))
     throw Error("pricing");
   if ((config.ENABLE_EVAL_API || config.WORKER_POLLING) && !ai)
     throw Error("provider");

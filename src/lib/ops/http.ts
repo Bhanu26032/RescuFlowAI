@@ -223,10 +223,14 @@ export async function desk(
             ...health,
             worker: heartbeatStatus(health.heartbeat),
             ai: simulation
-              ? "Simulation"
-              : process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL
-                ? "Configured · unverified"
-                : "Unconfigured",
+              ? "Local TF-IDF · simulated TMS"
+              : process.env.AI_PROVIDER === "local"
+                ? "Local TF-IDF"
+                : process.env.AI_PROVIDER === "openai" &&
+                    process.env.OPENAI_API_KEY &&
+                    process.env.OPENAI_MODEL
+                  ? "Configured · unverified"
+                  : "Unconfigured",
           },
         };
       }

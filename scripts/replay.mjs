@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "./synthetic-receipt.mjs";
 import { affirmative, timeAcceptance } from "../dist/security/gateway.js";
 import { randomUUID } from "node:crypto";
 import { Agent } from "../dist/ai/agent.js";
@@ -211,7 +212,7 @@ export async function replay(pool, secret, provider, context, start, live) {
           throw Error("fixture");
         o.writes++;
         o.body = JSON.parse(init.body);
-        return Response.json({ success: true });
+        return syntheticReceipt(url,init);
       },
       { now: () => ms, random: () => 0, sleep: async () => {} },
     );

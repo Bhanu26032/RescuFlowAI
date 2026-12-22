@@ -1,4 +1,6 @@
 import "server-only";
+import { localProvider } from "./local";
+import { localEnabled } from "../config/schema";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -7,7 +9,7 @@ import { getFeature } from "../config/server";
 import { language, brandPolicy } from "../conversations/policy";
 import { reason, Fault, checked } from "../tms/schemas";
 import { retryAfter } from "../tms/client";
-import { Store, transaction } from "../db/store";
+import { Store } from "../db/store";
 import { extract, validDays, type Memory } from "../security/gateway";
 import type { State } from "../conversations/policy";
 const field = z.enum(["line1", "landmark", "city", "pincode", "date", "slot"]);
@@ -124,7 +126,13 @@ export interface Provider {
   }>;
 }
 export function configured(): Provider | undefined {
-  if (!process.env.OPENAI_API_KEY || !process.env.OPENAI_MODEL) return;
+  if (localEnabled(process.env)) return localProvider;
+  if (
+    process.env.AI_PROVIDER !== "openai" ||
+    !process.env.OPENAI_API_KEY ||
+    !process.env.OPENAI_MODEL
+  )
+    return;
   const cfg = getFeature("ai");
   const client = new OpenAI({
     apiKey: cfg.OPENAI_API_KEY,
@@ -221,11 +229,13 @@ export async function decide(s: Store, id: string, p: Provider, i: Input) {
       const a = usage?.input,
         b = usage?.output;
       const cost =
-        p.pricing && a !== undefined && b !== undefined
-          ? (a * p.pricing.input + b * p.pricing.output) / 1000000
-          : null;
-      await transaction(s.pool, (db) =>
-        db.query(
+        p.name === "local"
+          ? 0
+          : p.pricing && a !== undefined && b !== undefined
+            ? (a * p.pricing.input + b * p.pricing.output) / 1000000
+            : null;
+      await s.pool
+        .query(
           `INSERT INTO rescue.ai_usage(tenant_id,conversation_id,provider,model,prompt_version,input_tokens,output_tokens,duration_ms,outcome,estimated_usd,pricing_date)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
           [
@@ -241,8 +251,10 @@ export async function decide(s: Store, id: string, p: Provider, i: Input) {
             cost,
             p.pricing?.date,
           ],
-        ),
-      );
+        )
+        .catch(() => {
+          throw new Fault("storage");
+        });
     }
     await sleep(Math.max(350, pause));
   }

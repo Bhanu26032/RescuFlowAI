@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "./synthetic-receipt.mjs";
 // Standalone loopback test harness. Never imported by Next or the worker.
 import { manageInvitation } from "../dist/conversations/invitations.js";
 import { desk } from "../dist/ops/http.js";
@@ -56,58 +57,15 @@ const tms = new Tms(
     }
     if (init.method === "POST") {
       if (path.includes("/uncertain-")) throw Error("lost");
-      return Response.json({ success: true });
+      return syntheticReceipt(url,init);
     }
     return Response.json({ awb: path.split("/").pop() });
   },
   { now: Date.now, sleep: async () => {}, random: () => 0 },
 );
 const store = await Store.bind(db, tms, env.APP_ENCRYPTION_KEY);
-const provider = {
-  name: "isolated",
-  model: "simulation",
-  limit: 48,
-  async call(input) {
-    await delay(250);
-    const { kind, language, words = [], references = [] } = JSON.parse(input);
-    const has = (...options) => words.some((w) => options.includes(w));
-    const intent =
-      kind === "outreach"
-        ? "opening"
-        : kind === "reminder"
-          ? "reminder"
-          : references.length
-            ? "address"
-            : has("idiot")
-              ? "abuse"
-              : has("prepaid", "online")
-                ? "prepaid"
-                : has("return", "refuse")
-                  ? "refuse"
-                  : has("human", "agent")
-                    ? "human"
-                    : "reschedule";
-    return {
-      data: {
-        language,
-        intent,
-        relevant: true,
-        missing: [],
-        references: [],
-        resolution: "none",
-        date: "none",
-        slot: "none",
-        confirmation: "none",
-        refusal: intent === "refuse" ? "refused" : "none",
-        abuse: intent === "abuse",
-        optOut: false,
-        escalate: false,
-        response: "ask",
-      },
-    };
-  },
-};
-const agent = new Agent(store, provider);
+import { localProvider } from "../dist/ai/local.js";
+const agent = new Agent(store, localProvider);
 const scenarios = {
   welcome: ["CUSTOMER_NOT_REACHABLE", "en"],
   address: ["ADDRESS_ISSUE", "hi"],
@@ -233,7 +191,7 @@ async function main() {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>RescueFlow AI · Private simulation</title>
 <style>body{font:16px/1.6 system-ui;background:#eff7f2;color:#123831;margin:5vh auto;max-width:850px;padding:20px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}a{color:#006550;background:white;border:1px solid #99caba;display:block;padding:15px;border-radius:14px;text-decoration:none}a:hover,a:focus{background:#d5f7ea}strong{display:block;text-transform:capitalize}small{color:#415e55}</style></head>
-<body><b>RescueFlow AI · Local simulation</b><h1>Choose a delivery conversation</h1><p>Private, single-use links. Synthetic AI and TMS. Use one customer at a time per browser profile. To renew all links, run <code>npm run demo:refresh</code> and reload this file.</p><p><a href="${origin}/login" target="_blank" rel="noreferrer">Operations login · See private desk.json</a></p><main>` +
+<body><b>RescueFlow AI · Local simulation</b><h1>Choose a delivery conversation</h1><p>Private, single-use links. Local multilingual classifier and simulated TMS. Use one customer at a time per browser profile. To renew all links, run <code>npm run demo:refresh</code> and reload this file.</p><p><a href="${origin}/login" target="_blank" rel="noreferrer">Operations login · See private desk.json</a></p><main>` +
         Object.entries(links)
           .map(
             ([key, url]) =>

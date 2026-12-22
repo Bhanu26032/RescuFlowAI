@@ -11,6 +11,8 @@ x-runtime: &runtime
   TMS_BASE_URL: https://d2fx6o52qv8n2b.cloudfront.net
   APP_ENCRYPTION_KEY: ${VALIDATION_KEY:?random hex required}
   SESSION_SECRET: ${VALIDATION_SESSION:?random hex required}
+  AI_PROVIDER: local
+  AI_MODEL: rescue-tfidf-knn-v1
   WORKER_POLLING: "false"
   ENABLE_EVAL_API: "false"
 x-runtime-service: &service

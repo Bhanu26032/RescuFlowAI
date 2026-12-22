@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "../../scripts/synthetic-receipt.mjs";
 import { createHash } from "node:crypto";
 import { Pool } from "pg";
 import { Store } from "../../src/lib/db/store";
@@ -51,7 +52,7 @@ export async function restartFixture(lose: boolean) {
       );
       if (!result.rowCount) return new Response(null, { status: 400 });
       if (lose) throw Error("simulated loss");
-      return Response.json({ success: true });
+      return syntheticReceipt(url,init);
     },
     {
       now: () => Date.parse("2026-01-05T05:00Z"),

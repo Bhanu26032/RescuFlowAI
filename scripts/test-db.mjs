@@ -56,7 +56,7 @@ run(
 function suite(file) {
   execFileSync(
     process.execPath,
-    ["node_modules/vitest/vitest.mjs", "run", file],
+    ["node_modules/vitest/vitest.mjs", "run", "--exclude", "private/**", file],
     {
       stdio: "inherit",
       windowsHide: true,
@@ -65,6 +65,7 @@ function suite(file) {
         ALLOW_UNBRANDED:"true",
         OPENAI_API_KEY:"",
         OPENAI_MODEL:"",
+        AI_PROVIDER:"", AI_MODEL:"",
         RESCUE_TEST_PORT: String(port),
         RESCUE_TEST_PASSWORD: password,
         RESCUE_FIXTURE_SEED: seed,

@@ -1,5 +1,6 @@
 /** @type {import("next").NextConfig} */
 const config = {
+  turbopack: { root: import.meta.dirname },
   devIndicators: false,
   async headers() {
     return [

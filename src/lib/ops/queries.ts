@@ -133,7 +133,7 @@ export async function analytics(
  facts AS (SELECT c.*,d.kind outcome,d.at delivered,execution='SUCCEEDED' AND action IN ('address','reattempt','payment-mode') initiated,
  row_number() OVER(PARTITION BY c.shipment_id ORDER BY resolved_at NULLS LAST,c.origin,c.id) resolution_rank,
  extract(epoch FROM resolved_at-min(c.origin) OVER(PARTITION BY c.shipment_id)) seconds FROM cases c LEFT JOIN evidence d ON d.shipment_id=c.shipment_id AND d.at>c.origin),
- costs AS (SELECT count(*)::int calls,sum(estimated_usd) cost,bool_and(estimated_usd IS NOT NULL AND provider='openai') priced FROM rescue.ai_usage u JOIN cases c ON c.conversation=u.conversation_id WHERE u.tenant_id=$1),
+ costs AS (SELECT count(*)::int calls,sum(estimated_usd) cost,bool_and(estimated_usd IS NOT NULL AND provider IN ('local','openai')) priced FROM rescue.ai_usage u JOIN cases c ON c.conversation=u.conversation_id WHERE u.tenant_id=$1),
  summary AS (SELECT count(*)::int reports,count(distinct shipment_id)::int shipments,
  count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL)::int outreach,
  count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL)::int contacted,

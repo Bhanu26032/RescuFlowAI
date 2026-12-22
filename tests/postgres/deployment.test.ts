@@ -175,6 +175,9 @@ it("starts production web and worker independently and restores a stale heartbea
       (await db.query("SELECT 1 FROM rescue.scheduled_jobs")).rowCount,
     ).toBe(0);
     expect((await db.query("SELECT 1 FROM rescue.brands")).rowCount).toBe(0);
+    expect(
+      await run("start-worker", { ...env, AI_PROVIDER: "local" }, ["--once"]),
+    ).toBe(true);
     await db.query(
       "ALTER TABLE rescue.worker_heartbeats RENAME TO unavailable_heartbeats",
     );

@@ -1,3 +1,4 @@
+import { syntheticReceipt } from "../../scripts/synthetic-receipt.mjs";
 import { vi, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { Tms, retryAfter } from "../../src/lib/tms/client";
@@ -274,14 +275,14 @@ it("fails closed when serviceability is unavailable", async () => {
   ).toBe(true);
 });
 it("uses exact official bodies and stable idempotency headers for all five actions", async () => {
-  const call = vi.fn<typeof fetch>(async (url) =>
+  const call = vi.fn<typeof fetch>(async (url, init) =>
     String(url).includes("pincodes")
       ? Response.json({
           pincode: String(url).split("/").pop(),
           valid: true,
           serviceable: true,
         })
-      : Response.json({ success: true }),
+      : syntheticReceipt(url,init),
   );
   const { client } = setup(call);
   const actions: Action[] = [

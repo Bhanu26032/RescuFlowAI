@@ -4,6 +4,7 @@ import { parseEnv } from "node:util";
 import { execFileSync } from "node:child_process";
 import { Pool } from "pg";
 import { configured, version } from "../dist/ai/provider.js";
+import { localProvider } from "../dist/ai/local.js";
 import { fixture, replay } from "./replay.mjs";
 import { meter } from "./meter.mjs";
 import { digest, score, dataset, csv, summarize, anchor } from "./score.mjs";
@@ -11,7 +12,8 @@ import { smoke, remote } from "./scenarios.mjs";
 const base = "private/local-rescue-v1/",
   dir = "private/evaluations/";
 const args = process.argv.slice(2),
-  mode = args[0],
+  local = args[0] === "local",
+  mode = local ? "genuine" : args[0],
   split = args.includes("--reserved")
     ? "reserved"
     : args.includes("--development")
@@ -56,7 +58,7 @@ async function run() {
     }
     if (!["controlled", "genuine", "smoke", "live"].includes(mode))
       throw Error("mode");
-    const paid = mode !== "controlled",
+    const paid = !local && mode !== "controlled",
       live = mode === "live",
       pilot = ["controlled", "genuine"].includes(mode);
     if (
@@ -77,6 +79,7 @@ async function run() {
       throw Error("arguments");
     if (live && !args.includes("--approve-sandbox-writes"))
       throw Error("sandbox");
+    if (paid && process.env.AI_PROVIDER!=="openai") throw Error("provider");
     if (!paid) process.env.EVAL_JOB_MS = "3000";
     process.env.REMINDER_DELAY_MINUTES = "45";
     process.env.ESCALATION_DELAY_MINUTES = "30";
@@ -94,7 +97,7 @@ async function run() {
       : smoke.filter((c) => !live || c.live);
     const { provider, usage } = paid
       ? meter(configured(), process.env, args.includes("--approve-api-spend"))
-      : { provider: fixture, usage: null };
+      : { provider: local ? localProvider : fixture, usage: null };
     id = paid ? process.env.EVAL_RUN_ID : randomUUID();
     if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))
       throw Error("run id");
@@ -188,7 +191,7 @@ async function run() {
     report.stats = summarize(
       report.rows,
       cases.length,
-      usage?.estimatedUsd ?? null,
+      local ? 0 : usage?.estimatedUsd ?? null,
     );
     if (pilot)
       for (const part of ["development", "reserved"])

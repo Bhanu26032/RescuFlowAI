@@ -30,7 +30,7 @@ for (const word of "but if unless only maybe unsure previous earlier instead act
 ))
   vocabulary.add(word);
 for (const word of (
-  "phone mobile smartphone price recommend how much bekaar ghatiya faltu gadha have had carry match sports weather forecast movie football joke worst pathetic useless nonsense bakwaas bekar mausam cricket " +
+  "reshedule reschdule postpon reschedul phone mobile smartphone price recommend how much bekaar ghatiya faltu gadha have had carry match sports weather forecast movie football joke worst pathetic useless nonsense bakwaas bekar mausam cricket " +
   "ऑनलाइन प्रीपेड मौसम क्रिकेट मैच बेकार घटिया बकवास " +
   "ஆன்லைனில் ஆன்லைன் முன்பணம் செலுத்த செலுத்துகிறேன் கட்ட வானிலை மழை கிரிக்கெட் போட்டி மோசம் மோசமான கேவலம் கேவலமான முட்டாள்கள் போடா மடையன் ஸ்கோர் செய்திகள் சினிமா"
 ).split(/\s+/u))
