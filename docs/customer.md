@@ -44,7 +44,7 @@ The shell renders persisted outreach, customer, agent, system and operator messa
 
 The language selector changes interface labels in memory. The engine retains language and proposal context. Some status, safety and navigation text remains English. The date picker uses server-supplied IST days through +3 excluding Sunday. Serviceability runs before address review and again at execution. The composer supports Enter, Shift+Enter and IME composition. Native dialogs, labels, focus rings, status announcements and reduced motion support keyboard users. Screen reader, native speaker and physical device reviews remain open.
 
-The demo invokes the compiled HTTP handler and real Agent, PostgreSQL, background queue, confirmations, ledger and timeline. Deterministic decision and TMS transports exist only in scripts/demo.mjs. Their vocabulary is limited. They provide no evidence about live schemas or model quality. Production uses configured services. The existing evaluator contracts and smoke:ai command remain unchanged. No billable smoke run was authorized.
+The demo invokes the compiled HTTP handler and real Agent, PostgreSQL, background queue, confirmations, ledger and timeline. Deterministic decision and TMS transports exist only in scripts/demo.mjs. Their vocabulary is limited. They provide no evidence about live schemas or model quality. Production uses configured services. Evaluator contracts are preserved. For updated smoke prerequisites see [evaluation](evaluation.md). No billable smoke run was authorized.
 
 ## Walkthrough questions
 

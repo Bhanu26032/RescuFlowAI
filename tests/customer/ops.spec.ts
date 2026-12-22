@@ -157,3 +157,18 @@ test("operations keyboard navigation and responsive layouts", async ({
     await p.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
 });
+
+test("administrator can review evaluation history without launching jobs", async ({
+  page: p,
+}) => {
+  await login(p);
+  await p.goto("/ops/evaluation");
+  await expect(p.getByText("Evaluation history")).toBeVisible();
+  await expect(
+    p.getByText(/No runs recorded|Recent runs/).first(),
+  ).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: /launch|run evaluation/i }),
+  ).toHaveCount(0);
+  await shot(p, "evaluation");
+});

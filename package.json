@@ -6,6 +6,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "evaluate": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/benchmark.mjs",
+    "tms:check": "node scripts/tms-check.mjs",
     "demo:refresh": "node --conditions=react-server scripts/demo.mjs --refresh",
     "local:db": "node scripts/local-db.mjs",
     "demo": "npm run worker:build && node --conditions=react-server scripts/demo.mjs",

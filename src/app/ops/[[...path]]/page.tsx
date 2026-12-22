@@ -16,6 +16,7 @@ export default async function Page({
       "analytics",
       "brands",
       "system",
+      "evaluation",
     ].includes(screen) ||
     path.length > 2 ||
     (record &&

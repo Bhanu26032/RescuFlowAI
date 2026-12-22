@@ -1,7 +1,9 @@
+import { Pool } from "pg";
 import { desk } from "../../../lib/ops/http";
 import { reply } from "../../../lib/customer/http";
 import { getFoundation } from "../../../lib/config/server";
 import { openDatabase, connectTenant, type Store } from "../../../lib/db/store";
+let reports: Pool | undefined;
 let tenant: Promise<Store> | undefined;
 let pool: ReturnType<typeof openDatabase> | undefined;
 export async function POST(req: Request) {
@@ -19,7 +21,13 @@ export async function POST(req: Request) {
       tenant = undefined;
       throw e;
     });
-    return desk(req, await tenant, origin);
+    const store = await tenant;
+    const authorized =
+      process.env.EVALUATION_TENANT_ID === store.tenant &&
+      process.env.EVALUATION_DATABASE_URL;
+    if (authorized)
+      reports ??= new Pool({ connectionString: authorized, max: 2 });
+    return desk(req, store, origin, false, authorized ? reports : undefined);
   } catch {
     return reply({}, 503);
   }

@@ -126,3 +126,24 @@ it("temporary absence cannot select a return", async () =>
       )
     ).action,
   ).toBeUndefined());
+
+it("keeps multi-part corrected addresses local with a postposed landmark", () => {
+  const x = extract(
+    "Address change. Correct address: Flat 41, Block 2, Test Lane, Test Park ke paas, pin 110001",
+    now,
+  );
+  expect(x.fields).toEqual({
+    line1: "Flat 41, Block 2, Test Lane",
+    landmark: "Test Park",
+    pincode: "110001",
+  });
+  expect(x.words).toEqual([]);
+});
+
+it("never treats multilingual pin labels as a city", () => {
+  for (const pin of ["पिनकोड", "பின்கோடு", "pin code is"]) {
+    const x = extract("Flat 9, near Test Park, " + pin + " 110001", now);
+    expect(x.fields.pincode).toBe("110001");
+    expect(x.fields.city).toBeUndefined();
+  }
+});

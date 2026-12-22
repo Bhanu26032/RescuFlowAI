@@ -33,3 +33,7 @@ The test harness first runs the original 001 suite. It upgrades the populated da
 An executor receives the bound store. Call submit with an ingested AWB, a durable UUID for a confirmed decision, and a validated action. Persist that UUID in the caller before dispatch. The same UUID must be reused for retries. Review pending() after interruption. Resume expired operations by confirmation. Review uncertain changes with the desk and check the TMS key retention period before replay. A new confirmation is a new decision, never a recovery strategy.
 
 Timestamps are timestamptz instants. Display timezone depends on the session. Scheduling validation uses Asia/Kolkata explicitly. Messages, event reasons, proposals, actions and recoverable evaluator credentials are encrypted. Authentication digests and operational IDs are queryable. Key rotation and managed backups remain future work. Conversation-bound actions require the job authorization gate. For ambiguous writes use the desk evidence check instead of a standalone ledger replay.
+
+## Migration 006
+
+The persistent rf_app, rf_demo and rf_eval databases each have 23 rescue tables on local PostgreSQL 17.12. Migration 006 adds worker_heartbeats keyed by tenant and evaluation_runs keyed by run UUID. Reports are global within the dedicated rf_eval database. Only one designated tenant may bind it for administrator read access. Use a restricted reporting role when deployed. The runner requires its own writable rf_eval connection. Retain private encryption material across restarts.

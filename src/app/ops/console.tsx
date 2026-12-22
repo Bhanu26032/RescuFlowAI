@@ -1,4 +1,5 @@
 "use client";
+import { Evaluation } from "./evaluation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -6,6 +7,7 @@ import {
   Package,
   Inbox,
   ChartColumn,
+  ClipboardCheck,
   Store,
   Activity,
   Menu,
@@ -28,6 +30,7 @@ const links = [
   ["analytics", "Analytics", ChartColumn],
   ["brands", "Brands", Store],
   ["system", "System health", Activity],
+  ["evaluation", "Evaluation", ClipboardCheck],
 ] as const;
 const blank = { older: 0, events: 0, reveal: false };
 const href = (s: string) => (s === "overview" ? "/ops" : "/ops/" + s);
@@ -191,16 +194,20 @@ export function Console({
         <Brand />
         <small>WORKSPACE · {data?.workspace}</small>
         <nav>
-          {links.map(([key, label, Icon]) => (
-            <a
-              key={key}
-              href={href(key)}
-              aria-current={key === screen ? "page" : undefined}
-            >
-              <Icon size={19} />
-              {label}
-            </a>
-          ))}
+          {links
+            .filter(
+              ([key]) => key !== "evaluation" || data?.role === "administrator",
+            )
+            .map(([key, label, Icon]) => (
+              <a
+                key={key}
+                href={href(key)}
+                aria-current={key === screen ? "page" : undefined}
+              >
+                <Icon size={19} />
+                {label}
+              </a>
+            ))}
         </nav>
         <div className="identity">
           {data?.login}
@@ -248,84 +255,90 @@ export function Console({
           {!data && !error && <p role="status">Opening workspace…</p>}
           {data && (
             <>
-              {!["brands", "system"].includes(screen) && !q.record && (
-                <details
-                  className="filters"
-                  open={table && screen !== "priority"}
-                >
-                  <summary>
-                    <ListFilter size={17} />{" "}
-                    {Object.keys(filter).length
-                      ? Object.keys(filter).length + " filters"
-                      : "All records"}{" "}
-                    · Filter by date or shipment
-                  </summary>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      apply(
-                        Object.fromEntries(
-                          Array.from(new FormData(e.currentTarget))
-                            .filter(([, v]) => v)
-                            .map(([k, v]) => [k, String(v)]),
-                        ),
-                      );
-                      go(1);
-                    }}
+              {!["brands", "system", "evaluation"].includes(screen) &&
+                !q.record && (
+                  <details
+                    className="filters"
+                    open={table && screen !== "priority"}
                   >
-                    {table && (
-                      <label>
-                        Shipment reference
-                        <input
-                          name="awb"
-                          placeholder="Exact AWB"
-                          defaultValue={filter.awb}
-                          maxLength={128}
-                        />
-                      </label>
-                    )}
-                    {["from", "to"].map((k) => (
-                      <label key={k}>
-                        {pretty(k)} · IST
-                        <input type="date" name={k} defaultValue={filter[k]} />
-                      </label>
-                    ))}
-                    {Object.entries(fields).map(([key, list]) => (
-                      <label key={key}>
-                        {pretty(key)}
-                        <select
-                          name={key}
-                          aria-label={pretty(key)}
-                          defaultValue={filter[key]}
-                        >
-                          <option value="">Any</option>
-                          {list.map((x) => (
-                            <option key={x} value={x}>
-                              {key === "brand" ? x : pretty(x)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                    {table && screen !== "priority" && (
-                      <label>
-                        Sort
-                        <select name="order" defaultValue={filter.order}>
-                          <option value="">Latest</option>
-                          <option>Oldest</option>
-                          <option>Priority</option>
-                          <option>Reference</option>
-                        </select>
-                      </label>
-                    )}
-                    <button className="primary">Apply filters</button>
-                    <a href={href(screen)}>Clear filters</a>
-                  </form>
-                </details>
-              )}
+                    <summary>
+                      <ListFilter size={17} />{" "}
+                      {Object.keys(filter).length
+                        ? Object.keys(filter).length + " filters"
+                        : "All records"}{" "}
+                      · Filter by date or shipment
+                    </summary>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        apply(
+                          Object.fromEntries(
+                            Array.from(new FormData(e.currentTarget))
+                              .filter(([, v]) => v)
+                              .map(([k, v]) => [k, String(v)]),
+                          ),
+                        );
+                        go(1);
+                      }}
+                    >
+                      {table && (
+                        <label>
+                          Shipment reference
+                          <input
+                            name="awb"
+                            placeholder="Exact AWB"
+                            defaultValue={filter.awb}
+                            maxLength={128}
+                          />
+                        </label>
+                      )}
+                      {["from", "to"].map((k) => (
+                        <label key={k}>
+                          {pretty(k)} · IST
+                          <input
+                            type="date"
+                            name={k}
+                            defaultValue={filter[k]}
+                          />
+                        </label>
+                      ))}
+                      {Object.entries(fields).map(([key, list]) => (
+                        <label key={key}>
+                          {pretty(key)}
+                          <select
+                            name={key}
+                            aria-label={pretty(key)}
+                            defaultValue={filter[key]}
+                          >
+                            <option value="">Any</option>
+                            {list.map((x) => (
+                              <option key={x} value={x}>
+                                {key === "brand" ? x : pretty(x)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                      {table && screen !== "priority" && (
+                        <label>
+                          Sort
+                          <select name="order" defaultValue={filter.order}>
+                            <option value="">Latest</option>
+                            <option>Oldest</option>
+                            <option>Priority</option>
+                            <option>Reference</option>
+                          </select>
+                        </label>
+                      )}
+                      <button className="primary">Apply filters</button>
+                      <a href={href(screen)}>Clear filters</a>
+                    </form>
+                  </details>
+                )}
               {data.stats && (
                 <Summary data={data} extended={screen === "analytics"} />
               )}
+              {data.runs && <Evaluation runs={data.runs} />}
               {data.health && <System data={data} />}
               {screen === "brands" && <Brands data={data} send={send} />}
               {table && (

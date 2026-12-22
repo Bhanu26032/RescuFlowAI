@@ -6,6 +6,7 @@ import { seedBrands } from "../conversations/policy";
 import { Agent } from "../ai/agent";
 import { configured } from "../ai/provider";
 
+import { beat } from "./heartbeat";
 async function main() {
   const config = getFoundation();
   if (!config.success) throw Error("configuration");
@@ -36,12 +37,22 @@ async function main() {
       );
     }
     await purge();
+    const heartbeat = (
+      await pool.query(
+        "SELECT to_regclass('rescue.worker_heartbeats') AS table",
+      )
+    ).rows[0].table;
+    let nextBeat = 0;
     let cleanup = Date.now() + 3600000;
     console.info("Worker ready");
     process.send?.("ready");
     const loop = async () => {
       while (!stopping) {
         try {
+          if (heartbeat && Date.now() >= nextBeat) {
+            nextBeat = Date.now() + 10000;
+            await beat(s);
+          }
           if (Date.now() >= cleanup) {
             cleanup = Date.now() + 3600000;
             await purge();

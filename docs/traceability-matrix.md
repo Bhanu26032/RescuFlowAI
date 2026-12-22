@@ -12,7 +12,7 @@ M5 | Live filtered console, thread and takeover | Mandatory | Brief | Authentica
 M5a | Contacted, resolved, rescued %, time to resolve | Mandatory | Brief | Separate outreach, response, acceptance and downstream evidence | lib/ops/queries.ts, app/ops/summary.tsx | Known and missing evidence | Locally verified | [Definitions](operations.md), tests/postgres/agent.test.ts. Actual cost and delivery data pending
 M6 | Prompt and log privacy | Mandatory | Brief | Remove names, phones, addresses and secrets locally | lib/ai, lib/security, lib/conversations, lib/jobs | Canary prompt and log checks | Partial | Stream cap, request budgets, address isolation and safe projection ([Milestone 5](hardening.md)). Live acceptance pending · [Customer UI](customer.md) tested locally in tests/customer/chat.spec.ts with app/chat and lib/customer/http.ts. External review pending. · [Desk implementation](operations.md) with local evidence only
 M6a | STOP and prohibited promises | Mandatory | Brief | Suppression plus output policy | lib/ai, lib/security, lib/conversations, lib/jobs | Safety regression suite | Partial | STOP before, during and after dispatch, including reminder and takeover races ([Milestone 5](hardening.md)). Live acceptance pending · [Customer UI](customer.md) tested locally in tests/customer/chat.spec.ts with app/chat and lib/customer/http.ts. External review pending.
-G1 | All 300 gold outcomes, accuracy and INR per rescue | Optional | Brief | Replay, compare labels and meter total costs | scripts/evaluate.mjs | 300 results and denominator audit | Partial | 207 development and 93 reserved rows with grouped action and field scoring ([Milestone 5](hardening.md)). Live acceptance pending · [Desk implementation](operations.md) with local evidence only
+G1 | All 300 gold outcomes, accuracy and INR per rescue | Optional | Brief | Replay, compare labels and meter total costs | scripts/benchmark.mjs, scripts/score.mjs | 300 results and denominator audit | Partial | Controlled 89/300, including 35/93 reserved. [Evaluation and costs](evaluation.md). Paid quality and delivered cost pending.
 G2 | Brand tone, allowed actions and languages | Optional | Brief | Validated tenant policy | lib/ai, lib/security, lib/conversations, lib/jobs | Cross-brand negative tests | Partial | Tone, style, language and action guards tested locally ([tests](test-report.md)) · [Desk implementation](operations.md) with local evidence only
 B1 | Voice for nonresponders if feasible | Bonus | Brief | Defer pending consent and resources | lib/jobs | Suppression checks | Pending | —
 B2 | Pincode serviceability bonus | Bonus | Brief | Shared lookup with C8 | lib/tms, lib/db | Rejected pin cases | Partial | Serviceability change at dispatch blocks correction ([Milestone 5](hardening.md)). Live acceptance pending · [Customer UI](customer.md) tested locally in tests/customer/chat.spec.ts with app/chat and lib/customer/http.ts. External review pending.
@@ -47,3 +47,17 @@ S6 | No secrets or private pilot data in Git history | Mandatory | Rules | Ignor
 S7 | README setup, env, logins, status and AI log | Mandatory | Rules | Maintain with each release | README.md | Review before submission | Current | README sections
 S8 | Diagram, data model and trade-offs | Mandatory | Rules | Document planned versus shipped | ARCHITECTURE.md | Review at integration | Current | Mermaid and model
 S9 | AI tools allowed, disclose assistance and prepare walkthrough | Mandatory | Rules | Keep dated usage log and practice | docs/ai-usage-log.md | Participant walkthrough | Ongoing | Foundation entry
+
+## Milestone 8 evidence supplement
+
+| Scope | Implementation and verification | Status |
+| --- | --- | --- |
+| Dataset, split and nine scorers | scripts/evaluate.mjs, score.mjs, replay.mjs and tests/unit/evaluation.test.mjs. All 300 processed | Implemented locally |
+| Admin history, isolation and worker status | Migration 006, lib/jobs/heartbeat.ts, lib/ops/http.ts, app/ops/evaluation.tsx. PostgreSQL and Edge | Implemented locally |
+| E1–E4 evaluator | Existing routes, tests/postgres/agent.test.ts and restart.test.ts. Real PostgreSQL and isolated network fixtures | Partial, live contract pending |
+| Language, brand, pincode and safety | tests/unit/agent.test.ts, tests/postgres/agent.test.ts, tests/customer/chat.spec.ts. Local rules and serviceability fixtures | Partial, fluent review and live evidence pending |
+| Provider, cost and ₹10 target | scripts/meter.mjs and benchmark.mjs. Missing approval fails closed | Blocked on provider, budget and downstream evidence |
+| External writes | scripts/tms-check.mjs and scenarios.mjs. See [external verification](external-verification.md) | Blocked on DNS, credentials and authorization |
+| Outbound voice and public availability | Feasibility and prerequisites documented | Deferred |
+
+[Measured results](test-report.md) apply to controlled decisions only.

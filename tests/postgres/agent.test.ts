@@ -36,6 +36,11 @@ beforeAll(async () => {
     readFileSync("supabase/migrations/005_operations.sql", "utf8"),
   );
 });
+beforeAll(async () => {
+  await pool.query(
+    readFileSync("supabase/migrations/006_evaluation.sql", "utf8"),
+  );
+});
 afterAll(async () => {
   await pool.end();
 });
@@ -926,7 +931,12 @@ it("measures evaluator route scenarios with isolated SDK and TMS transports", as
     writes = 0;
     const launched = await start(request({ awb: ndr.awb, tms_api_key: key }));
     expect(launched.status).toBe(200);
-    const handle = (await launched.json()).conversation_id;
+    const response = await launched.json();
+    expect(response).toEqual({
+      conversation_id: expect.any(String),
+      messages: [{ text: expect.any(String) }],
+    });
+    const handle = response.conversation_id;
     const begin = performance.now();
     expect((await message(handle, "prepaid")).status).toBe(200);
     if (phase === "contention") {
@@ -949,7 +959,9 @@ it("measures evaluator route scenarios with isolated SDK and TMS transports", as
     );
     for (const r of results) {
       expect(r.status).toBe(200);
-      expect((await r.json()).messages[0].text).toContain("unconfirmed");
+      expect(await r.json()).toEqual({
+        messages: [{ text: expect.stringContaining("unconfirmed") }],
+      });
     }
     expect(writes).toBe(["loss", "limited"].includes(phase) ? 2 : 1);
     timings[phase] = Math.round(performance.now() - begin);
@@ -1099,3 +1111,63 @@ it.each([401, 404, 429, 500, 200, 408])(
     ).toBe(String(mock.mock.calls.length));
   },
 );
+
+import { beat, heartbeatStatus } from "../../src/lib/jobs/heartbeat";
+it("limits evaluation history to admins and detects stale workers", async () => {
+  const f = await setup(),
+    session = await login(f);
+  expect(
+    (await opsRequest(f.s, session, { ...overview, screen: "evaluation" }))
+      .status,
+  ).toBe(403);
+  const read = async () =>
+    (
+      await (
+        await opsRequest(f.s, session, { ...overview, screen: "system" })
+      ).json()
+    ).health.worker;
+  expect(await read()).toBe("Unavailable");
+  await beat(f.s);
+  expect(await read()).toBe("Available");
+  await pool.query(
+    "UPDATE rescue.worker_heartbeats SET seen_at=now()-interval '46 seconds' WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  expect(await read()).toBe("Stale");
+  expect(heartbeatStatus(new Date(0), 45000)).toBe("Stale");
+  await beat(f.s);
+  expect(await read()).toBe("Available");
+});
+it("serializes evaluation launches and rejects replayed IDs", async () => {
+  const a = await pool.connect(),
+    b = await pool.connect();
+  try {
+    const sql = "SELECT pg_try_advisory_lock(823008) ok";
+    expect((await a.query(sql)).rows[0].ok).toBe(true);
+    expect((await b.query(sql)).rows[0].ok).toBe(false);
+    const insert =
+      "INSERT INTO rescue.evaluation_runs(id,mode,status) VALUES('aaaaaaaa-bbbb-cccc-dddd-000000000001','controlled','failed')";
+    await a.query(insert);
+    await expect(b.query(insert)).rejects.toMatchObject({ code: "23505" });
+  } finally {
+    a.release(true);
+    b.release(true);
+  }
+});
+
+it("uses configured greetings and suspends inactive brand outreach while honoring STOP", async () => {
+  const f = await setup();
+  await pool.query(
+    "UPDATE rescue.brands SET tone='formal',opening='brief' WHERE tenant_id=$1",
+    [f.s.tenant],
+  );
+  expect(await f.agent.complete(f.id, "outreach")).toContain("Dear customer");
+  const other = await setup();
+  await pool.query("UPDATE rescue.brands SET active=false WHERE tenant_id=$1", [
+    other.s.tenant,
+  ]);
+  await expect(other.agent.complete(other.id, "outreach")).rejects.toThrow();
+  expect(other.calls).toHaveLength(0);
+  await other.send("STOP");
+  expect((await other.state()).state).toBe("OPTED_OUT");
+});

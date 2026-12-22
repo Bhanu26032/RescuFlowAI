@@ -289,3 +289,7 @@ D:\Inida AI Open Hackathon\private\screenshots\ops-system.png
 D:\Inida AI Open Hackathon\private\screenshots\ops-takeover.png
 D:\Inida AI Open Hackathon\private\screenshots\ops-timeline.png
 ```
+
+## Milestone 8 administrator reports and worker status
+
+Open /ops/evaluation after administrator login. Select a run to inspect the mode, grouped outcomes, safety, costs, latency and the first twelve failures. The API rejects operators and omits case rows and individual provider calls. Follow the [CLI guide](evaluation.md) to launch or export results. On the system screen, a heartbeat younger than 45 seconds indicates availability. Missing data is unavailable. Old or future timestamps are stale. The worker loop targets a ten-second interval. Long jobs can delay it. A recent heartbeat cannot establish successful job completion. Check pending, failed and uncertain counts separately. The local demo records its own simulation heartbeat.

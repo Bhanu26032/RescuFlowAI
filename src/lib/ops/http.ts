@@ -1,4 +1,5 @@
 import "server-only";
+import { heartbeatStatus } from "../jobs/heartbeat";
 import { z } from "zod";
 import { transaction, type Store } from "../db/store";
 import { Accounts, fingerprint } from "../conversations/access";
@@ -29,6 +30,7 @@ const query = z.strictObject({
     "priority",
     "analytics",
     "system",
+    "evaluation",
     "brands",
   ]),
   filters: filter,
@@ -46,6 +48,7 @@ export async function desk(
   s: Store,
   origin: string,
   simulation = false,
+  reports?: import("pg").Pool,
 ) {
   try {
     const secure = origin.startsWith("https://"),
@@ -145,6 +148,8 @@ export async function desk(
     }
     const q = checked(query, data),
       f = q.filters;
+    if (q.screen === "evaluation" && actor.role !== "administrator")
+      return reply({}, 403);
     const info = await transaction(s.pool, async (db) => {
       await accounts.operator(db, session);
       const brands = (
@@ -167,12 +172,22 @@ export async function desk(
         priority,
         brands,
       };
+      if (q.screen === "evaluation") {
+        const runs = reports
+          ? (
+              await reports.query(
+                "SELECT id,started,status,mode,(summary - 'rows') #- '{usage,calls}' AS summary FROM rescue.evaluation_runs ORDER BY started DESC LIMIT 15",
+              )
+            ).rows
+          : [];
+        return { ...base, runs };
+      }
       if (q.screen === "system") {
         const health = (
           await db.query(
             `SELECT count(*) FILTER(WHERE status='ready')::int pending,count(*) FILTER(WHERE status='dead')::int failed,
  count(*) FILTER(WHERE status='running')::int running,count(*) FILTER(WHERE status='waiting')::int waiting,
- max(updated_at) FILTER(WHERE status='done') last_job,
+ (SELECT seen_at FROM rescue.worker_heartbeats WHERE tenant_id=$1) heartbeat,max(updated_at) FILTER(WHERE status='done') last_job,
  (SELECT max(completed_at) FROM rescue.sync_checkpoints WHERE tenant_id=$1) sync,
  (SELECT count(*)::int FROM rescue.action_ledger WHERE tenant_id=$1 AND state='UNCERTAIN') uncertain
  FROM rescue.scheduled_jobs WHERE tenant_id=$1`,
@@ -183,6 +198,7 @@ export async function desk(
           ...base,
           health: {
             ...health,
+            worker: heartbeatStatus(health.heartbeat),
             ai: simulation
               ? "Simulation"
               : process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL

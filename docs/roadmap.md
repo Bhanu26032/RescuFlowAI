@@ -22,4 +22,9 @@
 - [x] 7a Repair launcher, rotate invitations and add operator authentication.
 - [x] 7b Ship operational views, analytics, audit and ownership controls.
 - [x] 7c Verify with PostgreSQL, Edge, performance and privacy checks.
-- [ ] Later evaluate all samples and review cost, compliance and hosting with participant approval.
+- [x] 8a Isolate evaluation, preserve grouped split and instrument usage.
+- [x] 8b Score all outcomes, add protected reports and heartbeat.
+- [x] 8c Verify controlled runs, safety, migrations and regressions.
+- [ ] 8d Run approved genuine smoke, full AI evaluation and cost review.
+- [ ] 8e Verify isolated sandbox and external evaluator when connectivity and authorization permit.
+- [ ] Later review hosting and submission with participant approval.

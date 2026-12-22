@@ -1,3 +1,30 @@
+# Local verification · 22 December 2026
+
+## Milestone 8
+
+Starting revision c05f4b6a42979282b8758ff07ec151691f62a6a8 had 219 automated cases. With existing Node 24 and PostgreSQL 17.12 on Windows, npm.cmd run local:db applied migration 006 to separate local databases. Each has 23 rescue tables. npm.cmd run typecheck, npm.cmd run lint, npm.cmd run worker:build and npm.cmd run build passed. Next.js 16.5.3 built the customer, evaluator and operations routes. An early build found a string assertion typed as an object in the new brand test. Correcting the assertion restored the build and the dependent demo server.
+
+| Command | Passed | Evidence |
+| --- | ---: | --- |
+| npm.cmd test | 111 | Dataset, strict scoring, projection, calendar, address grammar, provider accounting, serviceability and prior units and integrations |
+| npm.cmd run test:db | 98 | Native disposable PostgreSQL, migrations, races, evaluator JSON, duplicate launches, admin authorization, brand restrictions, heartbeat, encrypted credentials, engine and database restarts |
+| npm.cmd run e2e | 3 | Edge, Next.js, anonymous customer access and responsive pages |
+| npm.cmd run test:chat | 21 | Edge customer and operations workflows, evaluation history and no browser launch controls |
+
+Total 233. The 300 conversations are separate observations. Local provider and TMS fixtures exercise SDK and HTTP handler behavior including loss, throttling and unresolved results. Negative smoke, genuine and live CLI invocations returned exit code 1 without approval. No billable inference or authenticated external operations were performed.
+
+### Controlled evidence
+
+Run afeed7a5-2abb-483b-93e3-6f1453d0aad2 used the working tree before commit. Full replay and report regeneration completed. Of 300 selected and executed, 89 passed, 211 failed, zero skipped, with 54/207 development and 35/93 reserved matches. Local case median, p95 and p99 were 306, 461 and 543 ms. Observed safety checks passed 300/300. There were zero detected unauthorized attempts, provider errors or gold-calendar conflicts. No usage, cost or actual delivery data is available.
+
+- Language matches were English 20/94, Hinglish 16/88, Hindi 16/69 and Tamil 37/49. These measure outcome match grouped by supplied language.
+- Reattempt 18/97, address 6/55, prepaid 0/31, RTO 2/26, silence 21/21, polite closure 7/20, redirect 3/18, no promise 17/17 and STOP 15/15.
+- NDR reason matches were address issue 21/70, unreachable 38/101, refused 15/45, future request 9/47 and COD 6/37.
+- Primary misses were 150 confirmation, 53 intent and 8 address extraction. Correct proposals appeared in 176/209 required cases. Only 26/209 had accepted confirmations. The fixture verified 41/224 expected writes including opt-outs. It counted 24 initiated recoveries.
+- Earlier controlled runs matched 83/300. Preserving multi-part addresses and distinguishing local pin labels from city names yielded six strict address matches. Street, landmark and pin each matched 47/55 and city 45/55. Both date and slot checks matched 97/97. No confirmation was supplied artificially. Controlled language selection and intent heuristics limit conclusions. No genuine model comparison is available.
+
+See [methodology](evaluation-methodology.md) and [external checks](external-verification.md).
+
 # Local verification · 21 December 2026
 
 ## Milestone 7

@@ -195,7 +195,9 @@ export function System({ data: d }: { data: Data }) {
         {Object.entries({
           Application: "Responding",
           PostgreSQL: "Connected",
-          Worker: h.running ? "Job leases active" : "Heartbeat unavailable",
+          Worker: h.worker,
+          "Last heartbeat": date(h.heartbeat),
+          "Active leases": h.running,
           "Last completed job": date(h.last_job),
           "Ready jobs": h.pending,
           "Waiting jobs": h.waiting,

@@ -14,6 +14,7 @@ import { initialize } from "../dist/conversations/records.js";
 import { Tms } from "../dist/tms/client.js";
 import { Agent } from "../dist/ai/agent.js";
 import { customer } from "../dist/customer/http.js";
+import { beat } from "../dist/jobs/heartbeat.js";
 const testing = process.env.RF_BROWSER_TEST === "1",
   port = testing ? 3221 : 3211,
   origin = "http://127.0.0.1:" + port,
@@ -31,6 +32,12 @@ if (
   dburl.port !== "55472"
 )
   throw Error("Expected separate local demo database");
+const reports = new Pool({
+  connectionString: parseEnv(
+    readFileSync("private/local-rescue-v1/eval.env", "utf8"),
+  ).DATABASE_URL,
+  max: 2,
+});
 const db = new Pool({ connectionString: env.DATABASE_URL });
 const tms = new Tms(
   env.SESSION_SECRET,
@@ -378,7 +385,7 @@ async function main() {
         });
         const response =
           url.pathname === "/api/ops"
-            ? await desk(webRequest, store, origin, true)
+            ? await desk(webRequest, store, origin, true, reports)
             : await customer(webRequest, agent, origin, true);
         res.writeHead(response.status, Object.fromEntries(response.headers));
         res.end(await response.text());
@@ -410,11 +417,17 @@ async function main() {
   server.listen(port, "127.0.0.1", () =>
     console.log("Simulation ready. Open private/local-rescue-v1/open.html"),
   );
-  let busy = false;
+  let busy = false,
+    nextBeat = 0;
+  await beat(store);
   const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
     try {
+      if (Date.now() >= nextBeat) {
+        await beat(store);
+        nextBeat = Date.now() + 10000;
+      }
       await agent.jobs.step(false);
     } catch {
     } finally {
@@ -426,6 +439,7 @@ async function main() {
     next.kill();
     server.close();
     void db.end();
+    void reports.end();
   }
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);

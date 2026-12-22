@@ -86,17 +86,40 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       value,
     );
   if (!sensitive) {
+    // Strip explicit address introductions locally, retaining the house identifier.
     const parts = value
+      .replace(
+        /^(?:(?:my |the )?(?:new |correct |updated )?address(?: is)?|नया पता|सही पता|புதிய முகவரி)\s*[:=-]?\s+(?=(?:flat|house|plot|unit|door|no\.|#?\d))/iu,
+        "",
+      )
       .split(/[;,\n]/)
       .map((v) => v.trim())
       .filter(Boolean);
     const addressStart =
       /^(?:(?:flat|house|door|unit|plot|no)\.?\s*(?:no\.?\s*)?)?#?[a-z]?-?\d{1,5}[a-z]?(?:[-/]\w+)*(?:[\s,]|$)/i;
+    // Preserve comma-separated street details when a landmark delimits them.
+    for (let i = 1; i < parts.length; i++) {
+      const suffix = /^(.+?)\s+(?:ke\s+paas|के\s+पास|அருகில்|அருகே)$/iu.exec(
+        parts[i],
+      );
+      if (suffix) parts[i] = "landmark: " + suffix[1];
+    }
+    if (parts.some((part) => labels.landmark.test(part))) {
+      const street = parts[0].split(/[.!।]\s+(?=[^.!।]+$)/u).at(-1)!;
+      const candidate = street.replace(
+        /^(?:(?:[\p{L}\p{M}]+\s+){0,3}(?:address\s*[:=-]|is))\s+/iu,
+        "",
+      );
+      if (addressStart.test(candidate)) parts[0] = candidate;
+    }
     const last = parts.at(-1) ?? "";
+    const pinSuffix =
+      /(?:^|\s)(?:pin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:\s*கோடு)?)\s*(?:is\s*)?[:=-]?\s*(\d{3,8})[.!।]?$/iu;
     const cityPin = /^([\p{L}\p{M} .'-]{2,80}?)\s*[- ]\s*(\d{6})$/u.exec(last);
     if (
       cityPin &&
       parts.length > 1 &&
+      !pinSuffix.test(last) &&
       !labels.pincode.test(last) &&
       !labels.landmark.test(last)
     ) {
@@ -131,6 +154,8 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       )
         fields.line1 = part;
       if (/^\d{4,8}$/.test(part)) fields.pincode = part;
+      const embedded = pinSuffix.exec(part);
+      if (embedded) fields.pincode = embedded[1];
     }
     if (
       asked &&

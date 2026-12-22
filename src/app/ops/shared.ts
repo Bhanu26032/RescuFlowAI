@@ -79,6 +79,7 @@ export type Stats = {
   series: Series[];
 };
 export type Data = {
+  runs?: import("./evaluation").Run[];
   role: string;
   login: string;
   workspace: string;
@@ -97,6 +98,8 @@ export type Data = {
   }[];
   moreEvents: boolean;
   health: {
+    worker: string;
+    heartbeat: string;
     pending: number;
     failed: number;
     running: number;

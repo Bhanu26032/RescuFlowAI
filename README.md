@@ -51,3 +51,7 @@ Milestone 3 — Codex implemented and exercised conversation storage, job proces
 Milestone 2 — Codex implemented the server adapter, SQL migration and executor, ran isolated PostgreSQL tests and simulated TMS failures, and documented limitations. No runtime LLM or live TMS call succeeded.
 
 21 December 2026 — Codex inspected supplied materials, generated the foundation, tests and documentation, analyzed local aggregates and ran verification. Participant review pending. [Detailed log](docs/ai-usage-log.md).
+
+## Milestone 8 local evaluation
+
+Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](docs/evaluation-methodology.md) for denominators and [external checks](docs/external-verification.md) for authorization and deployment prerequisites. The latest controlled replay matched 89/300 strict outcomes. Genuine inference, live TMS contracts, delivery outcomes and costs remain unverified. Administrator history is available at /ops/evaluation on the demo server.

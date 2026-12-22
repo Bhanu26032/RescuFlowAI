@@ -113,7 +113,14 @@ export interface Provider {
   pricing?: { input: number; output: number; date: string };
   call(
     input: string,
-  ): Promise<{ data: unknown; input?: number; output?: number }>;
+    attempt?: number,
+  ): Promise<{
+    data: unknown;
+    input?: number;
+    cached?: number;
+    output?: number;
+    actualModel?: string;
+  }>;
 }
 export function configured(): Provider | undefined {
   if (!process.env.OPENAI_API_KEY || !process.env.OPENAI_MODEL) return;
@@ -163,6 +170,8 @@ export function configured(): Provider | undefined {
       return {
         data,
         input: r.usage?.prompt_tokens,
+        cached: r.usage?.prompt_tokens_details?.cached_tokens,
+        actualModel: r.model,
         output: r.usage?.completion_tokens,
       };
     },
@@ -176,7 +185,7 @@ export async function decide(s: Store, id: string, p: Provider, i: Input) {
       pause = 0,
       usage: Awaited<ReturnType<Provider["call"]>> | undefined;
     try {
-      usage = await p.call(content);
+      usage = await p.call(content, n);
       const parsed = checked(decision, usage.data);
       if (i.kind === "reply" && ["opening", "reminder"].includes(parsed.intent))
         throw new Fault("response");

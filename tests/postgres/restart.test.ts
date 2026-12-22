@@ -53,3 +53,13 @@ it("replays one durable booking after Node and PostgreSQL restart", async () => 
   expect(events).toContain("action_uncertain");
   expect(events.at(-1)).toBe("action_succeeded");
 });
+
+it("retains evaluation history across database restart", async () => {
+  expect(
+    (
+      await pool.query(
+        "SELECT status FROM rescue.evaluation_runs WHERE id='aaaaaaaa-bbbb-cccc-dddd-000000000001'",
+      )
+    ).rows,
+  ).toEqual([{ status: "failed" }]);
+});

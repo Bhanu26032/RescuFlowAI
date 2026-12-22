@@ -22,3 +22,7 @@ Milestone 2 review — no publication, external tenant, paid service or public w
 - [ ] Verify final URLs before submitting by 27 December 2026 23:59 IST. Links lock at submission. Prepare the AI walkthrough.
 
 Milestone 5 adds SQL throttling and a streaming body cap. Before public use enforce trusted proxy limits and strip evaluator path segments, body and authorization headers from access logs, traces, error collectors and analytics. Do not cache authenticated address reviews. Require TLS, private database access and tested least-privilege grants. No public endpoint for operators.
+
+## Milestone 8
+
+Pilot input stays private. Keep the ignored PostgreSQL cluster, report directory and launcher files off Git and out of public builds. The [evaluation guide](evaluation.md) separates simulation, approved paid inference and authorized sandbox verification. No genuine provider quality, delivery, native-speaker certification or cost target has been established. Voice, hosting, publication and submission remain deferred.

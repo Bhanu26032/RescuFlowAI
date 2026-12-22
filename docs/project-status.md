@@ -1,3 +1,9 @@
+# 22 December 2026
+
+## Milestone 8
+
+Gate A passed locally. All 233 automated cases passed. The [controlled evaluation](test-report.md) executed 300 cases with 89 strict matches. Gates B and C remain blocked by provider configuration, spending permission, TMS resolution and authenticated verification. See [participant steps](evaluation.md) and [external checks](external-verification.md). No deployment or submission has started.
+
 # 21 December 2026
 
 ## Milestone 7

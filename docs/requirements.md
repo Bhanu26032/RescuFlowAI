@@ -35,3 +35,7 @@ Fetch the AWB's NDR with the provided key only. Bind the conversation to that is
 ## Judging
 
 Discovery 10, TMS 15, agent 20, write-back 15, console 15, safety 10, engineering 15. Up to 30 bonus, project capped at 100. Final weight is half project and half AI walkthrough. No predicted score.
+
+## Evaluation acceptance addendum
+
+The [methodology](evaluation-methodology.md) defines controlled regression, genuine inference with simulated shipment transport and an authorized five-case live check. Evaluate all 300 records with no substituted confirmations. Require actual measured usage and separate downstream delivery evidence for economic claims. Preserve the two flag-gated evaluator routes above. Assess outbound calling separately. See [external verification](external-verification.md).

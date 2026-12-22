@@ -4,11 +4,11 @@ import { pathToFileURL } from "node:url";
 import { inspect } from "./inspect.mjs";
 
 // This module is for a trusted local runner only. Never pass raw turns to a provider.
-export async function evaluateLocal(input, run) {
+export function partition(input) {
   const stats = inspect(input, "sample_conversations");
   if (!stats.valid || stats.valid !== stats.lines)
     throw Error("invalid dataset");
-  const groups = { development: {}, heldOut: {} };
+
   const rows = input
     .trim()
     .split("\n")
@@ -23,6 +23,11 @@ export async function evaluateLocal(input, run) {
     folds.set(hash, n % 5);
     counts.set(action, n + 1);
   }
+  return { stats, patterns, rows, heldOut: (r) => folds.get(key(r)) === 0 };
+}
+export async function evaluateLocal(input, run) {
+  const { rows, patterns, heldOut } = partition(input);
+  const groups = { development: {}, heldOut: {} };
   const fields = {},
     languages = new Set(),
     reasons = new Set();
@@ -31,7 +36,7 @@ export async function evaluateLocal(input, run) {
     executed = 0;
   for (const row of rows) {
     const { reason_code, language, brand, customer_turns, gold, city } = row;
-    const bucket = folds.get(key(row));
+    const bucket = heldOut(row) ? 0 : 1;
     if (bucket === 0) {
       languages.add(language);
       reasons.add(reason_code);

@@ -85,7 +85,11 @@ export async function localDatabase() {
     user: "rescue_owner",
     password: creds.admin,
   };
-  for (const kind of ["app", "demo"]) {
+  const evalPassword = join(base, "evaluation.secret");
+  if (!existsSync(evalPassword))
+    writeFileSync(evalPassword, secret(), { flag: "wx", mode: 0o600 });
+  creds.eval = readFileSync(evalPassword, "utf8");
+  for (const kind of ["app", "demo", "eval"]) {
     const database = "rf_" + kind;
     const admin = new Client({ ...config, database: "postgres" });
     await admin.connect();
@@ -126,6 +130,7 @@ export async function localDatabase() {
         ["003_ai", "ai_usage"],
         ["004_integrity", "evaluator_limits"],
         ["005_operations", "desk_audit"],
+        ["006_evaluation", "worker_heartbeats"],
       ]) {
         if (
           !(await db.query("SELECT to_regclass($1) AS t", ["rescue." + table]))

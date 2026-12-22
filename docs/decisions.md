@@ -42,3 +42,7 @@ Choose the official SDK and require explicit model selection. Use reviewed four-
 - A confirmation UUID comes from trusted authorization upstream. The ledger replaces a second job queue for this milestone. Recheck evidence and key lifetime before manual replay. No general scheduler or automatic uncertain-action loop.
 - Address syntax accepts a leading numbered house or unit with common prefixes. Ambiguous local formats need clarification. The six-digit format and TMS serviceability are separate checks.
 - Store structured event names and correlation IDs only. No response bodies in timelines. The webhook hint is internal until signed delivery and payload fields are specified.
+
+## 22 December 2026 · Milestone 8
+
+Use the existing grouped partition and production Agent with a separate PostgreSQL role and database. A fixed weekday clock makes relative schedules comparable. Preserve safety rules even when literal pilot replies do not meet confirmation requirements. Treat proposal accuracy and execution as separate criteria. Prefer local CLI authorization, unique run IDs and single-run locking over browser spending controls. Require verified prices and stop on unknown usage. Keep global evaluation summaries in one reporting database bound to one designated tenant. Do not authorize telephony or deployment through an evaluation flag.
