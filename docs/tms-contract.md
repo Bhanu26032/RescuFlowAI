@@ -61,3 +61,9 @@ When this environment can reach the supplied host, create or reuse one tenant an
 ## Milestone 5 recheck
 
 The participant reconfirmed the same eleven operations. One ordinary curl GET of the official root failed DNS resolution again with exit 6 and no HTTP response. No credential was available. No alternate host or mutation was used. Response parsing and idempotency retention remain unverified. Contradictory same-key action, failure or reference evidence now leaves the ledger uncertain. No undocumented response fields were added.
+
+### TMS connectivity follow-up
+
+The participant can load the official documentation in their regular browser. In this runtime Windows returned HostNotFound and Node 24.12.0 returned ENOTFOUND. Direct A and AAAA queries using configured resolvers each returned ENODATA. A clean Edge session reported ERR_NAME_NOT_RESOLVED. No authenticated HTTP result is available. See [read-only diagnostics](external-verification.md).
+
+The reported Windows terminal timeout and these no-data responses are separate observations. No explicit Windows user proxy or PAC URL was configured and Node had no HTTPS proxy environment variable. The browser could have different DNS preferences or cached state. Its exact path remains unknown. No DNS setting, resolver, IP mapping, certificate validation or official URL was changed. No creation request was sent.

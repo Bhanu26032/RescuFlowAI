@@ -2,7 +2,35 @@
 
 The participant opened the [official sandbox reference](reference/tms-api-official.md) in a browser. A limited Codex lookup still failed for d1koyi9gmfyw6w.cloudfront.net. This may be environment-specific. No authenticated schemas, remote writes, lost responses or deliveries were verified. Keep observations separate in [the contract](tms-contract.md).
 
-From ordinary Windows PowerShell run npm.cmd run local:db then npm.cmd run tms:check once. Stop on DNS failure. If the host resolves and isolated tenant creation is authorized, run npm.cmd run tms:check -- --create-isolated-tenant once. It refuses overwrites and saves a recognized credential only in private/local-rescue-v1/sandbox.env. The api_key response spelling is provisional. An uncertain creation needs manual review before retry. Use a dedicated authorized sandbox credential only, never a participant's active shipment tenant.
+## Read-only network checks
+
+Use the following from the project root in the target network environment. The default check needs no database, credentials or OpenAI access. It builds the existing worker code, uses the official HTTPS root with a ten-second deadline and checks eleven operation markers plus Bearer and Idempotency-Key. A successful marker check does not establish response schemas or exact document equality.
+
+```powershell
+npm.cmd run tms:check
+```
+
+Stop on DNS failure. Do not loop. For a future runtime with the compiled worker available, run `node --conditions=react-server scripts/tms-check.mjs` directly. Run this from a trusted shell with the same DNS and egress policy as the application. No deployment or public-facing diagnostic route is required.
+
+Only with the first check successful and an authorized dedicated sandbox key in the process environment as TMS_API_KEY or private/local-rescue-v1/sandbox.env, run
+
+```powershell
+npm.cmd run tms:check -- --authenticated
+```
+
+This mode preflights the credential before network access, checks the public documentation without authorization, then issues one authenticated GET of /v1/ndr?status=open&page=1&per_page=1. Only a success marker is printed. Empty pages cannot verify individual NDR fields. The credential in the process environment takes precedence. Never share the key, browser profile, API response or network trace.
+
+| Signal | Interpretation |
+| --- | --- |
+| DNS_FAILURE | The runtime could not resolve the official name. Compare the target runtime with the participant browser before attributing a service outage. |
+| CONNECTION_TIMEOUT or REQUEST_TIMEOUT | Connection establishment or the overall HTTPS deadline expired. A total deadline alone cannot identify the failed phase. |
+| TLS_FAILURE or NETWORK_ERROR | Certificate or connection problem. Preserve verification and inspect permitted network access. |
+| MISSING_CREDENTIALS or INVALID_CREDENTIAL_FORMAT | Local preflight stopped. Check the private configuration. |
+| HTTP_ERROR | An HTTP response was received. Inspect the reported status. Redirects are refused. 202 does not confirm a completed operation. |
+| DOCUMENTATION_MISMATCH, INVALID_JSON or INVALID_SCHEMA | The expected markers, JSON or provisional envelope were absent. Review sanitized contract evidence before adapting the client. |
+| CREATION_BLOCKED or PRIVATE_STORAGE_ERROR | Review existing credentials and the private attempt record before any further action. |
+
+If tenant creation has ever been attempted with an uncertain outcome, do not repeat it, including from another machine. For a first, explicitly authorized bootstrap only, `npm.cmd run tms:check -- --create-isolated-tenant` stores a private exclusive tenant-attempt.json record before its one POST. A historical attempt from before this guard or another filesystem cannot be detected automatically. Retain the record for reconciliation. A recognized provisional api_key is written exclusively to private/local-rescue-v1/sandbox.env. Do not use active customer credentials for synthetic testing.
 
 After a successful approved provider smoke, confirm separate API spending and sandbox write authorization. Check that tomorrow is an allowed IST delivery day. With [pricing and credentials](evaluation.md) configured, use
 

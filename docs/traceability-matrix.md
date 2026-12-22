@@ -65,3 +65,7 @@ S9 | AI tools allowed, disclose assistance and prepare walkthrough | Mandatory |
 ## Milestone 8.1
 
 G1, M3, M4, M6, B2 and B3 have [updated local verification](test-report.md). Consent is bound to active, versioned proposals. All 200 accepted actions produced one verified controlled write each. Nine sensitive inputs remained blocked. Live verification and independent language review remain pending.
+
+### M2 and C17 connectivity follow-up
+
+Partial. scripts/tms-check.mjs now separates DNS, transport, authentication and response validation. Six local tests passed. The [target runtime procedure](external-verification.md) remains pending network access.

@@ -181,3 +181,7 @@ Windows 10.0.26300, PowerShell 5.1, Node 24.12.0, npm 11.6.2, Git 2.50.0.windows
 Playwright ran npm run dev -- --hostname 127.0.0.1 --port 3210. GET /api/health returned HTTP 200 with application ok at both widths. Invalid foundation flag produced a generic 503 in the route test. Color environment warnings had no test failures.
 
 TMS DNS failed outside and inside sandbox. See [contract](tms-contract.md). No database, AI, evaluator, delivery or deployment tests. Sandbox process startup failed during work, so local verification used approved owner commands. Git operations used command-scoped safe.directory for the workspace because Git and workspace owners differed.
+
+## Milestone 8.1 TMS diagnostic follow-up
+
+126 unit and integration tests passed including six new diagnostic checks in tests/unit/tms-check.test.mjs. ESLint, type checking and worker compilation passed. The authenticated CLI exited 1 with MISSING_CREDENTIALS before any request. Isolated HTTP fixtures covered documentation matching, unexpected content, missing keys, timeouts, DNS and TLS errors, status codes, malformed or unsupported payloads, authenticated read scoping and restart-safe local blocking after a lost tenant response. No live schema was verified. See [network observations](tms-contract.md).

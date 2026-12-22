@@ -2,6 +2,10 @@
 
 Controlled run 570eed24-8cdc-4e8c-8424-06bedf60e383 matched 285/300 strict outcomes, 201/207 development and 84/93 reserved. All 209 final affirmatives were delivered and recognized. All 200 current proposals were accepted once and verified. Nine approvals without a proposal caused no write. The prior explanation about missing customer consent was incorrect. See [root causes](test-report.md) and [methodology](evaluation-methodology.md). Genuine inference and authenticated sandbox verification remain pending.
 
+### TMS connectivity follow-up
+
+The participant can load the official documentation in their regular browser. In this runtime Windows returned HostNotFound and Node 24.12.0 returned ENOTFOUND. Direct A and AAAA queries using configured resolvers each returned ENODATA. A clean Edge session reported ERR_NAME_NOT_RESOLVED. No authenticated HTTP result is available. See [read-only diagnostics](external-verification.md).
+
 # 22 December 2026
 
 ## Milestone 8

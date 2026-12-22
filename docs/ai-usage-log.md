@@ -29,3 +29,7 @@ Codex assisted with reviewing prior work, evaluation isolation, scoring, multili
 ## 22 December 2026 · Milestone 8.1
 
 Codex inspected the prior local run, instrumented the unchanged baseline, compared aggregate stage counts, revised multilingual matching and local extraction, extended the deterministic fixture, and added counterexample, persistence and scoring regressions. Development examples informed changes. Reserved results were examined in aggregate only. No provider call, live TMS write, deployment or publication was authorized or performed.
+
+## 22 December 2026 · TMS diagnostic follow-up
+
+Codex compared Windows, Node and a fresh browser session, improved sanitized diagnostic errors and local attempt protection, and tested the CLI with isolated fixtures. No remote writes or credentialed requests occurred.

@@ -50,3 +50,7 @@ Use the existing grouped partition and production Agent with a separate PostgreS
 ## Milestone 8.1 · Explicit consent
 
 Match a complete normalized assent plus at most one endorsement or polite request. Preserve question marks, conditions, unrelated clauses and changed delivery details as reasons to withhold authorization. Keep the existing transactional proposal ID, owner, version, state, policy and ledger checks. Short conversational numeric corrections require a pending pin question. Infer a city from a trailing city and pin only with street or landmark context. Restrict the cash-negation exception to an explicit online payment request. Use first-intent and confirmation diagnostics independently of the strict scorer.
+
+## Milestone 8.1 TMS diagnostics
+
+Use the official HTTPS origin and the runtime's ordinary resolver. Separate public verification from opt-in credentialed reads. Match the existing provisional page validator. Never print raw errors or payloads. Reserve a durable exclusive attempt file before tenant creation and retain it on any outcome. This prevents automatic retries on that filesystem.
