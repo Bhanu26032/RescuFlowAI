@@ -38,3 +38,8 @@ supabase/.temp/
 tenant-attempt.json
 *.dump
 *.backup
+
+# Local competition materials and private walkthrough notes
+/1797832543967-dellivery_pack_v1/
+/docs/participant-learning-roadmap.md
+/docs/participant-walkthrough.md

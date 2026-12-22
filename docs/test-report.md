@@ -210,3 +210,7 @@ TMS DNS failed outside and inside sandbox. See [contract](tms-contract.md). No d
 ## Milestone 8.1 TMS diagnostic follow-up
 
 126 unit and integration tests passed including six new diagnostic checks in tests/unit/tms-check.test.mjs. ESLint, type checking and worker compilation passed. The authenticated CLI exited 1 with MISSING_CREDENTIALS before any request. Isolated HTTP fixtures covered documentation matching, unexpected content, missing keys, timeouts, DNS and TLS errors, status codes, malformed or unsupported payloads, authenticated read scoping and restart-safe local blocking after a lost tenant response. No live schema was verified. See [network observations](tms-contract.md).
+
+## Milestone 9B · independent rerun
+
+[Command record and evidence](milestone-9b-audit.md) cover 266 local passes and 285/300 controlled outcomes with no unauthorized mutation. The two JSONL files matched v1.1 byte for byte. A4 discovery rendering produced two pages. The generic web probe accepts an unavailable provider. The [separate judging check](release-planning.md) rejected unavailable, disabled and unhealthy synthetic states. Container and external evaluator execution remain open.

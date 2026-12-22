@@ -62,3 +62,7 @@ Use a single trusted origin in server validation and the client. Keep the diagno
 ## 22 December 2026 · Release separation
 
 Use a single Node 24 image and direct Node entry points for independent signal handling. Move the typed Next configuration to equivalent ESM with JSDoc so startup needs no development compiler. Avoid startup DDL and seed data. Use a separate migration login and reject unknown history. Preserve existing local databases unchanged. A new validation profile blocks TMS transport and AI settings and restricts database targets. Account creation is an insert-only offline job with no public route. A tenant heartbeat complements process supervision. It cannot identify failed replicas individually.
+
+## 22 December 2026 · Audit scope
+
+Keep the original evaluation inputs because both JSONL files match the official update. Preserve the historical benchmark after inspecting failures and use fresh examples for future independent validation. Separate generic readiness from the stricter judging preflight. Require verified PostgreSQL certificates when comparing hosts. Keep expanded pilot materials and participant notes out of Git.

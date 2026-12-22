@@ -59,3 +59,7 @@ Milestone 2 — Codex implemented the server adapter, SQL migration and executor
 ## Milestone 8 local evaluation
 
 Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](docs/evaluation-methodology.md) for denominators and [external checks](docs/external-verification.md) for authorization and deployment prerequisites. The latest controlled replay matched 285/300 strict outcomes after Milestone 8.1. Genuine inference, live TMS writes, delivery outcomes and costs remain unverified. Administrator history is available at /ops/evaluation on the demo server.
+
+## Independent release audit
+
+See the [Milestone 9B evidence register](docs/milestone-9b-audit.md) and [hosting, Windows Docker and judging checks](docs/release-planning.md) for current limitations. Local demonstration access remains private.

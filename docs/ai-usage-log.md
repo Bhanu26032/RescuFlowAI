@@ -41,3 +41,7 @@ Codex migrated the trusted hostname, verified the eleven documentation markers, 
 ## 22 December 2026 · Milestone 9A
 
 Codex audited the supplied requirements and existing services, implemented managed startup, configuration checks, SQL release coordination, health probes, offline operator provisioning, container files and local tests. It investigated an incorrect PostgreSQL array binding and verified the correction in a disposable cluster. Codex prepared the release and recovery guides. Participant review, Docker execution, hosted verification and all external acceptance remain open. No paid inference or remote TMS operation in this milestone.
+
+## 22 December 2026 · Milestone 9B
+
+Codex reviewed the repository, downloaded the official v1.1 archive privately, compared hashes, reran tests and controlled evaluation, inspected the 15 failures using filtered features, checked public TMS documentation and reviewed provider documentation. It prepared the evidence register, private learning notes, questions and release plan. Participant understanding and live acceptance remain unverified. No paid inference, remote write or publication occurred.

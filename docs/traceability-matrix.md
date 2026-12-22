@@ -86,3 +86,7 @@ E1–E4 | LOCALLY VERIFIED contract handlers and isolation. E3 also checked agai
 S1, S9 | IMPLEMENTED disclosure log | Solo ownership and walkthrough require participant sign-off
 S2–S5 | LOCALLY VERIFIED history on 21 and 22 December. Deployment files IMPLEMENTED | Docker execution BLOCKED locally. Public repository, uptime, hosting and submission pending authorization
 S6–S8 | IMPLEMENTED exclusions, setup, architecture, environment and deployment guides | Repeat review on final artifacts and judge access before publication
+
+## Milestone 9B · 22 December 2026
+
+The [audit evidence register](milestone-9b-audit.md) qualifies M1–M6a, G1–G2, B1–B3, C1–C17, E1–E4 and S1–S9. Key gaps include production chat invitation distribution, downstream delivery evidence, unknown-brand permissions and conflicting definitions of contact. The public TMS contract was checked again. Authenticated results remain historical.

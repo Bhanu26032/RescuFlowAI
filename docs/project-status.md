@@ -1,3 +1,7 @@
+## Milestone 9B · 22 December 2026
+
+[Independent audit](milestone-9b-audit.md) reproduced 266 local passes, 285/300 controlled outcomes and zero unauthorized mutations. Release remains on hold. The [deployment plan](release-planning.md) separates infrastructure health from judging readiness. No publication, provisioning, remote writes or paid inference.
+
 ## Milestone 9A · 22 December 2026
 
 IMPLEMENTED and LOCALLY VERIFIED on native Windows with Node 24, Next.js 16 and PostgreSQL 17. Separate compiled services, migration job, operator bootstrap, readiness, isolation and recovery checks passed. [266 tests and controlled comparison](test-report.md). The six SQL files and all three existing databases remain intact.

@@ -33,3 +33,6 @@
 
 - [x] 9A Package isolated runtime services, guard schema changes, verify readiness and document release boundaries.
 - [ ] Rehearse container build, hosted PostgreSQL restore and private staging after approval.
+
+- [x] 9B Audit the actual implementation, compare v1.1, rerun regressions and plan hosting.
+- [ ] Resolve production invitation access, brand onboarding, outcome evidence and deployment gates before public release.
