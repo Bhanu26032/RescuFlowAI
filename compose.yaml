@@ -1,0 +1,65 @@
+# Disposable local validation only. No provider credentials or outbound network.
+x-image: &image
+  image: rescueflow-validation:local
+  build: .
+  networks: [validation]
+x-runtime: &runtime
+  RF_RUNTIME: validation
+  APP_BASE_URL: http://127.0.0.1:3000
+  DATABASE_URL: postgresql://rf_validation_owner:${VALIDATION_DB_PASSWORD:?random hex required}@db:5432/rf_validation
+  TMS_API_KEY: ${VALIDATION_TMS:?random hex required}
+  TMS_BASE_URL: https://d2fx6o52qv8n2b.cloudfront.net
+  APP_ENCRYPTION_KEY: ${VALIDATION_KEY:?random hex required}
+  SESSION_SECRET: ${VALIDATION_SESSION:?random hex required}
+  WORKER_POLLING: "false"
+  ENABLE_EVAL_API: "false"
+x-runtime-service: &service
+  <<: *image
+  environment: *runtime
+  restart: unless-stopped
+  stop_grace_period: 200s
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+services:
+  db:
+    image: postgres:17-bookworm
+    networks: [validation]
+    environment:
+      POSTGRES_DB: rf_validation
+      POSTGRES_USER: rf_validation_owner
+      POSTGRES_PASSWORD: ${VALIDATION_DB_PASSWORD:?random hex required}
+    volumes: [validation-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","rf_validation_owner","-d","rf_validation"]
+      interval: 5s
+      retries: 12
+  migrate:
+    <<: *image
+    command: ["node","scripts/migrate.mjs"]
+    environment:
+      RF_RUNTIME: validation
+      MIGRATION_DATABASE_URL: postgresql://rf_validation_owner:${VALIDATION_DB_PASSWORD:?random hex required}@db:5432/rf_validation
+      DB_RUNTIME_ROLE: rf_validation_owner
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    <<: *service
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD","node","scripts/check-service.mjs","web"]
+      interval: 15s
+      timeout: 12s
+  worker:
+    <<: *service
+    command: ["node","--conditions=react-server","scripts/start-worker.mjs"]
+    healthcheck:
+      test: ["CMD","node","scripts/check-service.mjs","worker"]
+      interval: 15s
+      timeout: 12s
+networks:
+  validation:
+    internal: true
+volumes:
+  validation-data:

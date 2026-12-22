@@ -37,3 +37,7 @@ Codex compared Windows, Node and a fresh browser session, improved sanitized dia
 ## 22 December 2026 · Sandbox correction
 
 Codex migrated the trusted hostname, verified the eleven documentation markers, created one authorized tenant and performed scoped GETs. Only sanitized type information and aggregate counts were used to correct validation and tests. No shipment updates, paid AI requests, publication or deployment occurred.
+
+## 22 December 2026 · Milestone 9A
+
+Codex audited the supplied requirements and existing services, implemented managed startup, configuration checks, SQL release coordination, health probes, offline operator provisioning, container files and local tests. It investigated an incorrect PostgreSQL array binding and verified the correction in a disposable cluster. Codex prepared the release and recovery guides. Participant review, Docker execution, hosted verification and all external acceptance remain open. No paid inference or remote TMS operation in this milestone.

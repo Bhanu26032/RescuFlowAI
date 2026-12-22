@@ -1,3 +1,22 @@
+## Milestone 9A · 22 December 2026
+
+Local baseline 1e42a25df768a04b32890b1b79e21bb3615014ed. Node 24.12.0, npm 11.6.2, Next.js 16.5.3, native PostgreSQL 17.12 on Windows and Edge. All 257 prior tests passed plus nine new tests.
+
+Command | Result
+---|---
+npm.cmd run local:db | Preserved rf_app, rf_demo, rf_eval with 23 application tables each
+npm.cmd run worker:build, npm.cmd run typecheck, npm.cmd run lint | Passed
+npm.cmd test | 135 passed, including five tests in tests/unit/runtime.test.ts for TLS, isolation, provider gates, reporting and blocked transport
+npm.cmd run test:db | 103 passed across ledger (17), conversations (29), agent (54) and restart (3)
+npm.cmd run build and npm.cmd run build:release | Next production and worker builds passed
+npm.cmd run test:deploy | Four passed in tests/postgres/deployment.test.ts with two concurrent migration jobs, all six migrations, unchanged retry marker, unmanaged schema rejection, restricted runtime role, missing configuration, duplicate account rejection, independent web and worker, stale heartbeat, restart, disabled evaluator routes, schema outage and changed digest rejection
+npm.cmd run e2e and npm.cmd run test:chat | 3 and 21 passed in Edge
+npm.cmd run evaluate -- controlled | 285/300, 201/207 development, 84/93 reserved, zero unauthorized mutations
+
+Run b9ff776a-e315-4df0-8b48-4f2cfb70f6c5 matched every row of b7d000ca-bbe8-4367-a304-dc968a721454 excluding ms. No scoring, dataset or expectation changes. Fifteen mismatches remain. Controlled provider and transport only. Local evaluator timings in ms were normal 107, provider delay 245, TMS delay 229, throttled 1137, lost response 492, concurrent 137 and contention 225. No official latency target inferred.
+
+Initial deployment tests exposed a server-only test import and a PostgreSQL array parameter binding error. Corrected the test harness, explicit child production environment and the readiness query. Successful rerun included readiness 200 with AI unavailable, 503 after hiding a required table and liveness 200. Both evaluator paths returned 404 with gates off. Tests use local validation settings and process IPC for graceful worker shutdown. Compose YAML parsed with js-yaml. Docker and Podman were absent. Container networking, hosted TLS, real service signals, public URLs, genuine inference and external evaluator remain unverified.
+
 ## Sandbox hostname migration · 22 December 2026
 
 The new [official origin](reference/tms-api-official.md) returned HTTP 200 to npm.cmd run tms:check. One guarded tenant POST returned 201. The authenticated check, both open pagination samples, closed feed, AWB and shipment reads, timeline and pincode check returned 200. The compiled client used the shared PostgreSQL request budget. See [sanitized schema evidence](tms-contract.md). No remote shipment was changed.

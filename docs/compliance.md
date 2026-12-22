@@ -26,3 +26,10 @@ Milestone 5 adds SQL throttling and a streaming body cap. Before public use enfo
 ## Milestone 8
 
 Pilot input stays private. Keep the ignored PostgreSQL cluster, report directory and launcher files off Git and out of public builds. The [evaluation guide](evaluation.md) separates simulation, approved paid inference and authorized sandbox verification. No genuine provider quality, delivery, native-speaker certification or cost target has been established. Voice, hosting, publication and submission remain deferred.
+
+## Milestone 9A publication review
+
+- [x] Review the lockfile, deployment instructions, environment example and [traceability](traceability-matrix.md). Keep test fixtures, demo output, evaluation records and all private credentials outside published artifacts.
+- [ ] Before any publication, inspect all branches and tags for secrets, private pilot assets, generated content and personal data. Review licenses and attribution. Repeat private scans after every change. Stop and rotate affected credentials if anything is found.
+- [ ] Reproduce from a clean checkout and rehearse [container validation and restore](deployment.md). Verify every URL, HTTPS, worker monitoring and retention. Prepare isolated time-limited judge access privately.
+- [ ] Confirm solo ownership, genuine history across development days, participant walkthrough and AI disclosure. Only with explicit authorization create the fresh public repository and publish the reviewed history. Check the final repository and deployment anonymously before the submission deadline. No links have been submitted.

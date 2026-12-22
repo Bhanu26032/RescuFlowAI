@@ -6,6 +6,13 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "build:release": "npm run worker:build && npm run build",
+    "start:web": "node scripts/start-web.mjs",
+    "start:worker": "node --conditions=react-server scripts/start-worker.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "check:web": "node scripts/check-service.mjs web",
+    "check:worker": "node scripts/check-service.mjs worker",
+    "test:deploy": "node scripts/test-db.mjs --deployment",
     "evaluate": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/benchmark.mjs",
     "tms:check": "npm run worker:build && node --conditions=react-server scripts/tms-check.mjs",
     "demo:refresh": "node --conditions=react-server scripts/demo.mjs --refresh",
@@ -23,7 +30,8 @@
     "test": "vitest run tests/unit tests/integration",
     "e2e": "playwright test",
     "dataset": "node scripts/inspect.mjs",
-    "test:db": "npm run worker:build && node scripts/test-db.mjs"
+    "test:db": "npm run worker:build && node scripts/test-db.mjs",
+    "operator:create": "node --conditions=react-server scripts/create-operator.mjs"
   },
   "dependencies": {
     "lucide-react": "latest",

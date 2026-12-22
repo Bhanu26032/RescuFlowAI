@@ -1,0 +1,28 @@
+import { randomUUID } from "node:crypto";
+import {
+  runtimeConfig,
+  schemaReady,
+  logEvent,
+} from "../../../../lib/config/runtime";
+import { openDatabase } from "../../../../lib/db/store";
+export const dynamic = "force-dynamic";
+export async function GET() {
+  const correlation = randomUUID();
+  const headers = { "Cache-Control": "no-store", "X-Request-Id": correlation };
+  let stage = "configuration";
+  try {
+    const { ai } = runtimeConfig(process.env);
+    stage = "database";
+    const pool = openDatabase();
+    await pool.query("SELECT 1");
+    stage = "migrations";
+    await schemaReady(pool);
+    return Response.json(
+      { ready: true, ai: ai ? "configured" : "unavailable" },
+      { headers },
+    );
+  } catch {
+    logEvent(stage + "_unavailable", correlation, "web");
+    return Response.json({ ready: false }, { status: 503, headers });
+  }
+}

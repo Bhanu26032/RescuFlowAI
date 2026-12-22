@@ -69,3 +69,20 @@ G1, M3, M4, M6, B2 and B3 have [updated local verification](test-report.md). Con
 ### M2 and C17 connectivity follow-up
 
 Partial. scripts/tms-check.mjs now separates DNS, transport, authentication and response validation. Six local tests passed. The [target runtime procedure](external-verification.md) succeeded on the replacement host for documentation, tenant creation and read-only access.
+
+## Milestone 9A evidence overlay · 22 December 2026
+
+Use these current scopes with the individual evidence above and [release test report](test-report.md). IDs are the project's existing references.
+
+Scope | Current evidence | Open evidence
+---|---|---
+M1 | IMPLEMENTED in discovery.md | Participant review of final presentation
+M2, C2, C17, B2, C8 | LIVE VERIFIED for the documented previous read samples only. LOCALLY VERIFIED for quota-aware replay and invalid serviceability | Continuous reconciliation, synthetic writes and adverse live cases
+M3, M4, M6, M6a, C3–C7, C9–C15 | LOCALLY VERIFIED with controlled conversations, ledger restart, timed faults, privacy, confirmation, STOP and takeover | PENDING EXTERNAL VERIFICATION with authorized inference, adverse cases and synthetic TMS actions
+M5, M5a, C1, C16 | LOCALLY VERIFIED desk, metric definitions and scheduling | Actual outreach SLA, four-week outcomes and complete costs pending
+G1, G2, B3 | LOCALLY VERIFIED controlled score, brand restrictions and native-script rendering | Paid accuracy, INR per delivered rescue, policy approval and native review pending
+B1 | NOT IMPLEMENTED | Consent and feasibility review
+E1–E4 | LOCALLY VERIFIED contract handlers and isolation. E3 also checked against both compiled routes | Official evaluator run pending
+S1, S9 | IMPLEMENTED disclosure log | Solo ownership and walkthrough require participant sign-off
+S2–S5 | LOCALLY VERIFIED history on 21 and 22 December. Deployment files IMPLEMENTED | Docker execution BLOCKED locally. Public repository, uptime, hosting and submission pending authorization
+S6–S8 | IMPLEMENTED exclusions, setup, architecture, environment and deployment guides | Repeat review on final artifacts and judge access before publication

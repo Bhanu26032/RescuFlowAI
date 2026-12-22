@@ -12,14 +12,17 @@ import { type Budget, Tms } from "../tms/client";
 import { Fault, type Ndr, checked, id } from "../tms/schemas";
 import { z } from "zod";
 
+import { databaseOptions, logEvent, runtimeConfig } from "../config/runtime";
+const shared = globalThis as typeof globalThis & { rescuePool?: Pool };
 export function openDatabase() {
-  const pool = new Pool({
-    connectionString: getFeature("db").DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-    statement_timeout: 5000,
-    query_timeout: 6000,
-  });
-  pool.on("error", () => console.error("database connection lost"));
+  if (shared.rescuePool) return shared.rescuePool;
+  const options =
+    process.env.NODE_ENV === "production"
+      ? runtimeConfig(process.env).database
+      : databaseOptions(getFeature("db").DATABASE_URL, process.env, false);
+  const pool = new Pool(options);
+  pool.on("error", () => logEvent("pool_disconnected", undefined, "database"));
+  shared.rescuePool = pool;
   return pool;
 }
 export async function transaction<T>(

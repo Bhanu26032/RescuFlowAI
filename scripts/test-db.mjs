@@ -74,6 +74,7 @@ function suite(file) {
 }
 const seed = randomBytes(32).toString("hex");
 try {
+  if(process.argv.includes("--deployment")){suite("tests/postgres/deployment.test.ts")}else{
   suite("tests/postgres/ledger.test.ts");
   suite("tests/postgres/conversations.test.ts");
   suite("tests/postgres/agent.test.ts");
@@ -92,6 +93,7 @@ try {
     "restart",
   );
   suite("tests/postgres/restart.test.ts");
+  }
 } finally {
   run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop");
 }

@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { databaseOptions, logEvent } from "../../../lib/config/runtime";
 import { desk } from "../../../lib/ops/http";
 import { reply } from "../../../lib/customer/http";
 import { getFoundation } from "../../../lib/config/server";
@@ -25,8 +26,19 @@ export async function POST(req: Request) {
     const authorized =
       process.env.EVALUATION_TENANT_ID === store.tenant &&
       process.env.EVALUATION_DATABASE_URL;
-    if (authorized)
-      reports ??= new Pool({ connectionString: authorized, max: 2 });
+    if (authorized && !reports) {
+      reports = new Pool({
+        ...databaseOptions(
+          authorized,
+          process.env,
+          process.env.NODE_ENV === "production",
+        ),
+        max: 2,
+      });
+      reports.on("error", () =>
+        logEvent("report_pool_disconnected", undefined, "web"),
+      );
+    }
     return desk(req, store, origin, false, authorized ? reports : undefined);
   } catch {
     return reply({}, 503);

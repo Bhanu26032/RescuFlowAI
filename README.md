@@ -2,9 +2,13 @@
 
 India AI Open Round 2 · Forward Deployed Engineer, Build track. A local customer chat and backend for multilingual failed-delivery rescue at Dellivery.
 
+## Production readiness
+
+See the [release and recovery guide](docs/deployment.md), [configuration matrix](docs/environment.md), [external verification gates](docs/external-verification.md) and [submission checklist](docs/compliance.md). Web and worker start independently after a separate migration job. Docker execution, hosting and external acceptance remain pending. Never use demo credentials or the demo launcher in a managed release.
+
 ## Run locally
 
-Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. To serve an optimized build run `npm run build` then `npm start`. Customer access requires a scoped invitation.
+Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. For a managed optimized build use `npm run build:release` and follow the release guide. Customer access requires a scoped invitation.
 
 ## Operations command center
 

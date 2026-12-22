@@ -7,6 +7,10 @@ import { Agent } from "../ai/agent";
 import { configured } from "../ai/provider";
 
 import { beat } from "./heartbeat";
+import { randomUUID } from "node:crypto";
+import { logEvent, schemaReady } from "../config/runtime";
+const correlation = randomUUID();
+const log = (event: string) => logEvent(event, correlation);
 async function main() {
   const config = getFoundation();
   if (!config.success) throw Error("configuration");
@@ -22,10 +26,12 @@ async function main() {
       if (message === "shutdown") stop();
     });
   try {
+    const managed = process.env.NODE_ENV === "production";
+    if (managed) await schemaReady(pool);
     const s = await connectTenant(pool);
     const provider = configured();
     const handlers = new Agent(s, provider).jobs;
-    await seedBrands(s);
+    if (!managed) await seedBrands(s);
     if (provider) await handlers.queue.wakeMessaging();
     const polling = config.data.WORKER_POLLING;
     if (polling) await handlers.queue.schedulePolls();
@@ -42,9 +48,10 @@ async function main() {
         "SELECT to_regclass('rescue.worker_heartbeats') AS table",
       )
     ).rows[0].table;
-    let nextBeat = 0;
+    if (heartbeat) await beat(s);
+    let nextBeat = Date.now() + 10000;
     let cleanup = Date.now() + 3600000;
-    console.info("Worker ready");
+    log(provider ? "ready" : "ready_ai_unavailable");
     process.send?.("ready");
     const loop = async () => {
       while (!stopping) {
@@ -59,7 +66,7 @@ async function main() {
           }
           if (!(await handlers.step(polling))) await delay(500);
         } catch {
-          console.error("Worker database operation failed");
+          log("database_operation_failed");
           await delay(1000);
         }
       }
@@ -71,9 +78,9 @@ async function main() {
     await pool.end();
     if (process.connected) process.disconnect();
   }
-  console.info("Worker stopped");
+  log("stopped");
 }
 main().catch(() => {
-  console.error("Worker startup or shutdown failed");
+  log("startup_or_shutdown_failed");
   process.exitCode = 1;
 });

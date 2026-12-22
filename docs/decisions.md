@@ -58,3 +58,7 @@ Use the official HTTPS origin and the runtime's ordinary resolver. Separate publ
 ## Updated sandbox origin
 
 Use a single trusted origin in server validation and the client. Keep the diagnostic pinned to the same official root. Map the observed data envelope at the transport boundary. Discard free-text history details and separate ordinary history from per-key proof. Retain shared rate limits and explicit synthetic-only approval for future write tests.
+
+## 22 December 2026 · Release separation
+
+Use a single Node 24 image and direct Node entry points for independent signal handling. Move the typed Next configuration to equivalent ESM with JSDoc so startup needs no development compiler. Avoid startup DDL and seed data. Use a separate migration login and reject unknown history. Preserve existing local databases unchanged. A new validation profile blocks TMS transport and AI settings and restricts database targets. Account creation is an insert-only offline job with no public route. A tenant heartbeat complements process supervision. It cannot identify failed replicas individually.

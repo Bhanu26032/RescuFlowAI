@@ -30,3 +30,6 @@
 - [ ] 8f Verify approved synthetic mutations and external evaluator separately.
 - [ ] Later review hosting and submission with participant approval.
 - [x] 8.1 Diagnose confirmation stages, correct consent and field handling, retest and compare grouped results.
+
+- [x] 9A Package isolated runtime services, guard schema changes, verify readiness and document release boundaries.
+- [ ] Rehearse container build, hosted PostgreSQL restore and private staging after approval.

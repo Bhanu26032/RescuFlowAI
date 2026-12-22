@@ -1,0 +1,114 @@
+import { randomUUID } from "node:crypto";
+import { it, expect, vi } from "vitest";
+import { databaseOptions, runtimeConfig } from "../../src/lib/config/runtime";
+import { Tms } from "../../src/lib/tms/client";
+vi.mock("server-only", () => ({}));
+const url = new URL("postgresql://db.example.invalid/rescue");
+url.username = randomUUID();
+url.password = randomUUID();
+const env = {
+  RF_RUNTIME: "hosted",
+  APP_BASE_URL: "https://example.invalid",
+  DATABASE_URL: url.href,
+  TMS_API_KEY: randomUUID(),
+  APP_ENCRYPTION_KEY: randomUUID(),
+  SESSION_SECRET: randomUUID(),
+  TMS_BASE_URL: "https://d2fx6o52qv8n2b.cloudfront.net",
+};
+it("requires verified TLS and bounds hosted pool use", () => {
+  const { database, config, ai } = runtimeConfig({
+    ...env,
+    DB_CA_PEM: "first\\nsecond",
+  });
+  expect(database).toMatchObject({
+    ssl: { rejectUnauthorized: true, ca: "first\nsecond" },
+    max: 8,
+    connectionTimeoutMillis: 3000,
+    statement_timeout: 5000,
+    query_timeout: 6000,
+  });
+  expect([config.ENABLE_EVAL_API, config.WORKER_POLLING, ai]).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  for (const suffix of [
+    "rf_demo",
+    "rf_app",
+    "rf_%65val",
+    "rf_validation",
+    "rescue_test",
+    "app?sslmode=disable",
+    "app?host=localhost",
+  ])
+    expect(() =>
+      databaseOptions(new URL(suffix, url).href, env, true),
+    ).toThrow();
+});
+it("refuses developer and migration inputs and unsafe hosted configuration", () => {
+  for (const overrides of [
+    { RF_RUNTIME: "development" },
+    { RF_BROWSER_TEST: "1" },
+    { EVAL_RUN_ID: randomUUID() },
+    { MIGRATION_DATABASE_URL: url.href },
+    { SESSION_SECRET: env.APP_ENCRYPTION_KEY },
+    { APP_BASE_URL: "http://example.invalid" },
+    { NODE_TLS_REJECT_UNAUTHORIZED: "0" },
+    { DB_POOL_MAX: "41" },
+    { TMS_BASE_URL: "https://example.invalid" },
+    { OPERATOR_PASSWORD: randomUUID() },
+  ])
+    expect(() => runtimeConfig({ ...env, ...overrides })).toThrow();
+});
+it("requires a configured provider before polling or enabling evaluator traffic", () => {
+  for (const overrides of [
+    { ENABLE_EVAL_API: "true" },
+    { WORKER_POLLING: "true" },
+    { OPENAI_MODEL: "model" },
+    { OPENAI_API_KEY: randomUUID() },
+    { AI_INPUT_USD_PER_M: "1" },
+  ])
+    expect(() => runtimeConfig({ ...env, ...overrides })).toThrow();
+  expect(
+    runtimeConfig({
+      ...env,
+      OPENAI_MODEL: "model",
+      OPENAI_API_KEY: randomUUID(),
+      ENABLE_EVAL_API: "true",
+    }).ai,
+  ).toBe(true);
+});
+it("requires a separate reporting database with a scoped tenant", () => {
+  const report = { ...env, EVALUATION_DATABASE_URL: url.href };
+  expect(() => runtimeConfig(report)).toThrow();
+  const scoped = { ...report, EVALUATION_TENANT_ID: randomUUID() };
+  expect(() => runtimeConfig(scoped)).toThrow();
+  expect(() =>
+    runtimeConfig({
+      ...scoped,
+      EVALUATION_DATABASE_URL: new URL("reports", url).href,
+    }),
+  ).not.toThrow();
+});
+it("isolates the validation cluster and prevents provider egress before dispatch", async () => {
+  const local = {
+    ...env,
+    RF_RUNTIME: "validation",
+    APP_BASE_URL: "http://127.0.0.1:3000",
+  };
+  expect(() => runtimeConfig(local)).toThrow();
+  const transport = vi.fn();
+  vi.stubEnv("RF_RUNTIME", "validation");
+  try {
+    await expect(
+      new Tms(
+        randomUUID(),
+        { reserve: async () => 0, pause: async () => {} },
+        transport,
+      ).shipment("example"),
+    ).rejects.toThrow();
+    expect(transport).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

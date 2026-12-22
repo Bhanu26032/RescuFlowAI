@@ -32,3 +32,9 @@ blob-report/
 .playwright/
 .vercel/
 supabase/.temp/
+
+*.env
+*.secret
+tenant-attempt.json
+*.dump
+*.backup

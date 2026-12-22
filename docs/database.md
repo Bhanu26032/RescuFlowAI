@@ -1,5 +1,7 @@
 # PostgreSQL setup
 
+For managed PostgreSQL use the [separate migration job and restore procedure](deployment.md). Keep the existing local clusters separate.
+
 ## Milestone 7
 
 Migration 005_operations.sql adds desk_audit, four supporting indexes plus the audit index, and completed_at on sync_checkpoints with a trigger on page updates. Both persistent databases now have 21 tables. Native Windows PostgreSQL 17.12 was reused without replacing databases. Runtime roles cannot update audit rows. Run npm run local:db to apply missing migrations. See [operations](operations.md).

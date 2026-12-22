@@ -1,3 +1,9 @@
+## Milestone 9A · 22 December 2026
+
+IMPLEMENTED and LOCALLY VERIFIED on native Windows with Node 24, Next.js 16 and PostgreSQL 17. Separate compiled services, migration job, operator bootstrap, readiness, isolation and recovery checks passed. [266 tests and controlled comparison](test-report.md). The six SQL files and all three existing databases remain intact.
+
+LIVE VERIFIED in the previous milestone only — [sandbox read operations](tms-contract.md). Docker execution is BLOCKED locally by missing tooling. Hosted TLS, restore rehearsal, private staging, paid inference, synthetic writes, official evaluator and live metrics are PENDING EXTERNAL VERIFICATION. Public webhook receiver and voice are NOT IMPLEMENTED. See [release gates](external-verification.md) and [runbook](deployment.md). Stop before external activity.
+
 ## Sandbox origin correction · 22 December 2026
 
 [Authenticated read verification](tms-contract.md) succeeded with one dedicated tenant on the updated official origin. Reuse that credential and retain the private attempt record. The prior DNS incident is historical. Live shipment mutations, genuine provider use, external evaluator and delivery evidence remain pending.

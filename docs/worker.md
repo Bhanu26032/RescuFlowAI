@@ -1,6 +1,8 @@
 # Worker operations
 
-1. Use Node 24 and the existing dependencies. Apply migrations 001 through 004 following [database setup](database.md).
+For managed services use the [release guide](deployment.md) and npm run start:worker. The steps below describe local development.
+
+1. Use Node 24 and the existing dependencies. Apply migrations 001 through 006 following [database setup](database.md).
 2. Configure DATABASE_URL, TMS_BASE_URL, TMS_API_KEY, APP_ENCRYPTION_KEY and SESSION_SECRET in private .env.local or injected environment. Each process is scoped to one configured credential. Never use a pilot archive as a production transport.
 3. Run `npm run worker` in a separate terminal. This runs `npm run worker:build` and launches dist/jobs/worker.js using the server-only Node condition. WORKER_CONCURRENCY defaults to 2, allowed 1–8. SIGINT and SIGTERM stop claiming and drain current calls before closing the pool. The test harness uses the same shutdown path over IPC. Errors contain fixed classifications only.
 4. WORKER_POLLING defaults to false while the sandbox contract is unverified. Set true to schedule open and closed streams once authorized. This switch does not disable action or opt-out jobs. Never run the worker on a live backlog until its actions are authorized. No HTTP route starts a timer.

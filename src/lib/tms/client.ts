@@ -59,6 +59,7 @@ export class Tms {
     write?: Write,
     bootstrap = false,
   ): Promise<T> {
+    if (process.env.RF_RUNTIME === "validation") throw new Fault("invalid");
     const { now, sleep, random } = this.time;
     const deadline = now() + 30000;
     const limit = AbortSignal.timeout(30000);

@@ -32,6 +32,32 @@ const login = z
   .toLowerCase()
   .regex(/^[a-z0-9._-]{3,64}$/);
 
+export async function insertOperator(
+  store: Store,
+  name: string,
+  password: string,
+  role: Actor["role"],
+) {
+  const salt = randomBytes(16);
+  const hash = await derive(password, salt);
+  return transaction(
+    store.pool,
+    async (db) =>
+      (
+        await db.query(
+          "INSERT INTO rescue.operators(tenant_id,login,salt,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id",
+          [
+            store.tenant,
+            checked(login, name),
+            salt,
+            hash,
+            checked(roles, role),
+          ],
+        )
+      ).rows[0].id as string,
+  );
+}
+
 export class Accounts {
   constructor(readonly store: Store) {}
   async provision(
@@ -41,24 +67,7 @@ export class Accounts {
   ) {
     if (!["test", "development"].includes(process.env.NODE_ENV ?? ""))
       throw new Fault("invalid");
-    const salt = randomBytes(16);
-    const hash = await derive(password, salt);
-    return transaction(
-      this.store.pool,
-      async (db) =>
-        (
-          await db.query(
-            "INSERT INTO rescue.operators(tenant_id,login,salt,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id",
-            [
-              this.store.tenant,
-              checked(login, name),
-              salt,
-              hash,
-              checked(roles, role),
-            ],
-          )
-        ).rows[0].id as string,
-    );
+    return insertOperator(this.store, name, password, role);
   }
   async signIn(name: string, password: string) {
     const s = this.store;
