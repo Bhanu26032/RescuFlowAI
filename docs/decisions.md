@@ -54,3 +54,7 @@ Match a complete normalized assent plus at most one endorsement or polite reques
 ## Milestone 8.1 TMS diagnostics
 
 Use the official HTTPS origin and the runtime's ordinary resolver. Separate public verification from opt-in credentialed reads. Match the existing provisional page validator. Never print raw errors or payloads. Reserve a durable exclusive attempt file before tenant creation and retain it on any outcome. This prevents automatic retries on that filesystem.
+
+## Updated sandbox origin
+
+Use a single trusted origin in server validation and the client. Keep the diagnostic pinned to the same official root. Map the observed data envelope at the transport boundary. Discard free-text history details and separate ordinary history from per-key proof. Retain shared rate limits and explicit synthetic-only approval for future write tests.

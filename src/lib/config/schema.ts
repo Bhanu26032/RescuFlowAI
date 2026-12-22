@@ -21,9 +21,10 @@ export const foundation = z.object({
     .default("false")
     .transform((v) => v === "true"),
 });
+export const tmsOrigin = "https://d2fx6o52qv8n2b.cloudfront.net";
 export const features = {
   tms: z.object({
-    TMS_BASE_URL: z.literal("https://d1koyi9gmfyw6w.cloudfront.net"),
+    TMS_BASE_URL: z.literal(tmsOrigin),
     TMS_API_KEY: required,
   }),
   ai: z.object({

@@ -47,7 +47,11 @@ const tms = new Tms(
     const path = String(url);
     if (path.includes("/pincodes/")) {
       if (path.endsWith("222222")) throw Error("offline");
-      return Response.json({ serviceable: !path.endsWith("111111") });
+      return Response.json({
+        pincode: path.split("/").pop(),
+        valid: true,
+        serviceable: !path.endsWith("111111"),
+      });
     }
     if (init.method === "POST") {
       if (path.includes("/uncertain-")) throw Error("lost");

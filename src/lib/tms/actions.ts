@@ -226,9 +226,9 @@ export class Executor {
     const evidence = async () => {
       await record("reconciliation_attempted", ++review);
       try {
-        const matches = (await s.tms.shipment(awb)).timeline?.filter(
-          (x) => x.idempotency_key === idem,
-        );
+        const matches = (await s.tms.shipment(awb)).timeline
+          ?.filter((x) => "idempotency_key" in x)
+          .filter((x) => x.idempotency_key === idem);
         if (!matches?.length) return;
         if (
           matches.some((x) => !x.success || x.action !== kind) ||

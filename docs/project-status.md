@@ -1,3 +1,7 @@
+## Sandbox origin correction · 22 December 2026
+
+[Authenticated read verification](tms-contract.md) succeeded with one dedicated tenant on the updated official origin. Reuse that credential and retain the private attempt record. The prior DNS incident is historical. Live shipment mutations, genuine provider use, external evaluator and delivery evidence remain pending.
+
 ## Milestone 8.1 · 22 December 2026
 
 Controlled run 570eed24-8cdc-4e8c-8424-06bedf60e383 matched 285/300 strict outcomes, 201/207 development and 84/93 reserved. All 209 final affirmatives were delivered and recognized. All 200 current proposals were accepted once and verified. Nine approvals without a proposal caused no write. The prior explanation about missing customer consent was incorrect. See [root causes](test-report.md) and [methodology](evaluation-methodology.md). Genuine inference and authenticated sandbox verification remain pending.

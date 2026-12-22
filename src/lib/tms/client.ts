@@ -18,7 +18,8 @@ import {
   validate,
 } from "./schemas";
 
-const base = "https://d1koyi9gmfyw6w.cloudfront.net/v1";
+import { tmsOrigin } from "../config/schema";
+const base = tmsOrigin + "/v1";
 export interface Budget {
   reserve(hash: string, feed?: boolean): Promise<number>;
   pause(hash: string, ms: number): Promise<void>;
@@ -181,9 +182,14 @@ export class Tms {
         page,
         signal,
       );
-      if (data.next_page !== null && data.next_page <= current)
+      if (
+        (data.page !== undefined && data.page !== current) ||
+        (data.per_page !== undefined && data.per_page !== size) ||
+        data.data.length > size ||
+        (data.next_page !== null && data.next_page <= current)
+      )
         throw new Fault("response");
-      const items = data.items.filter((item) => {
+      const items = data.data.filter((item) => {
         if (seen.has(item.ndr_id)) return false;
         seen.add(item.ndr_id);
         return true;
@@ -201,9 +207,9 @@ export class Tms {
       page,
       signal,
     );
-    if (data.items.some((x) => x.awb !== awb) || data.next_page !== null)
+    if (data.data.some((x) => x.awb !== awb) || data.next_page !== null)
       throw new Fault("response");
-    return data.items;
+    return data.data;
   }
   async shipment(awb: string, signal?: AbortSignal) {
     const result = await this.#request(
@@ -214,8 +220,14 @@ export class Tms {
     if (result.awb !== awb) throw new Fault("response");
     return result;
   }
-  serviceability(value: string, signal?: AbortSignal) {
-    return this.#request("/pincodes/" + checked(pin, value), service, signal);
+  async serviceability(value: string, signal?: AbortSignal) {
+    const result = await this.#request(
+      "/pincodes/" + checked(pin, value),
+      service,
+      signal,
+    );
+    if (result.pincode !== value) throw new Fault("response");
+    return { ...result, serviceable: result.valid && result.serviceable };
   }
   registerWebhook(key: string, signal?: AbortSignal) {
     const origin = checked(

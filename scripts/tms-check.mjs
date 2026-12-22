@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 
-const origin = "https://d1koyi9gmfyw6w.cloudfront.net";
+const origin = "https://d2fx6o52qv8n2b.cloudfront.net";
 const operations = [
   "POST /v1/sandbox/tenants",
   "GET /v1/ndr",
@@ -43,13 +43,20 @@ export function classify(error) {
   return "NETWORK_ERROR. Connection failed or was interrupted.";
 }
 
-async function request(send, path, init = {}) {
+async function request(send, path, init = {}, log) {
   const response = await send(origin + path, {
     ...init,
     redirect: "manual",
     signal: AbortSignal.timeout(10000),
     cache: "no-store",
   });
+  log?.(
+    (init.method ?? "GET") +
+      " " +
+      path.split("?")[0] +
+      " HTTP " +
+      response.status,
+  );
   if (!response.ok || response.status === 202) {
     const hint =
       {
@@ -72,7 +79,7 @@ function decode(body, schema) {
   const result = schema.safeParse(value);
   if (!result.success)
     throw new Diagnostic(
-      "INVALID_SCHEMA. Response differs from the provisional TMS contract.",
+      "INVALID_SCHEMA. Response differs from the expected TMS contract.",
     );
   return result.data;
 }
@@ -110,7 +117,7 @@ export async function check(
         "INVALID_CREDENTIAL_FORMAT. Check the dedicated sandbox key.",
       );
   }
-  const docs = (await request(send, "/"))
+  const docs = (await request(send, "/", {}, log))
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
   if (
@@ -129,15 +136,25 @@ export async function check(
   const contract = schemas ?? (await import("../dist/tms/schemas.js"));
   if (auth) {
     const page = decode(
-      await request(send, "/v1/ndr?status=open&page=1&per_page=1", {
-        headers: { Authorization: "Bearer " + key },
-      }),
+      await request(
+        send,
+        "/v1/ndr?status=open&page=1&per_page=1",
+        {
+          headers: { Authorization: "Bearer " + key },
+        },
+        log,
+      ),
       contract.page,
     );
-    if (page.items.length > 1 || page.next_page === 1)
+    if (
+      page.data.length > 1 ||
+      page.next_page === 1 ||
+      (page.page ?? 1) !== 1 ||
+      (page.per_page ?? 1) !== 1
+    )
       throw new Diagnostic("INVALID_SCHEMA. Unexpected pagination.");
     log(
-      "Authenticated GET succeeded. The returned page matched the provisional NDR schema.",
+      "Authenticated GET succeeded. The returned page matched the observed NDR schema.",
     );
     return;
   }
@@ -151,11 +168,16 @@ export async function check(
     options,
   );
   try {
-    const body = await request(send, "/v1/sandbox/tenants", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": id },
-      body: JSON.stringify({ name: "RescueFlow isolated verification" }),
-    });
+    const body = await request(
+      send,
+      "/v1/sandbox/tenants",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": id },
+        body: JSON.stringify({ name: "RescueFlow isolated verification" }),
+      },
+      log,
+    );
     const tenant = decode(body, contract.tenant);
     if (!credential.test(tenant.api_key))
       throw new Diagnostic(

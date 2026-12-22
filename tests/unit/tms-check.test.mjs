@@ -40,7 +40,7 @@ it("reads the official root without transmitting configured credentials or follo
   await check([], o);
   expect(o.send.mock.calls).toEqual([
     [
-      "https://d1koyi9gmfyw6w.cloudfront.net/",
+      "https://d2fx6o52qv8n2b.cloudfront.net/",
       expect.objectContaining({ redirect: "manual" }),
     ],
   ]);
@@ -98,7 +98,7 @@ it("uses one read-only authenticated request with the existing page validator", 
   o.key = "test-only-key";
   o.send
     .mockResolvedValueOnce(new Response(docs))
-    .mockResolvedValueOnce(Response.json({ items: [], next_page: null }));
+    .mockResolvedValueOnce(Response.json({ data: [], next_page: null }));
   await check(["--authenticated"], o);
   const [url, init] = o.send.mock.calls[1];
   expect(url).toMatch(/per_page=1$/);

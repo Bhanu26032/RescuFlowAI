@@ -33,3 +33,7 @@ Codex inspected the prior local run, instrumented the unchanged baseline, compar
 ## 22 December 2026 · TMS diagnostic follow-up
 
 Codex compared Windows, Node and a fresh browser session, improved sanitized diagnostic errors and local attempt protection, and tested the CLI with isolated fixtures. No remote writes or credentialed requests occurred.
+
+## 22 December 2026 · Sandbox correction
+
+Codex migrated the trusted hostname, verified the eleven documentation markers, created one authorized tenant and performed scoped GETs. Only sanitized type information and aggregate counts were used to correct validation and tests. No shipment updates, paid AI requests, publication or deployment occurred.

@@ -18,7 +18,7 @@ See [private chat and demo instructions](docs/customer.md). With PostgreSQL bina
 
 Defaults work without a file for the landing page. Copy .env.example to .env.local for overrides. APP_BASE_URL defaults to the local origin. ENABLE_EVAL_API defaults to false and gates both evaluator routes. REMINDER_DELAY_MINUTES (45 after publication), ESCALATION_DELAY_MINUTES (30 after reminder) and POLL_INTERVAL_SECONDS (300) are provisional positive integers.
 
-Leave TMS_BASE_URL at the supplied host. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set OPENAI_API_KEY and OPENAI_MODEL privately for genuine inference. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
+Set TMS_BASE_URL to https://d2fx6o52qv8n2b.cloudfront.net in each server environment. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set OPENAI_API_KEY and OPENAI_MODEL privately for genuine inference. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
 
 ## Milestone 5
 
@@ -34,7 +34,7 @@ Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. For bro
 
 Authorized participants can put ndr_events.jsonl and sample_conversations.jsonl in ignored pilot/ and run `npm run dataset`. Never commit or serve those files.
 
-The landing page, application health, settings, scheduling policy and aggregate inspection work locally. All four migrations, worker and persistence run on disposable PostgreSQL 17.12 in tests. TMS and message generation use synthetic fixtures only in tests. Live TMS verification remains blocked in Codex. The AI engine and evaluator are implemented locally. Genuine model verification, real outreach, hosted database, customer UI, console and deployment remain pending.
+All six migrations, worker, chat and operations console run locally. The replacement sandbox passed [authenticated read verification](docs/tms-contract.md). Use npm.cmd run tms:check -- --authenticated for a scoped check. Reuse the existing tenant. Genuine AI, remote shipment changes, production hosting and deployment remain pending.
 
 See [database setup](docs/database.md) for the separate `npm run test:db` suite, migration and worker calls. The backend requires private database, TMS and security settings. No external service is needed for the landing page. Review [contract assumptions](docs/tms-contract.md) before enabling any live work.
 
@@ -54,4 +54,4 @@ Milestone 2 — Codex implemented the server adapter, SQL migration and executor
 
 ## Milestone 8 local evaluation
 
-Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](docs/evaluation-methodology.md) for denominators and [external checks](docs/external-verification.md) for authorization and deployment prerequisites. The latest controlled replay matched 285/300 strict outcomes after Milestone 8.1. Genuine inference, live TMS contracts, delivery outcomes and costs remain unverified. Administrator history is available at /ops/evaluation on the demo server.
+Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](docs/evaluation-methodology.md) for denominators and [external checks](docs/external-verification.md) for authorization and deployment prerequisites. The latest controlled replay matched 285/300 strict outcomes after Milestone 8.1. Genuine inference, live TMS writes, delivery outcomes and costs remain unverified. Administrator history is available at /ops/evaluation on the demo server.

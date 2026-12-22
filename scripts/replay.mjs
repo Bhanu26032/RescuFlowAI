@@ -198,7 +198,11 @@ export async function replay(pool, secret, provider, context, start, live) {
         const path = new URL(url).pathname;
         if (path.startsWith("/v1/pincodes/")) {
           o.checked.push(path.split("/").pop());
-          return Response.json({ serviceable: true });
+          return Response.json({
+            pincode: path.split("/").pop(),
+            valid: true,
+            serviceable: true,
+          });
         }
         if (
           init.method !== "POST" ||

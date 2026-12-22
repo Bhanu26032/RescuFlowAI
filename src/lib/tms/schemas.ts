@@ -80,7 +80,7 @@ export class Fault extends Error {
     super(code);
   }
 }
-// Provisional envelopes. Only retain fields used by this adapter.
+// Keep the minimum required NDR projection. Write receipts remain provisional.
 export const ndr = z.object({
   brand: z.string().trim().min(1).max(100).optional(),
   attempted_at: z.iso.datetime({ offset: true }).optional(),
@@ -95,26 +95,51 @@ export const ndr = z.object({
     .optional(),
 });
 export type Ndr = z.infer<typeof ndr>;
-export const page = z.object({
-  items: z.array(ndr).max(50),
-  next_page: z.number().int().positive().max(10000).nullable(),
-});
+export const page = z
+  .object({
+    data: z.array(ndr).max(50),
+    page: z.number().int().positive().optional(),
+    per_page: z.number().int().positive().max(50).optional(),
+    total: z.number().int().nonnegative().optional(),
+    next_page: z.number().int().positive().max(10000).nullable(),
+  })
+  .refine(
+    (p) =>
+      p.data.length <= (p.per_page ?? 50) &&
+      (p.total === undefined || p.total >= p.data.length) &&
+      (p.next_page === null || p.next_page > (p.page ?? 0)),
+  );
 export const receipt = z.object({
   success: z.literal(true),
   reference: id.optional(),
 });
+// Only explicit per-key proof can resolve an uncertain mutation. Ordinary
+// sandbox events have no such proof. Discard free-text details at the boundary.
+const proof = z.object({
+  idempotency_key: z.uuid(),
+  action: z.string(),
+  success: z.boolean(),
+  reference: id.optional(),
+});
+const historyEvent = z
+  .object({
+    at: z.iso.datetime({ offset: true }),
+    event: text,
+    detail: z.string(),
+    idempotency_key: z.never().optional(),
+  })
+  .transform(({ at, event }) => ({ at, event }));
 export const shipment = z.object({
   awb: id,
-  timeline: z
-    .array(
-      z.object({
-        idempotency_key: z.uuid(),
-        action: z.string(),
-        success: z.boolean(),
-        reference: id.optional(),
-      }),
-    )
-    .optional(),
+  status: text.optional(),
+  timeline: z.array(z.union([proof, historyEvent])).optional(),
 });
-export const service = z.object({ serviceable: z.boolean() });
-export const tenant = z.object({ api_key: z.string().trim().min(1) });
+export const service = z.object({
+  pincode: pin,
+  valid: z.boolean(),
+  serviceable: z.boolean(),
+});
+export const tenant = z.object({
+  tenant_id: z.string().min(1),
+  api_key: z.string().trim().min(1),
+});

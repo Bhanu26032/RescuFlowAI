@@ -84,7 +84,11 @@ async function setup() {
       if (String(url).includes("pincodes")) {
         await mode.pinGate?.();
         if (mode.pin === "down") throw Error("fixture");
-        return Response.json({ serviceable: mode.pin === "ok" });
+        return Response.json({
+          pincode: String(url).split("/").pop(),
+          valid: true,
+          serviceable: mode.pin === "ok",
+        });
       }
       if (init?.method === "POST") {
         writes.push(String(init.body));
@@ -904,7 +908,7 @@ it("measures evaluator route scenarios with isolated SDK and TMS transports", as
       );
     }
     if (String(url).includes("/ndr?"))
-      return Response.json({ items: [ndr], next_page: null });
+      return Response.json({ data: [ndr], next_page: null });
     if (init.method === "POST") {
       writes++;
       if (phase === "tms") await delay(120);
@@ -989,7 +993,7 @@ it("uses exact contracts, separates credentials, masks SDK requests and waits fo
     const auth = new Headers(init.headers).get("authorization");
     if (!keys.some((k) => auth === "Bearer " + k)) throw Error("invalid");
     if (String(url).includes("/ndr?"))
-      return Response.json({ items: [ndr], next_page: null });
+      return Response.json({ data: [ndr], next_page: null });
     if (init.method === "POST") {
       sent.push(auth === "Bearer " + keys[0] ? "first" : "second");
       started.resolve();

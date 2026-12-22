@@ -38,7 +38,7 @@ it("persists 2000 synthetic NDRs over 40 pages with ordered timelines", async ()
           reason_code: "COD_NOT_READY",
         };
       });
-      return Response.json({ items, next_page: n === 40 ? null : n + 1 });
+      return Response.json({ data: items, next_page: n === 40 ? null : n + 1 });
     },
   );
   const store = await Store.bind(pool, client, secret);
@@ -121,9 +121,13 @@ async function fixture() {
   };
   const transport: typeof fetch = async (url, init) => {
     if (String(url).includes("/ndr"))
-      return Response.json({ items: [item, item], next_page: null });
+      return Response.json({ data: [item, item], next_page: null });
     if (String(url).includes("/pincodes"))
-      return Response.json({ serviceable: mode.service });
+      return Response.json({
+        pincode: String(url).split("/").pop(),
+        valid: true,
+        serviceable: mode.service,
+      });
     if (init?.method === "POST") {
       const idem = new Headers(init.headers).get("Idempotency-Key")!;
       calls.push(idem);
@@ -368,9 +372,9 @@ it("resumes a failed page, then suppresses the same contact across shipments", a
       if (pages.length === 2) return Response.json({});
       return Response.json(
         n === 1
-          ? { items: [item], next_page: 2 }
+          ? { data: [item], next_page: 2 }
           : {
-              items: [{ ...item, awb: "other", ndr_id: "event-2" }],
+              data: [{ ...item, awb: "other", ndr_id: "event-2" }],
               next_page: null,
             },
       );

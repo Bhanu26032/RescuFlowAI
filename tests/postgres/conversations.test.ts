@@ -104,7 +104,7 @@ it("starts the compiled worker, reports readiness and drains on shutdown", async
       APP_ENCRYPTION_KEY: seed,
       SESSION_SECRET: randomUUID(),
       TMS_API_KEY: key,
-      TMS_BASE_URL: "https://d1koyi9gmfyw6w.cloudfront.net",
+      TMS_BASE_URL: "https://d2fx6o52qv8n2b.cloudfront.net",
       WORKER_POLLING: "false",
       WORKER_CONCURRENCY: "2",
     },
@@ -170,7 +170,7 @@ async function setup(key: string = randomUUID(), generate = draft) {
     { reserve: async () => 0, pause: async () => {} },
     async (url, init) => {
       if (String(url).includes("/ndr"))
-        return Response.json({ items: [sample, sample], next_page: null });
+        return Response.json({ data: [sample, sample], next_page: null });
       if (init?.method === "POST") {
         lastKey = new Headers(init.headers).get("Idempotency-Key");
         writes.push(new URL(String(url)).pathname);

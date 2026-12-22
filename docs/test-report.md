@@ -1,3 +1,9 @@
+## Sandbox hostname migration · 22 December 2026
+
+The new [official origin](reference/tms-api-official.md) returned HTTP 200 to npm.cmd run tms:check. One guarded tenant POST returned 201. The authenticated check, both open pagination samples, closed feed, AWB and shipment reads, timeline and pincode check returned 200. The compiled client used the shared PostgreSQL request budget. See [sanitized schema evidence](tms-contract.md). No remote shipment was changed.
+
+All 257 tests passed. npm.cmd test ran 130 unit and integration cases. npm.cmd run test:db ran 103 PostgreSQL cases including restart, npm.cmd run e2e ran 3 and npm.cmd run test:chat ran 21 browser cases. Worker compilation, ESLint, TypeScript and the Next.js production build passed. New regression checks cover origin validation, page metadata and projection, ordinary history versus write proof, and pincode echo and validity. The controlled replay b7d000ca-bbe8-4367-a304-dc968a721454 produced 285/300 matches and zero unauthorized writes. All 300 individual results matched the earlier controlled run excluding latency.
+
 # Local verification · 22 December 2026
 
 ## Milestone 8.1 root causes

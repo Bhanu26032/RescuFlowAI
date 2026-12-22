@@ -1,6 +1,8 @@
 # External verification and release prerequisites
 
-The participant opened the [official sandbox reference](reference/tms-api-official.md) in a browser. A limited Codex lookup still failed for d1koyi9gmfyw6w.cloudfront.net. This may be environment-specific. No authenticated schemas, remote writes, lost responses or deliveries were verified. Keep observations separate in [the contract](tms-contract.md).
+## Sandbox origin correction · 22 December 2026
+
+[Authenticated read verification](tms-contract.md) succeeded with one dedicated tenant on https://d2fx6o52qv8n2b.cloudfront.net. Reuse that credential and retain the private attempt record. The prior DNS incident is historical. Live shipment mutations, genuine provider use, external evaluator and delivery evidence remain pending.
 
 ## Read-only network checks
 
@@ -18,7 +20,7 @@ Only with the first check successful and an authorized dedicated sandbox key in 
 npm.cmd run tms:check -- --authenticated
 ```
 
-This mode preflights the credential before network access, checks the public documentation without authorization, then issues one authenticated GET of /v1/ndr?status=open&page=1&per_page=1. Only a success marker is printed. Empty pages cannot verify individual NDR fields. The credential in the process environment takes precedence. Never share the key, browser profile, API response or network trace.
+This mode preflights the credential before network access, checks the public documentation without authorization, then issues one authenticated GET of /v1/ndr?status=open&page=1&per_page=1. Only endpoint paths without query values, HTTP statuses and diagnostic summaries are printed. Empty pages cannot verify individual NDR fields. The credential in the process environment takes precedence. Never share the key, browser profile, API response or network trace.
 
 | Signal | Interpretation |
 | --- | --- |
@@ -30,7 +32,7 @@ This mode preflights the credential before network access, checks the public doc
 | DOCUMENTATION_MISMATCH, INVALID_JSON or INVALID_SCHEMA | The expected markers, JSON or provisional envelope were absent. Review sanitized contract evidence before adapting the client. |
 | CREATION_BLOCKED or PRIVATE_STORAGE_ERROR | Review existing credentials and the private attempt record before any further action. |
 
-If tenant creation has ever been attempted with an uncertain outcome, do not repeat it, including from another machine. For a first, explicitly authorized bootstrap only, `npm.cmd run tms:check -- --create-isolated-tenant` stores a private exclusive tenant-attempt.json record before its one POST. A historical attempt from before this guard or another filesystem cannot be detected automatically. Retain the record for reconciliation. A recognized provisional api_key is written exclusively to private/local-rescue-v1/sandbox.env. Do not use active customer credentials for synthetic testing.
+This workspace already has a dedicated sandbox tenant. Do not provision another. Keep private/local-rescue-v1/sandbox.env and tenant-attempt.json private. The guard is local to this filesystem. Never reissue an uncertain provisioning request from another machine.
 
 After a successful approved provider smoke, confirm separate API spending and sandbox write authorization. Check that tomorrow is an allowed IST delivery day. With [pricing and credentials](evaluation.md) configured, use
 
@@ -39,7 +41,7 @@ $env:EVAL_RUN_ID = [guid]::NewGuid().ToString()
 npm.cmd run evaluate -- live --approve-api-spend --approve-sandbox-writes
 ```
 
-This bounds listing checks to two pages per status and uses five synthetic scenarios for the five mutation types. Verify synthetic identity, AWB lookup, shipment timeline, pin check, idempotency evidence and the shared 30/minute budget. Stop at the first unresolved case. Existing response validators and timeline fields remain provisional. Record only reviewed field names and types. Never provide raw payloads or credentials. An independent live evaluator check is still required on fresh synthetic records. The CLI exercises the agent directly. With ENABLE_EVAL_API=true in an isolated server, use [the evaluator requests](requirements.md) over a private connection, verify response keys, action completion and timeline, then disable the flag. No staff login is required for the two evaluator routes.
+This bounds listing checks to two pages per status and uses five synthetic scenarios for the five mutation types. Verify synthetic identity, AWB lookup, shipment timeline, pin check, idempotency evidence and the shared 30/minute budget. Stop at the first unresolved case. Write acknowledgements and any per-key proof remain provisional. Record only reviewed field names and types. Never provide raw payloads or credentials. An independent live evaluator check is still required on fresh synthetic records. The CLI exercises the agent directly. With ENABLE_EVAL_API=true in an isolated server, use [the evaluator requests](requirements.md) over a private connection, verify response keys, action completion and timeline, then disable the flag. No staff login is required for the two evaluator routes.
 
 ## Human language review
 

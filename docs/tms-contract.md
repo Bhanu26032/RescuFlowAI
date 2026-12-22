@@ -2,13 +2,31 @@
 
 ## Authoritative reference
 
-The participant successfully retrieved the sandbox documentation through their browser. The [official TMS API reference](reference/tms-api-official.md) preserves the supplied text verbatim. It confirms the base URL, Bearer authentication, endpoint paths, request fields, pagination terminator, request limit, retry guidance, idempotency header, event name and IST scheduling restrictions.
+The participant successfully retrieved the sandbox documentation through their browser. The [official TMS API reference](reference/tms-api-official.md) preserves the supplied operations with the updated base URL. It confirms the base URL, Bearer authentication, endpoint paths, request fields, pagination terminator, request limit, retry guidance, idempotency header, event name and IST scheduling restrictions.
 
-Codex previously encountered DNS failures and repeated one GET / after receiving this copy. The request again failed before HTTP with curl exit 6. The difference may be environment-specific. Browser access to documentation establishes neither API response formats nor successful authenticated operations. Keep the official hostname unchanged.
+## Verified sandbox reads · 22 December 2026
+
+The replacement origin https://d2fx6o52qv8n2b.cloudfront.net resolved from Node. GET / returned HTTP 200 with all eleven operation markers, Bearer authentication, Retry-After, next_page, Idempotency-Key and the IST scheduling restrictions. The previous DNS incident concerned the retired origin. Only the base URL line of the supplied reference changed.
+
+| Operation | Observed result and sanitized schema |
+| --- | --- |
+| POST /v1/sandbox/tenants | HTTP 201 once. tenant_id and api_key are strings. Reuse the dedicated key in ignored private storage. Retain the provisioning guard. |
+| GET /v1/ndr | HTTP 200. data is an array. page, per_page and total are numbers. next_page is a positive integer or null. Open pages 1, 2 and 40 contained 50 rows each at the standard size. The last page had null next_page. A closed page was empty. A separate two-row check confirmed disjoint IDs on consecutive pages. |
+| GET /v1/ndr?awb=… | HTTP 200 with one matching NDR, string status and null next_page. Also verified with status=open. |
+| GET /v1/shipments/{awb} | HTTP 200. Matching string awb, brand, status and payment_mode, numeric cod_amount, address object, null next_attempt in this sample, boolean opted_out and array timeline. |
+| Shipment timeline | One event had string at, event and detail. at parsed as an offset timestamp. Only at and event leave the history decoder. No idempotency proof was observed. |
+| GET /v1/pincodes/{pincode} | HTTP 200. Matching string pincode and boolean valid and serviceable, both true in this sample. A mismatched echo fails closed. Both flags must be true for serviceability. |
+
+Sample NDRs included string ndr_id, awb, brand, reason_code, courier_remark, attempted_at and payment_mode, numeric attempt_no and cod_amount, customer and address objects, and an items array. Customer included string name and phone and a nullable language preference. The adapter retains only required fields. The outer data array is distinct from a shipment's product items. The client normalizes decoded pages to the existing internal items list. Metadata is checked when present. The live sample is evidence of observed types only.
+
+### Unverified operations
+
+Creation of a synthetic NDR, shipment mutations and webhook registration were outside this read-only verification. Their existing response validators remain provisional. A successful write receipt currently requires success true and an optional reference. HTTP 202 remains inconclusive. The previous per-key timeline proof shape is retained only as a separate reconciliation path. A timestamp, event or detail cannot prove that a particular logical write succeeded. Live retention of idempotency keys, retry behavior under faults, webhook delivery and downstream delivery outcomes still require separate verification.
+
 
 ## Implementation summary
 
-Pilot README and participant specification point to https://d1koyi9gmfyw6w.cloudfront.net with docs at /. Use Bearer authentication after POST /v1/sandbox/tenants with `{"name":"rescueflow-ai"}`. Keep keys server-side. Prefix the following paths with /v1.
+The participant’s updated sandbox URL is https://d2fx6o52qv8n2b.cloudfront.net with docs at /. Use Bearer authentication after POST /v1/sandbox/tenants with `{"name":"rescueflow-ai"}`. Keep keys server-side. Prefix the following paths with /v1.
 
 | Method and path | Input |
 |---|---|
@@ -25,28 +43,15 @@ Pilot README and participant specification point to https://d1koyi9gmfyw6w.cloud
 
 30 requests/min/key. Honor 429 Retry-After. Retry transient 5xx and lost responses with exponential backoff and jitter. Persist Idempotency-Key before each applicable write and reuse for identical logical retries. Keep polling even with webhooks.
 
-## Observed 21 December 2026
+## Historical observations on the retired origin · 21 December 2026
 
 GET / via curl failed DNS resolution (exit 6) inside and outside sandbox. Resolve-DnsName returned CloudFront authority information without a host address. No HTTP status, headers, response schemas or pagination observed. The local pilot README and supplied contract were available. Live documentation was inaccessible. No tenant POST, key storage, NDR or shipment fetch, or mutation.
 
-## Verification still needed
+## Historical Milestone 2 recheck
 
 Milestone 2 recheck on 21 December 2026 used one curl GET / and Resolve-DnsName for the exact host. curl again exited 6 and the A lookup returned no usable address. No HTTP status or live schema was observed. No OS networking changes, tenant, NDR creation, pincode calls or writes. When reachable, verify writes only on newly created synthetic sandbox AWBs. Keep bootstrap and administrative idempotency UUIDs durable in the trusted caller. Tenant creation makes only one attempt.
 
-### Existing adapter assumptions pending verification
-
-The reference does not specify JSON envelopes, key names for most response values, webhook authentication or retention of idempotency keys. The following table describes existing local parser expectations exercised with synthetic fixtures. Do not use this table as evidence of live schemas. In particular, the shipment description mentions status and timeline without specifying their representation.
-
-src/lib/tms/schemas.ts groups response types, request validation and error codes. client.ts groups fixed-host transport, rate reservation, retries, pagination and pincode lookup. actions.ts owns dispatch and evidence checks. db/store.ts owns SQL, shared limits, polling and webhook hints.
-
-| Operation | Minimum provisional JSON |
-|---|---|
-| Tenant | api_key string |
-| Page and AWB lookup | items array and next_page positive integer or null. AWB lookup expects a single terminal page |
-| NDR and sandbox creation | ndr_id, awb, reason_code from the five pilot values, optional customer with phone |
-| Shipment | awb and optional timeline array with idempotency_key UUID, action, success boolean and optional reference |
-| Serviceability | serviceable boolean |
-| Writes and registration | success true, optional reference. HTTP 202 is inconclusive |
+### Local constraints
 
 IDs allow letters, digits, underscore and hyphen up to 128 characters. Contact normalization assumes an Indian mobile number with optional country prefix. Unsupported shapes fail closed. Pages advance strictly up to 10,000 with at most 50 rows. Repeated NDR IDs are filtered. A webhook hint provisionally contains type ndr.created, awb and ndr_id. Re-fetch via trusted AWB lookup before ingestion. Verify signing, freshness, replay identity and status before registering any real URL. No public handler exists.
 
@@ -56,13 +61,13 @@ The server uses Bearer authentication except for bootstrap. Redirects are forbid
 
 ### Remaining live checks
 
-When this environment can reach the supplied host, create or reuse one tenant and save the key directly in ignored .env.local without console output. Read one open page and one matching shipment. Record only status, field types and pagination keys. Check tenant response fields, empty pages, stable IDs, webhook authenticity, deduplication lifetime, delivery signals and reconciliation after timeout. Restrict write checks to dedicated synthetic shipments.
+Reuse the existing isolated tenant. Any future write checks require separate authorization and new synthetic shipments. Never use existing customer shipments.
 
 ## Milestone 5 recheck
 
 The participant reconfirmed the same eleven operations. One ordinary curl GET of the official root failed DNS resolution again with exit 6 and no HTTP response. No credential was available. No alternate host or mutation was used. Response parsing and idempotency retention remain unverified. Contradictory same-key action, failure or reference evidence now leaves the ledger uncertain. No undocumented response fields were added.
 
-### TMS connectivity follow-up
+### Historical connectivity follow-up on the retired origin
 
 The participant can load the official documentation in their regular browser. In this runtime Windows returned HostNotFound and Node 24.12.0 returned ENOTFOUND. Direct A and AAAA queries using configured resolvers each returned ENODATA. A clean Edge session reported ERR_NAME_NOT_RESOLVED. No authenticated HTTP result is available. See [read-only diagnostics](external-verification.md).
 

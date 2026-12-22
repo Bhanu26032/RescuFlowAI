@@ -29,7 +29,7 @@ export async function restartFixture(lose: boolean) {
     async (url, init) => {
       if (String(url).includes("/ndr"))
         return Response.json({
-          items: [
+          data: [
             {
               awb: "restart",
               ndr_id: "restart-1",

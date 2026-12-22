@@ -26,6 +26,7 @@
 - [x] 8b Score all outcomes, add protected reports and heartbeat.
 - [x] 8c Verify controlled runs, safety, migrations and regressions.
 - [ ] 8d Run approved genuine smoke, full AI evaluation and cost review.
-- [ ] 8e Verify isolated sandbox and external evaluator when connectivity and authorization permit.
+- [x] 8e Verify isolated tenant, authenticated pagination, lookup, shipment history and pincode.
+- [ ] 8f Verify approved synthetic mutations and external evaluator separately.
 - [ ] Later review hosting and submission with participant approval.
 - [x] 8.1 Diagnose confirmation stages, correct consent and field handling, retest and compare grouped results.

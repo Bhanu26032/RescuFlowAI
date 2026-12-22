@@ -26,7 +26,7 @@ const ok = () => Response.json({ awb: "A" });
 it("provisions only with an explicit bootstrap key and keeps sandbox calls scoped", async () => {
   const call = vi.fn<typeof fetch>(async (url) =>
     String(url).endsWith("/tenants")
-      ? Response.json({ api_key: "fixture" })
+      ? Response.json({ tenant_id: "test", api_key: "fixture" })
       : String(url).endsWith("/webhooks")
         ? Response.json({ success: true })
         : Response.json(row(1)),
@@ -138,7 +138,7 @@ it("restricts origin and sends server bearer header", async () => {
   const { client } = setup(call);
   await client.shipment("A");
   expect(call.mock.calls[0][0]).toBe(
-    "https://d1koyi9gmfyw6w.cloudfront.net/v1/shipments/A",
+    "https://d2fx6o52qv8n2b.cloudfront.net/v1/shipments/A",
   );
   expect(new Headers(call.mock.calls[0][1]?.headers).get("Authorization")).toBe(
     "Bearer fixture-only",
@@ -206,7 +206,7 @@ it("iterates 2000 synthetic records using 40 paged requests", async () => {
     const query = new URL(String(url)).searchParams;
     const n = Number(query.get("page"));
     return Response.json({
-      items: Array.from({ length: 50 }, (_, i) => row(50 * (n - 1) + i)),
+      data: Array.from({ length: 50 }, (_, i) => row(50 * (n - 1) + i)),
       next_page: n === 40 ? null : n + 1,
     });
   });
@@ -218,7 +218,7 @@ it("iterates 2000 synthetic records using 40 paged requests", async () => {
 it("deduplicates across nonconsecutive closed pages", async () => {
   const { client } = setup(async (url) =>
     Response.json({
-      items: [row(1)],
+      data: [row(1)],
       next_page: String(url).includes("page=1&") ? 3 : null,
     }),
   );
@@ -229,7 +229,7 @@ it("deduplicates across nonconsecutive closed pages", async () => {
 });
 it("rejects nonadvancing pagination", async () => {
   const { client } = setup(async () =>
-    Response.json({ items: [], next_page: 1 }),
+    Response.json({ data: [], next_page: 1 }),
   );
   await expect(client.pages("open").next()).rejects.toThrow("response");
 });
@@ -276,7 +276,11 @@ it("fails closed when serviceability is unavailable", async () => {
 it("uses exact official bodies and stable idempotency headers for all five actions", async () => {
   const call = vi.fn<typeof fetch>(async (url) =>
     String(url).includes("pincodes")
-      ? Response.json({ serviceable: true })
+      ? Response.json({
+          pincode: String(url).split("/").pop(),
+          valid: true,
+          serviceable: true,
+        })
       : Response.json({ success: true }),
   );
   const { client } = setup(call);
@@ -298,4 +302,65 @@ it("uses exact official bodies and stable idempotency headers for all five actio
     expect(JSON.parse(String(init?.body))).toEqual(action.body);
     expect(new Headers(init?.headers).get("Idempotency-Key")).toBe(key);
   }
+});
+it("pins the published origin and rejects lookalike or insecure hosts", async () => {
+  const { features, tmsOrigin } = await import("../../src/lib/config/schema");
+  const valid = (url: string) =>
+    features.tms.safeParse({ TMS_BASE_URL: url, TMS_API_KEY: "fixture" })
+      .success;
+  expect(valid(tmsOrigin)).toBe(true);
+  expect(valid(tmsOrigin + ".example.invalid")).toBe(false);
+  expect(valid(tmsOrigin.replace("https:", "http:"))).toBe(false);
+});
+it("validates sandbox page metadata and strips unused personal fields", async () => {
+  const packet = {
+    page: 1,
+    per_page: 1,
+    total: 1,
+    next_page: null,
+    data: [{ ...row(1), address: { city: "fixture" }, courier_remark: "omit" }],
+  };
+  const { client } = setup(async () => Response.json(packet));
+  expect(await client.lookup("a1")).toEqual([row(1)]);
+  expect((await client.pages("open", 1).next()).value).toEqual({
+    items: [row(1)],
+    next: null,
+  });
+  for (const change of [
+    { page: 2 },
+    { per_page: 2 },
+    { total: 0 },
+    { data: undefined, items: [row(1)] },
+  ])
+    await expect(
+      setup(async () => Response.json({ ...packet, ...change }))
+        .client.pages("open", 1)
+        .next(),
+    ).rejects.toThrow("response");
+});
+it("keeps ordinary shipment history separate from correlated write proof", async () => {
+  const at = "2026-01-05T04:30:00Z";
+  const history = { at, event: "attempt", detail: "omit" };
+  const client = setup(async () =>
+    Response.json({ awb: "A", status: "open", timeline: [history] }),
+  ).client;
+  expect(await client.shipment("A")).toEqual({
+    awb: "A",
+    status: "open",
+    timeline: [{ at, event: "attempt" }],
+  });
+  const malformed = setup(async () =>
+    Response.json({
+      awb: "A",
+      timeline: [{ ...history, idempotency_key: "untrusted" }],
+    }),
+  ).client;
+  await expect(malformed.shipment("A")).rejects.toThrow("response");
+});
+it("checks the pincode echo and never accepts an invalid location as serviceable", async () => {
+  const client = setup(async () =>
+    Response.json({ pincode: "110001", valid: false, serviceable: true }),
+  ).client;
+  expect((await client.serviceability("110001")).serviceable).toBe(false);
+  await expect(client.serviceability("110002")).rejects.toThrow("response");
 });
