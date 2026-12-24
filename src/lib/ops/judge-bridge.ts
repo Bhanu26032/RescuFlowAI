@@ -2,7 +2,7 @@ import "server-only";
 import { read, reply } from "../customer/http";
 import { Fault } from "../tms/schemas";
 
-export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "chat" | "handoff", request?: Request) {
+export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "chat" | "handoff" | "evaluate", request?: Request, evaluatorHandle?: string) {
   const endpoint = process.env.JUDGE_BRIDGE_URL;
   const key = process.env.JUDGE_BRIDGE_KEY;
   if (!endpoint || !/^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com\/?$/.test(endpoint) ||
@@ -10,7 +10,11 @@ export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "cha
   let body: string | undefined;
   const chat = path === "chat" || path === "handoff";
   const headers: Record<string, string> = { "x-rescue-bridge-key": key };
-  if (path !== "ready" && request) {
+  if (path === "evaluate") {
+    if (evaluatorHandle !== undefined && !/^[\w-]{43}$/.test(evaluatorHandle)) return reply({ error: "invalid" }, 400);
+    headers["x-rescue-evaluator"] = evaluatorHandle ?? "start";
+  }
+  if (path !== "ready" && path !== "evaluate" && request) {
     const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)(__Host-rf=[\w-]{43})(?:;|$)/)?.[1];
     const scope = request.headers.get("x-chat-scope");
     if (cookie) headers.cookie = cookie;
@@ -28,15 +32,15 @@ export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "cha
     }
   }
   try {
-    const url = new URL(path, endpoint);
+    const url = new URL(path === "evaluate" ? "chat" : path, endpoint);
     const after = chat && request ? new URL(request.url).searchParams.get("after") : undefined;
     if (after && /^\d{1,10}$/.test(after)) url.searchParams.set("after", after);
     const response = await fetch(url, {
       method: body ? "POST" : "GET",
       headers,
-      body, signal: AbortSignal.timeout(12000), cache: "no-store", redirect: "error",
+      body, signal: AbortSignal.timeout(path === "evaluate" ? 14000 : 12000), cache: "no-store", redirect: "error",
     });
-    if (response.status >= 500) return reply({ error: "operations_unavailable" }, 503);
+    if (response.status >= 500 && path !== "evaluate") return reply({ error: "operations_unavailable" }, 503);
     const result = reply(await response.json(), response.status);
     const cookie = path === "chat" && response.headers.get("set-cookie");
     if (cookie && /^__Host-rf=[\w-]{43}; Path=\/; Max-Age=3600; SameSite=Strict; HttpOnly; Secure$/.test(cookie))

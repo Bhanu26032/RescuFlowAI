@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { reply } from "../customer/http";
+import { evaluateHosted, probeHostedEvaluator } from "../ai/evaluator";
 import { judgeDatabaseDesk, judgeDatabaseReady } from "./judge-database";
 import { judgeHandoff, runJudgeChat, startJudgeChat } from "./judge-chat";
 
@@ -24,6 +25,15 @@ export async function handler(event: Invocation) {
     response = reply({ error: "access_denied" }, 403);
   } else if (event.routeKey === "GET /ready") {
     response = await judgeDatabaseReady();
+  } else if (event.routeKey === "GET /evaluator-ready") {
+    response = event.requestContext === undefined ? await probeHostedEvaluator() : reply({ error: "access_denied" }, 403);
+  } else if (event.routeKey === "POST /chat" && event.headers?.["x-rescue-evaluator"] !== undefined) {
+    const selector = event.headers["x-rescue-evaluator"];
+    response = event.isBase64Encoded || typeof event.body !== "string" || Buffer.byteLength(event.body) > 32768
+      ? reply({ error: "invalid" }, 400)
+      : await evaluateHosted(new Request(new URL("/api/eval/conversations", process.env.APP_BASE_URL!), {
+        method: "POST", headers: { "content-type": "application/json" }, body: event.body,
+      }), selector === "start" ? undefined : selector);
   } else if (event.routeKey === "POST /ops" && !event.isBase64Encoded &&
     typeof event.body === "string" && Buffer.byteLength(event.body) <= 32768) {
     const origin = process.env.APP_BASE_URL!;

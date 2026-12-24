@@ -25,6 +25,7 @@ it("authenticates and bounds Lambda requests before reading from PostgreSQL", as
   expect((await handler({ routeKey: "GET /ready" })).statusCode).toBe(403);
   expect((await handler({ routeKey: "GET /customer", headers })).statusCode).toBe(400);
   expect((await handler({ routeKey: "POST /official-start", headers, body: "{}", requestContext: {} })).statusCode).toBe(403);
+  expect((await handler({ routeKey: "GET /evaluator-ready", headers, requestContext: {} })).statusCode).toBe(403);
   expect((await handler({ routeKey: "POST /ops", headers, body: "x".repeat(32769) })).statusCode).toBe(400);
   expect(judgeDatabaseReady).not.toHaveBeenCalled();
   expect(judgeDatabaseDesk).not.toHaveBeenCalled();
@@ -33,6 +34,24 @@ it("authenticates and bounds Lambda requests before reading from PostgreSQL", as
   const call = vi.mocked(judgeDatabaseDesk).mock.calls[0][0];
   expect(call.headers.get("origin")).toBe("https://judges.example.invalid");
   expect(call.headers.has("x-rescue-bridge-key")).toBe(false);
+});
+
+it("sends evaluator requests through the authenticated bridge without forwarding browser headers", async () => {
+  const key = randomBytes(32).toString("hex");
+  vi.stubEnv("JUDGE_BRIDGE_KEY", key);
+  vi.stubEnv("JUDGE_BRIDGE_URL", "https://example123.execute-api.ap-south-1.amazonaws.com");
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ messages: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  const handle = randomBytes(32).toString("base64url");
+  const request = new Request("https://judges.example.invalid/api/eval/conversations/" + handle + "/messages", {
+    method: "POST", headers: { "content-type": "application/json", "x-rescue-evaluator": "start", cookie: "sample=browser" },
+    body: JSON.stringify({ text: "Help" }),
+  });
+  expect((await forwardJudgeRequest("evaluate", request, handle)).status).toBe(200);
+  expect(fetcher.mock.calls[0][0].pathname).toBe("/chat");
+  expect(fetcher.mock.calls[0][1].headers).toEqual({
+    "content-type": "application/json", "x-rescue-bridge-key": key, "x-rescue-evaluator": handle,
+  });
 });
 
 it("forwards only judge views and excludes browser credentials from the internal call", async () => {

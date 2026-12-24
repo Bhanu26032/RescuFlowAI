@@ -24,6 +24,12 @@ function configuration() {
   return { key, secret, stopped };
 }
 
+export function archivedOfficialStop(key: string, phone: string | undefined) {
+  if (key !== process.env.JUDGE_OFFICIAL_TMS_KEY || !phone) return false;
+  const { secret, stopped } = configuration();
+  return stopped.includes(createHmac("sha256", secret).update("official-stop:" + phone.slice(-10)).digest("hex"));
+}
+
 type OfficialAction = Exclude<Action["kind"], "opt-out">;
 type Scenario = { reason: z.infer<typeof reason>; awb: string };
 

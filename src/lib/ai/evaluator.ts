@@ -1,6 +1,7 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Pool } from "pg";
+import { Pool } from "pg";
 import { getFeature, getFoundation } from "../config/server";
 import { initialize } from "../conversations/records";
 import { content, explicitStop } from "../conversations/policy";
@@ -10,8 +11,26 @@ import { Tms } from "../tms/client";
 import { Fault, id } from "../tms/schemas";
 import { Agent } from "./agent";
 import { configured } from "./provider";
+import { databaseOptions, hostedDemo, schemaReady } from "../config/runtime";
+import { archivedOfficialStop } from "../ops/judge-official";
 
-let pool: Pool | undefined;
+let hostedPool: Promise<Pool> | undefined;
+async function openHostedEvaluatorDatabase() {
+  const connection = process.env.JUDGE_CHAT_DATABASE_URL;
+  if (!connection) throw new Fault("storage");
+  const url = new URL(connection);
+  if (url.pathname !== "/rf_judge" || url.username !== "rf_judge_chat") throw new Fault("storage");
+  url.pathname = "/rf_judge_sessions";
+  const pool = new Pool({ ...databaseOptions(url.href, process.env, true), max: 2 });
+  pool.on("error", () => console.warn("Evaluator database connection interrupted"));
+  try {
+    await schemaReady(pool);
+    return pool;
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+}
 const start = z.strictObject({
   awb: id,
   tms_api_key: z.string().regex(/^[!-~]{1,4096}$/),
@@ -36,6 +55,7 @@ async function processRequest(
   req: Request,
   handle: string | undefined,
   signal: AbortSignal,
+  database: () => Pool | Promise<Pool>,
 ) {
   const stream = req.body?.getReader();
   if (!stream) return json({ error: "invalid" }, 400);
@@ -77,7 +97,7 @@ async function processRequest(
   )
     return json({ error: "invalid" }, 400);
   const secret = getFeature("security").APP_ENCRYPTION_KEY;
-  const db = (pool ??= openDatabase());
+  const db = await database();
   const stop = next.success && explicitStop(next.data.text);
   if (
     !stop &&
@@ -98,7 +118,8 @@ async function processRequest(
     );
     const items = await tms.lookup(awb, signal, true);
     if (items.length !== 1) throw new Fault("conflict");
-    await tms.shipment(awb, signal);
+    const shipment = await tms.shipment(awb, signal);
+    if (shipment.opted_out === true || archivedOfficialStop(key, items[0].customer?.phone)) throw new Fault("conflict");
     const s = await Store.bind(db, tms, secret);
     const nid = await transaction(db, async (client) => {
       await s.save(client, items[0], "open");
@@ -141,16 +162,53 @@ export async function evaluate(req: Request, handle?: string) {
   if (!cfg.success || !cfg.data.ENABLE_EVAL_API ||
     ["hosted-demo", "hosted-demo-worker"].includes(process.env.RF_RUNTIME ?? ""))
     return json({ error: "disabled" }, 404);
+  return runEvaluation(req, handle, cfg.data.EVAL_HTTP_MS, openDatabase);
+}
+
+export async function evaluateHosted(req: Request, handle?: string) {
+  if (!hostedDemo(process.env) || process.env.JUDGE_EVALUATOR_ENABLED !== "true")
+    return json({ error: "disabled" }, 404);
+  return runEvaluation(req, handle, 11500, hostedEvaluatorDatabase);
+}
+
+function hostedEvaluatorDatabase() {
+  return hostedPool ??= openHostedEvaluatorDatabase().catch((error) => {
+    hostedPool = undefined;
+    console.warn("Evaluator database unavailable", (error as { code?: string })?.code ?? "configuration");
+    throw error;
+  });
+}
+
+export async function probeHostedEvaluator() {
+  if (!hostedDemo(process.env) || process.env.JUDGE_EVALUATOR_ENABLED !== "true")
+    return json({ ready: false }, 404);
+  try {
+    const pool = await hostedEvaluatorDatabase();
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      await db.query("INSERT INTO rescue.evaluator_limits VALUES ($1, now(), 1)", ["probe:" + randomUUID()]);
+    } finally {
+      try { await db.query("ROLLBACK"); } finally { db.release(); }
+    }
+    return json({ ready: true });
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    return json({ ready: false, ...(code && /^[A-Z0-9]{5}$/.test(code) ? { code } : {}) }, 503);
+  }
+}
+
+async function runEvaluation(req: Request, handle: string | undefined, timeout: number, database: () => Pool | Promise<Pool>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();
   try {
     return await Promise.race([
-      processRequest(req, handle, controller.signal),
+      processRequest(req, handle, controller.signal, database),
       new Promise<Response>((resolve) => {
         timer = setTimeout(() => {
           controller.abort();
           resolve(json({ error: "outcome_unverified" }, 504));
-        }, cfg.data.EVAL_HTTP_MS);
+        }, timeout);
       }),
     ]);
   } catch (e) {
