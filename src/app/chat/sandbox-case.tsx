@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { View } from "./session";
+import { notifyOps, type View } from "./session";
 
 export function SandboxCase({ view, refresh }: { view: View; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -15,6 +15,7 @@ export function SandboxCase({ view, refresh }: { view: View; refresh: () => void
         "content-type": "application/json", "x-rescue-chat": "1", "x-judge-mode": "handoff",
       }, body: JSON.stringify({ command, text, request: crypto.randomUUID(), thread: view.thread, version: view.version }) });
       if (!response.ok) throw Error();
+      notifyOps();
       if (command === "message") setDraft("");
       refresh();
     } catch { setError("The case changed. Refresh and try again."); }

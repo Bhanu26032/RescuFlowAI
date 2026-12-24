@@ -2,6 +2,12 @@ import { useEffectEvent, useEffect, useRef, useState } from "react";
 import type { View as CustomerView } from "../../lib/customer/http";
 export type View = CustomerView & { officialTms?: boolean };
 export type Command = "text" | "stop" | "help" | "confirm" | "change";
+export function notifyOps() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel("rescueflow-ops");
+  channel.postMessage(null);
+  channel.close();
+}
 export function useChat() {
   const [view, set] = useState<View>(),
     [busy, working] = useState(""),
@@ -60,6 +66,7 @@ export function useChat() {
     ];
     latest.current = { ...snap, messages };
     set(latest.current);
+    if (snap.officialTms !== undefined && (payload || (!prev && invited.current))) notifyOps();
     if (snap.more) return await sync();
     return true;
   }
@@ -106,8 +113,11 @@ export function useChat() {
       } finally {
         running = false;
       }
-      if (active && !ended.current)
-        timer = window.setTimeout(poll, Math.min(30000, 2500 * 2 ** errors));
+      if (active && !ended.current) {
+        const view = latest.current;
+        const interval = view?.officialTms !== undefined && !view.operator && view.state !== "EXECUTING_ACTION" ? 8000 : 2500;
+        timer = window.setTimeout(poll, Math.min(30000, interval * 2 ** errors));
+      }
     }
     reset.current = () => {
       clearTimeout(timer);

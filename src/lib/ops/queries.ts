@@ -37,6 +37,11 @@ export type JudgeProgress = {
   language: string;
   issue: string | null;
   escalation: string | null;
+  action: string | null;
+  execution: string | null;
+  proposal: string | null;
+  confirmation: string | null;
+  paymentStatus: string | null;
   activity: Date;
   outreach: number;
   contacted: number;
@@ -90,10 +95,13 @@ export function cohort(
     state: progress.state, status: progress.status,
     resolution: progress.resolution, owner: progress.owner, language: progress.language,
     issue: progress.issue, escalation: progress.escalation, activity: progress.activity,
+    action: progress.action, execution: progress.execution, proposal: progress.proposal,
+    confirmation: progress.confirmation, payment_status: progress.paymentStatus,
     outreach: progress.outreach, contacted: progress.contacted, resolved: progress.resolved,
   }))}::jsonb)
    AS live(source uuid,official boolean,official_action text,state text,status text,resolution text,owner text,language text,issue text,
-     escalation text,activity timestamptz,outreach int,contacted int,resolved int) ON live.source=n.id` : "";
+     escalation text,action text,execution text,proposal text,confirmation text,payment_status text,
+     activity timestamptz,outreach int,contacted int,resolved int) ON live.source=n.id` : "";
   const current = (field: string, original: string) => progress
     ? `CASE WHEN live.source IS NOT NULL THEN live.${field} ELSE ${original} END` : original;
   const active = (field: string) => progress ? `coalesce(live.${field},0)>0` : "false";
@@ -108,9 +116,10 @@ export function cohort(
  (${active("resolved")} AND NOT ${official}) simulated_resolution,
  (${active("resolved")} AND ${official}) official_resolution,
  ${progress ? "CASE WHEN live.official THEN live.official_action END" : "NULL::text"} official_action,
- ${current("activity", "coalesce(c.updated_at,n.discovered_at)")} activity,a.kind action,a.state execution,a.updated_at executed,
- p.kind proposal,p.status confirmation,
- CASE WHEN pay.state='UNCERTAIN' THEN 'Payment change unresolved'
+ ${current("activity", "coalesce(c.updated_at,n.discovered_at)")} activity,
+ ${current("action", "a.kind")} action,${current("execution", "a.state")} execution,a.updated_at executed,
+ ${current("proposal", "p.kind")} proposal,${current("confirmation", "p.status")} confirmation,
+ ${current("payment_status", `CASE WHEN pay.state='UNCERTAIN' THEN 'Payment change unresolved'
  WHEN p.kind='payment-mode' AND p.status='proposed' THEN 'Prepaid requested · awaiting consent'
  WHEN pay.state IN ('PENDING','IN_PROGRESS') THEN 'Prepaid requested · processing'
  WHEN pay.state='FAILED' THEN 'Payment change failed'
@@ -119,7 +128,7 @@ export function cohort(
    AND e.event_key='payment-awaiting:'||pay.id::text AND e.kind='payment_awaiting'
  ) THEN 'Awaiting payment · last verified status'
  WHEN pay.state='SUCCEEDED' THEN 'Prepaid accepted · payment unverified'
- WHEN n.reason='COD_NOT_READY' THEN 'COD reported' END payment_status,
+ WHEN n.reason='COD_NOT_READY' THEN 'COD reported' END`)} payment_status,
  CASE WHEN a.state='SUCCEEDED' AND a.kind<>'opt-out' THEN
  (SELECT CASE WHEN count(distinct kind)=1 THEN min(kind) WHEN count(*)>0 THEN 'outcome_unavailable' END FROM rescue.shipment_events e WHERE e.tenant_id=$1 AND e.shipment_id=n.shipment_id AND e.source='downstream' AND e.kind IN ('delivery_confirmed','rto_confirmed') AND e.at>a.updated_at) END terminal,
  (SELECT kind FROM rescue.shipment_events e WHERE e.tenant_id=$1 AND e.shipment_id=n.shipment_id AND e.correlation=a.id AND e.kind IN ('outcome_unavailable','outcome_read_failed','outcome_check') ORDER BY id DESC LIMIT 1) last_check,
@@ -205,7 +214,7 @@ export async function analytics(
         `,
  evidence AS (SELECT shipment_id,min(kind) kind,min(at) at FROM rescue.shipment_events WHERE tenant_id=$1 AND source='downstream'
  AND kind IN ('delivery_confirmed','rto_confirmed') GROUP BY shipment_id HAVING count(distinct kind)=1),
- facts AS (SELECT c.*,d.kind outcome,d.at delivered,execution='SUCCEEDED' AND action IN ('address','reattempt','payment-mode') initiated,
+ facts AS (SELECT c.*,d.kind outcome,d.at delivered,NOT simulated_resolution AND execution='SUCCEEDED' AND action IN ('address','reattempt','payment-mode') initiated,
  official_action IN ('address','reattempt','payment-mode') official_initiated,
  EXISTS(SELECT 1 FROM rescue.conversation_events ce WHERE ce.tenant_id=$1 AND ce.conversation_id=c.conversation AND ce.kind='takeover') AS taken_over,
  row_number() OVER(PARTITION BY c.shipment_id ORDER BY resolved_at NULLS LAST,c.origin,c.id) resolution_rank,
@@ -222,7 +231,7 @@ export async function analytics(
  count(distinct shipment_id) FILTER(WHERE (initiated AND action='address') OR official_action='address')::int addresses,
  count(distinct shipment_id) FILTER(WHERE (initiated AND action='payment-mode') OR official_action='payment-mode')::int prepaid,
  count(distinct shipment_id) FILTER(WHERE (initiated AND action='reattempt') OR official_action='reattempt')::int scheduled,
- count(distinct shipment_id) FILTER(WHERE (execution='SUCCEEDED' AND action='rto') OR official_action='rto')::int rto_started,
+ count(distinct shipment_id) FILTER(WHERE (NOT simulated_resolution AND execution='SUCCEEDED' AND action='rto') OR official_action='rto')::int rto_started,
  count(distinct shipment_id) FILTER(WHERE (initiated AND (outcome IS NULL OR delivered<=executed)) OR official_initiated)::int pending,
  count(distinct shipment_id) FILTER(WHERE state='OPTED_OUT')::int opted_out,
  count(distinct shipment_id) FILTER(WHERE taken_over)::int takeovers,

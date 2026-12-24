@@ -816,6 +816,7 @@ it("counts scoped judge progress once and clears review without changing deliver
   const progress: JudgeProgress = {
     source, official: false, state: "RESOLVED", status: "open", resolution: "Simulated",
     owner: "automation", language: "en", issue: null, escalation: null,
+    action: "reattempt", execution: "SUCCEEDED", proposal: "reattempt", confirmation: "confirmed", paymentStatus: null,
     activity: new Date(), outreach: 1, contacted: 1, resolved: 1,
   };
   const stats = (live?: JudgeProgress, filters = filter.parse({})) => transaction(pool,
@@ -834,7 +835,13 @@ it("counts scoped judge progress once and clears review without changing deliver
   const marked = listing(f.s.tenant, actor, filter.parse({ priority: "all" }), undefined, false, undefined, progress);
   expect((await pool.query(marked)).rows).toHaveLength(0);
   const resolved = listing(f.s.tenant, actor, filter.parse({ state: "RESOLVED" }), undefined, false, undefined, progress);
-  expect((await pool.query(resolved)).rows).toMatchObject([{ issue: null, priority: null, resolution: "Simulated", state: "RESOLVED" }]);
+  expect((await pool.query(resolved)).rows).toMatchObject([{
+    issue: null, priority: null, resolution: "Simulated", state: "RESOLVED", action: "reattempt", execution: "SUCCEEDED",
+  }]);
+  const detail = listing(f.s.tenant, actor, filter.parse({}), source, false, undefined, progress);
+  expect((await pool.query(detail)).rows).toMatchObject([{
+    id: source, escalation: null, state: "RESOLVED", confirmation: "confirmed", execution: "SUCCEEDED",
+  }]);
   expect(await stats({ ...progress, official: true, officialAction: "reattempt", resolution: "Verified" })).toMatchObject({
     resolved: 1, verified_resolved: 1, official_resolved: 1, simulated_resolved: 0,
     initiated: 1, scheduled: 1, pending: 1, rescued: archived.rescued, known: archived.known,

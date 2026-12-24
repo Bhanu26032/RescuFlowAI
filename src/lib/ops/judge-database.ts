@@ -32,11 +32,7 @@ export async function judgeDatabaseDesk(request: Request) {
       { pool: reports, localView: true }, undefined, rows.map(({ external_id }) => external_id), undefined, undefined, true, update);
     if (!response.ok || !update) return response;
     const body = await response.json();
-    const updatedRows = body.rows?.map((row: { id: string }) => row.id === update.source ? {
-      ...row,
-      action: update.action, execution: update.execution,
-    } : row);
-    return reply({ ...body, rows: updatedRows, shipmentSession: update });
+    return reply({ ...body, shipmentSession: update });
   } catch (error) {
     return opsFailure(error);
   }

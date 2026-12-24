@@ -121,8 +121,9 @@ export function Console({
       } finally {
         running = false;
         if (request && inFlight.current === request) inFlight.current = undefined;
-        if (active && !stopped && !document.hidden) {
-          const idleInterval = publicView ? (q.record ? 8000 : 20000) : 4000;
+        if (active && !stopped && !document.hidden &&
+          (!publicView || (screen === "system" || !!q.record) || fail > 0 || startedVisibleAt !== visibilityRevision)) {
+          const idleInterval = publicView ? 20000 : 4000;
           const interval = startedVisibleAt === visibilityRevision ? Math.min(30000, idleInterval * 2 ** fail) : 0;
           timer = window.setTimeout(fetchView, interval);
         }
@@ -138,11 +139,17 @@ export function Console({
       void fetchView();
     };
     timer = window.setTimeout(start, 0);
+    const changes = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("rescueflow-ops");
+    if (changes) changes.onmessage = () => {
+      visibilityRevision++;
+      start();
+    };
     document.addEventListener("visibilitychange", start);
     window.addEventListener("focus", start);
     window.addEventListener("online", start);
     return () => {
       active = false;
+      changes?.close();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", start);
       window.removeEventListener("focus", start);
@@ -271,9 +278,8 @@ export function Console({
           <h1>{screen === "overview" ? "Ops Console" : title}</h1>
           {data && !locked && (
             <strong>
-              {data.publicDemo
-                ? data.shipmentSession?.official ? "Pilot history · Official TMS sandbox session" : "Pilot history"
-                : data.simulation ? "Simulation" : "Official TMS sandbox"}
+              {(data.shipmentSession ? !data.shipmentSession.official : !data.publicDemo && data.simulation)
+                ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
           <button aria-label="Refresh" onClick={refresh}>
@@ -395,13 +401,6 @@ export function Console({
                   </details>
                 )}
               {data.stats && <Summary data={data} extended={screen === "analytics"} recordedChecks={recordedChecks} />}
-              {data.stats && data.shipmentSession && (
-                <section className="panel">
-                  <h2>Your sandbox activity</h2>
-                  <p>{data.shipmentSession.reference}</p>
-                  <p>Outreach {data.shipmentSession.outreach} · Contacted {data.shipmentSession.contacted} · Resolved {data.shipmentSession.resolved}</p>
-                </section>
-              )}
               {data.health && <System health={data.health} />}
               {data.runs && <Evaluation runs={data.runs} configured={!!data.evaluationConfigured} />}
               {screen === "brands" && <Brands data={data} send={send} />}

@@ -240,8 +240,10 @@ export async function desk(
       ).rows;
       const priority = (
         await db.query(
-          "SELECT count(*)::int n FROM rescue.conversations WHERE tenant_id=$1 AND state IN ('ESCALATED','ACTION_UNCERTAIN')",
-          [s.tenant],
+          `SELECT (count(*) + CASE WHEN $2::uuid IS NOT NULL AND $3::text IN ('ESCALATED','ACTION_UNCERTAIN') THEN 1 ELSE 0 END)::int n
+           FROM rescue.conversations WHERE tenant_id=$1 AND state IN ('ESCALATED','ACTION_UNCERTAIN')
+           AND ndr_id IS DISTINCT FROM $2::uuid`,
+          [s.tenant, judgeProgress?.source ?? null, judgeProgress?.state ?? null],
         )
       ).rows[0].n;
       const base = {
@@ -332,7 +334,7 @@ export async function desk(
       ).rows.map((r) => project(r, actor.id));
       if (!q.record) return { ...base, rows };
       const record = (
-        await db.query(listing(s.tenant, actor.id, filter.parse({}), q.record))
+        await db.query(listing(s.tenant, actor.id, filter.parse({}), q.record, false, undefined, judgeProgress))
       ).rows[0];
       if (!record) throw new Fault("invalid");
       const cid = record.conversation;
