@@ -64,11 +64,12 @@ export async function judgeShipmentUpdate(request: Request) {
     if (!row) return;
     return {
       source: context.link.source_ndr, reference: context.link.source_awb,
-      state: view.state, status: row.status as string, resolution: row.resolution as string,
+      state: row.state as string, status: row.status as string, resolution: row.resolution as string,
       action: row.action as string | null, execution: row.execution as string | null,
       owner: row.owner as string, language: row.language as string,
       proposal: row.proposal as string | null, confirmation: row.confirmation as string | null,
       issue: row.issue as string | null, terminal: row.terminal as string | null,
+      escalation: row.escalation as string | null, activity: row.activity as Date,
       lastCheck: row.last_check as string | null, paymentStatus: row.payment_status as string | null,
       outreach: row.outreach_at ? 1 : 0, contacted: row.replied_at ? 1 : 0, resolved: row.resolved_at ? 1 : 0,
       events: view.sandboxCase?.events ?? [], messages: view.messages,

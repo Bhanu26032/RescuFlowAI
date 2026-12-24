@@ -7,7 +7,7 @@ import { fingerprint } from "../../src/lib/conversations/access";
 import { Agent } from "../../src/lib/ai/agent";
 import { Operations } from "../../src/lib/conversations/operations";
 import { desk } from "../../src/lib/ops/http";
-import { listing, filter } from "../../src/lib/ops/queries";
+import { analytics, listing, filter, type JudgeProgress } from "../../src/lib/ops/queries";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   configured,
@@ -808,6 +808,37 @@ it("audits authorized policy edits, blocks removed actions and protects private 
     ).rowCount,
   ).toBe(2);
 });
+it("counts scoped judge progress once and clears review without changing delivery evidence", async () => {
+  const f = await setup();
+  const actor = randomUUID();
+  const source = (await f.state()).ndr_id;
+  await pool.query("UPDATE rescue.conversations SET state='ESCALATED',escalation='no_reply' WHERE id=$1", [f.id]);
+  const progress: JudgeProgress = {
+    source, state: "RESOLVED", status: "open", resolution: "Verified",
+    owner: "automation", language: "en", issue: null, escalation: null,
+    activity: new Date(), outreach: 1, contacted: 1, resolved: 1,
+  };
+  const stats = (live?: JudgeProgress, filters = filter.parse({})) => transaction(pool,
+    db => analytics(db, f.s.tenant, actor, filters, [], false, undefined, live));
+  const archived = await stats();
+  expect(archived).toMatchObject({ reports: 1, shipments: 1, contacted: 0, resolved: 0, silence_review: 1, queue: 1 });
+  const live = await stats(progress);
+  expect(live).toMatchObject({
+    reports: 1, shipments: 1, contacted: 1, resolved: 1, simulated_resolved: 1,
+    silence_review: 0, queue: 0, rescued: archived.rescued, known: archived.known, initiated: archived.initiated,
+  });
+  expect(live.series).toContainEqual(expect.objectContaining({
+    dimension: "Outcome", label: "Simulated resolution", contacted: 1, resolved: 1,
+  }));
+  expect(await stats(progress, filter.parse({ awb: "excluded" }))).toMatchObject({ shipments: 0, simulated_resolved: 0 });
+  const marked = listing(f.s.tenant, actor, filter.parse({ priority: "all" }), undefined, false, undefined, progress);
+  expect((await pool.query(marked)).rows).toHaveLength(0);
+  const resolved = listing(f.s.tenant, actor, filter.parse({ state: "RESOLVED" }), undefined, false, undefined, progress);
+  expect((await pool.query(resolved)).rows).toMatchObject([{ issue: null, priority: null, resolution: "Verified", state: "RESOLVED" }]);
+  await pool.query("UPDATE rescue.conversations SET replied_at=now(),resolved_at=now() WHERE id=$1", [f.id]);
+  expect(await stats(progress)).toMatchObject({ reports: 1, shipments: 1, contacted: 1, resolved: 1 });
+});
+
 it("paginates and profiles 2000 persistent NDRs with combined filters", async () => {
   const f = await setup(),
     session = await login(f);

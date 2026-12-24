@@ -11,7 +11,7 @@ import { Conversations } from "../conversations/service";
 import { editBrand, brandPolicy, content } from "../conversations/policy";
 import { Fault, checked } from "../tms/schemas";
 import { permit, read, reply } from "../customer/http";
-import { filter, listing, analytics } from "./queries";
+import { filter, listing, analytics, type JudgeProgress } from "./queries";
 import { logEvent } from "../config/runtime";
 import { maskTranscript } from "./transcript";
 import type { Memory } from "../security/gateway";
@@ -83,6 +83,7 @@ export async function desk(
   proxySession?: () => Promise<string>,
   pilotThrough?: string,
   publicDemo = false,
+  judgeProgress?: JudgeProgress,
 ) {
   try {
     const secure = origin.startsWith("https://"),
@@ -314,7 +315,7 @@ export async function desk(
       }
       if (q.screen === "brands") return base;
       if (q.screen === "overview" || q.screen === "analytics") {
-        const stats = await analytics(db, s.tenant, actor.id, f, sandboxChecks, q.recordedChecks, pilotThrough);
+        const stats = await analytics(db, s.tenant, actor.id, f, sandboxChecks, q.recordedChecks, pilotThrough, judgeProgress);
         return {
           ...base,
           stats: {
@@ -326,7 +327,7 @@ export async function desk(
       const rows = (
         await db.query(
           listing(s.tenant, actor.id, f, undefined, q.screen === "inbox",
-            sandboxChecks.length ? { ids: sandboxChecks, include: q.recordedChecks } : undefined),
+            sandboxChecks.length ? { ids: sandboxChecks, include: q.recordedChecks } : undefined, judgeProgress),
         )
       ).rows.map((r) => project(r, actor.id));
       if (!q.record) return { ...base, rows };

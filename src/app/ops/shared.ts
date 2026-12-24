@@ -53,6 +53,7 @@ export type Row = {
   priority: string;
   state: string;
   resolution: string;
+  simulated_resolution?: boolean;
   conversation: string;
   version: number;
   action: string;
@@ -86,6 +87,7 @@ export type Series = {
   uncertain: number;
 };
 export type Stats = {
+  simulated_resolved?: number;
   reports: number;
   outreach: number;
   outreach_attempted: number;

@@ -91,6 +91,9 @@ export function Summary({
           </section>
         ))}
       </div>
+      {!!s.simulated_resolved && (
+        <p className="note">{s.simulated_resolved} resolved in your simulated TMS session. Delivery outcomes use recorded downstream evidence.</p>
+      )}
       {!extended ? <section className="panel">
         <h2>Needs attention</h2>
         {Object.entries({
