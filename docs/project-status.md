@@ -6,7 +6,7 @@
 - [x] Verify all seven live Ops sections, the original shipment lookup, the AI reattempt and operational update, and the human handoff in a fresh browser.
 - [x] Verify that public users cannot modify historical records or read another judge's conversation.
 
-Select an approved shipment and use **Open customer chat** to open its conversation in a new tab. The runbook and test report describe the sandbox boundaries.
+Amplify deployment `rfyyof2fni` serves revision `04691a9`. A fresh browser verified the shipment chat's direct tab launch, confirmed a simulated reattempt, and saw the same conversation and timeline update in Ops after closing the chat tab. Select an approved shipment and use **Open customer chat** to open its conversation. The runbook and test report describe the sandbox boundaries.
 
 ## Live Amplify Basic judge release
 

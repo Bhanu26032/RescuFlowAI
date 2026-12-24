@@ -1,5 +1,7 @@
 # AI development record
 
+Codex replaced the hosted scenario launcher with the shipment-specific invitation flow, applied tenant-level PostgreSQL isolation to the existing operational database, and reused the existing AI and operational action handlers. A fresh browser exercised the new tab, AI delivery proposal, confirmation, and Ops updates after closing chat. The observed reattempt used simulated TMS.
+
 Codex extracted approved sandbox operational metadata, preserved the historical cohort, enabled the existing AI and customer conversation flow for isolated judge sessions, and deployed it to Amplify Basic. Browser tests completed a simulated reattempt and a separate support takeover, reply, and release. Codex checked pilot metrics before and after, denied cross-session access, and kept original customer content and evaluation case-level archives private.
 
 Codex pushed and verified the Amplify Basic production revision in a fresh Edge browser. The seven Ops routes used the existing private RDS data through the scoped Lambda endpoint. The public tests covered pilot counts, pagination, filters, charts, benchmark summaries, worker health and access boundaries. Codex removed the unused Amplify VPC connector after the replacement passed and rechecked readiness. Original evaluation samples and case results stayed in the encrypted workstation backup.

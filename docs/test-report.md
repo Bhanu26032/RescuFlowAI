@@ -1,3 +1,11 @@
+## Shipment-specific chat in production
+
+Amplify Basic deployment `rfyyof2fni` serves revision `04691a9`. In a fresh Microsoft Edge session, exact-reference filtering found `DLV58DE101962`. **Open customer chat** opened the existing conversation directly in a new tab. The customer asked for a morning delivery and the AI proposed a delivery reattempt. After confirmation the simulated action succeeded. The conversation became `RESOLVED` with verified execution while the NDR stayed open pending physical delivery.
+
+After the customer tab closed, the originating Ops tab refreshed and displayed that shipment's conversation, timeline with `action_succeeded`, and verified resolution. A fresh API read returned the same committed case data. Overview showed one outreach, one contacted and one resolved in the judge session. The original cohort retained 2,000 reports, 2,000 unique shipments, five contacted and five resolved. An independent browser received the original shipment detail without any judge messages. Shared mutations returned HTTP 403 and chat access without a session returned HTTP 401.
+
+All seven public Ops pages received HTTP 200 from their browser API requests without login. Evaluation returned all 27 recorded summaries, with seven genuine completed runs of 300 samples each. The existing RDS writer role saw exactly its session tenant, and a probe could update zero historical rows. `npm run build` succeeded, `npm test` passed 217 tests, and the native readiness check on port 3215 returned HTTP 200.
+
 ## Interactive production verification
 
 Deployment `dki08ela6u` on `f818695` returned HTTP 200 for all seven public screens and their browser API requests. The migration checked every authorized sandbox reference, attempted timestamp, conversation state and resolution timestamp. The dashboard matched the workstation’s 2,000 pilot records, 2,000 unique pilot shipments, five contacted and five resolved. Shipments found `DLV58DE101962` and the separate sandbox filter returned six recorded checks. Evaluation retained all 27 completed summaries with 20 controlled and seven genuine classifications, including the 300-sample provenance.

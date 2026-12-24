@@ -1,5 +1,7 @@
 # Requirement traceability
 
+The shipment-specific release verified a direct customer tab from an approved source shipment, AI consent handling, simulated execution and persisted same-shipment Ops updates. Judge activity appears separately from the historical 2,000-shipment cohort. All seven public sections returned successful browser API requests and the 27 recorded evaluation summaries retained their classifications. [Shipment-specific production verification](test-report.md#shipment-specific-chat-in-production)
+
 The interactive Amplify Basic release verified the original authorized sandbox references and operational history on the full seven-section Ops interface. Judge chat exercised real application AI, consent, a simulated reattempt, and scoped human handoff using the shared services. The judge session database lives on the existing RDS instance and leaves pilot and evaluation metrics untouched. [Interactive browser evidence](test-report.md)
 
 The Basic-compatible production deployment passed unauthenticated browser verification across all seven Ops sections. M5 verified the 2,000-record pilot cohort, filtering, case detail, chart and worker health. G1 verified all 27 historical summaries and seven genuine 300-sample runs through the public reporting boundary. The machine evaluator contract remains separate and is disabled on the public judge deployment. [Live verification](test-report.md)
