@@ -39,3 +39,14 @@ export const workstationTransport: typeof fetch = async (input, init) => {
   }
   return new Response(null, { status: 404 });
 };
+
+export const judgeTransport: typeof fetch = async (input, init) => {
+  const [, , collection, reference, action] = new URL(String(input)).pathname.split("/");
+  if (collection === "pincodes" && init?.method === "GET") return workstationTransport(input, init);
+  if (collection !== "shipments" || !/^judge-[a-f0-9]{32}$/.test(reference))
+    return new Response(null, { status: 404 });
+  if (init?.method === "GET" && !action) return Response.json({ awb: reference });
+  if (init?.method === "POST" && ["reattempt", "rto", "payment-mode", "opt-out", "address"].includes(action))
+    return syntheticReceipt(input, init);
+  return new Response(null, { status: 404 });
+};

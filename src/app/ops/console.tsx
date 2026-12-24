@@ -265,9 +265,10 @@ export function Console({
           <h1>{screen === "overview" ? "Ops Console" : title}</h1>
           {data && !locked && (
             <strong>
-              {data.publicDemo ? "Read-only pilot demo" : data.simulation ? "Simulation" : "Official TMS sandbox"}
+              {data.publicDemo ? "Pilot history · simulated judge chat" : data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
+          {data?.publicDemo && <a className="outline" href="/chat/demo">Try the AI customer chat</a>}
           <button aria-label="Refresh" onClick={refresh}>
             <RefreshCw size={18} />
           </button>

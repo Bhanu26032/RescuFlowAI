@@ -21,6 +21,10 @@ In Mumbai (`ap-south-1`), use Resources tagged `Project=RescueFlowHackathon` as 
 
 ### Amplify Basic HTTPS connection
 
+Judges can open `/chat/demo` to create a short-lived, private conversation. The application exchanges the existing single-use invitation and uses the same customer, inference, action and operator services as workstation execution. It displays the current case and its operational timeline. For an escalated conversation, the judge can take over, send a demo operator response, and return that same case to automation. Shipment operations use the simulated transport and accept only judge-created references.
+
+The session writer requires `JUDGE_CHAT_DATABASE_URL` on Lambda and connects only to `rf_judge_sessions` on the existing RDS instance. Amplify continues to hold only the server-to-server bridge credential. The history reader and reporting databases stay separate. Authorized sandbox references, timestamps and outcome metadata are restored from the workstation. The six recorded sandbox checks have their own cohort, and there is no path for a judge session to write to the pilot or evaluation databases.
+
 On Amplify Basic, direct VPC attachment is unavailable. The production Next.js API forwards the same-origin read-only Ops and readiness requests to `rescueflow-hackathon-judge` through API Gateway. Lambda uses the shared application handlers and the existing private RDS instance. It connects with the dedicated PostgreSQL reader and reporting roles. The public API checks the browser Origin and forwards only view requests. API Gateway applies a request-rate limit and the Lambda verifies the server-only bridge credential before accessing PostgreSQL.
 
 Set the server-only `JUDGE_BRIDGE_URL` and `JUDGE_BRIDGE_KEY` in Amplify. Keep database connection credentials in the VPC-side function configuration. The original case files and encrypted backups remain private. Public evaluation uses the stored reporting projection of 27 runs.

@@ -14,6 +14,7 @@ import {
 } from "../conversations/policy";
 import { affirmative, validDays, type Memory } from "../security/gateway";
 import { fingerprint } from "../conversations/access";
+import { shipmentTimeline } from "../conversations/operations";
 
 const key = z.string().regex(/^[\w-]{43}$/);
 const proof = z.string().regex(/^[\da-f]{64}$/);
@@ -84,6 +85,7 @@ export async function snapshot(
   id: string,
   token: string,
   after = 0,
+  includeCase = false,
 ) {
   const s = agent.store;
   return transaction(s.pool, async (db) => {
@@ -191,6 +193,11 @@ export async function snapshot(
         state === "RESOLVED" && decision?.status === "accepted"
           ? (decision.kind as string)
           : null,
+      ...(includeCase ? { sandboxCase: {
+        reference: c.awb,
+        events: (await shipmentTimeline(db, s.tenant, c.awb, 0, 60))
+          .map(({ kind, at }) => ({ kind: String(kind), at: at as Date })),
+      } } : {}),
     };
   });
 }
@@ -202,6 +209,7 @@ export async function customer(
   agent: Agent,
   origin: string,
   simulation = false,
+  includeCase = false,
 ) {
   try {
     const s = agent.store,
@@ -272,7 +280,7 @@ export async function customer(
       z.coerce.number().int().min(0).max(2147483647),
       new URL(req.url).searchParams.get("after") ?? 0,
     );
-    return reply({ ...(await snapshot(agent, id, token, after)), simulation });
+    return reply({ ...(await snapshot(agent, id, token, after, includeCase)), simulation });
   } catch (e) {
     return reply(
       {},

@@ -4,10 +4,17 @@ import { configured } from "../../../lib/ai/provider";
 import { getFoundation } from "../../../lib/config/server";
 import { hostedDemo, hostedDemoWorker, workstationSimulation } from "../../../lib/config/runtime";
 import { openDatabase, connectTenant, type Store } from "../../../lib/db/store";
+import { forwardJudgeRequest } from "../../../lib/ops/judge-bridge";
 let tenant: Promise<Store> | undefined;
 let pool: ReturnType<typeof openDatabase> | undefined;
 async function handle(req: Request) {
-  if (hostedDemo(process.env) || hostedDemoWorker(process.env)) return reply({}, 404);
+  if (hostedDemo(process.env)) {
+    if (!process.env.JUDGE_BRIDGE_URL) return reply({}, 404);
+    if (req.headers.get("x-rescue-chat") !== "1" ||
+      (req.method === "POST" && req.headers.get("origin") !== process.env.APP_BASE_URL)) return reply({}, 403);
+    return forwardJudgeRequest("chat", req);
+  }
+  if (hostedDemoWorker(process.env)) return reply({}, 404);
   if (
     !/(?:^|;\s*)(?:__Host-rf|rf-local)=/.test(
       req.headers.get("cookie") ?? "",

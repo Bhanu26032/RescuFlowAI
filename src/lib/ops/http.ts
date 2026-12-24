@@ -248,7 +248,7 @@ export async function desk(
         proxy: !!proxySession,
         publicDemo,
         hasRecordedChecks: sandboxChecks.length > 0,
-        hasPilotCohort: !!pilotThrough,
+        hasPilotCohort: !!pilotThrough || (publicDemo && sandboxChecks.length > 0),
         simulation,
         login: actor.login,
         role: actor.role,

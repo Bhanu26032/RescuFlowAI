@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { forwardJudgeRequest } from "../../src/lib/ops/judge-bridge";
 import { handler } from "../../src/lib/ops/judge-lambda";
 import { judgeDatabaseDesk, judgeDatabaseReady } from "../../src/lib/ops/judge-database";
+import { judgeTransport } from "../../src/lib/tms/synthetic";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/lib/ops/judge-database", () => ({
@@ -54,4 +55,14 @@ it("forwards only judge views and excludes browser credentials from the internal
   expect(fetcher.mock.calls[0][1].headers).toEqual({
     "content-type": "application/json", "x-rescue-bridge-key": key,
   });
+});
+
+it("limits simulated writes to isolated judge shipments", async () => {
+  const post = { method: "POST", body: JSON.stringify({ date: "2026-12-26", slot: "morning" }) };
+  const origin = "https://tms.example.invalid/v1/shipments/";
+  const reference = "judge-" + randomBytes(16).toString("hex");
+  const response = await judgeTransport(origin + reference + "/reattempt", post);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ awb: reference, status: "REATTEMPT_SCHEDULED" });
+  expect((await judgeTransport(origin + "DLV58DE101962/reattempt", post)).status).toBe(404);
 });

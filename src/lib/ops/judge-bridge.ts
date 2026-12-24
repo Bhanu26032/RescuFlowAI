@@ -2,30 +2,46 @@ import "server-only";
 import { read, reply } from "../customer/http";
 import { Fault } from "../tms/schemas";
 
-export async function forwardJudgeRequest(path: "ops" | "ready", request?: Request) {
+export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "chat" | "handoff", request?: Request) {
   const endpoint = process.env.JUDGE_BRIDGE_URL;
   const key = process.env.JUDGE_BRIDGE_KEY;
   if (!endpoint || !/^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com\/?$/.test(endpoint) ||
     !key || !/^[a-f0-9]{64}$/.test(key)) return reply({ error: "service_configuration" }, 503);
   let body: string | undefined;
-  if (path === "ops") {
+  const chat = path === "chat" || path === "handoff";
+  const headers: Record<string, string> = { "x-rescue-bridge-key": key };
+  if (chat && request) {
+    const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)(__Host-rf=[\w-]{43})(?:;|$)/)?.[1];
+    const scope = request.headers.get("x-chat-scope");
+    if (cookie) headers.cookie = cookie;
+    if (scope && /^[a-z0-9_-]{43,64}$/i.test(scope)) headers["x-chat-scope"] = scope;
+  }
+  if (path === "ops" || path === "start" || request?.method === "POST") {
     if (!request) return reply({ error: "invalid" }, 400);
     try {
       const args = await read(request);
-      if (args?.command !== "view" || args.reveal === true) return reply({ error: "access_denied" }, 403);
+      if (path === "ops" && (args?.command !== "view" || args.reveal === true)) return reply({ error: "access_denied" }, 403);
       body = JSON.stringify(args);
+      headers["content-type"] = "application/json";
     } catch (error) {
       return reply({ error: "invalid" }, error instanceof Fault ? error.status ?? 400 : 400);
     }
   }
   try {
-    const response = await fetch(new URL(path, endpoint), {
+    const url = new URL(path, endpoint);
+    const after = chat && request ? new URL(request.url).searchParams.get("after") : undefined;
+    if (after && /^\d{1,10}$/.test(after)) url.searchParams.set("after", after);
+    const response = await fetch(url, {
       method: body ? "POST" : "GET",
-      headers: { "x-rescue-bridge-key": key, ...(body ? { "content-type": "application/json" } : {}) },
+      headers,
       body, signal: AbortSignal.timeout(12000), cache: "no-store", redirect: "error",
     });
     if (response.status >= 500) return reply({ error: "operations_unavailable" }, 503);
-    return reply(await response.json(), response.status);
+    const result = reply(await response.json(), response.status);
+    const cookie = path === "chat" && response.headers.get("set-cookie");
+    if (cookie && /^__Host-rf=[\w-]{43}; Path=\/; Max-Age=3600; SameSite=Strict; HttpOnly; Secure$/.test(cookie))
+      result.headers.set("set-cookie", cookie);
+    return result;
   } catch {
     return reply({ error: "operations_unavailable" }, 503);
   }

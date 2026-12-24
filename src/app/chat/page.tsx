@@ -18,6 +18,7 @@ import { Brand, Mark } from "../brand";
 import { Delivery } from "../delivery";
 import { useChat, type Command, type View } from "./session";
 import { Details, Panel, Review } from "./details";
+import { SandboxCase } from "./sandbox-case";
 import { names, translate, type T } from "./labels";
 import "./chat.css";
 
@@ -201,6 +202,7 @@ export default function Chat() {
             {t(busy || status)}
           </div>
           <History view={v} locale={locale} t={t} />
+          {v.sandboxCase && <SandboxCase view={v} refresh={resume} />}
           <div className="tray">
             {warning && <p role="alert">{t(warning)}</p>}
             {paused && (

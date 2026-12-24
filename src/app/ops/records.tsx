@@ -347,6 +347,7 @@ export function RecordView({
       <section className="panel">
         <span className="pill">{pretty(r.state)}</span>
         <h2>{r.awb}</h2>
+        {d.publicDemo && <a className="outline" href="/chat/demo">Start an isolated customer chat</a>}
         {r.execution === "SUCCEEDED" && r.action !== "opt-out" && (
           <p>
             {r.action === "rto"
