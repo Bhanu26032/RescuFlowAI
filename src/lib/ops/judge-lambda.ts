@@ -25,7 +25,8 @@ export async function handler(event: Invocation) {
     typeof event.body === "string" && Buffer.byteLength(event.body) <= 32768) {
     const origin = process.env.APP_BASE_URL!;
     response = await judgeDatabaseDesk(new Request(new URL("/api/ops", origin), {
-      method: "POST", headers: { origin, "x-rescue-ops": "1", "content-type": "application/json" }, body: event.body,
+      method: "POST", headers: { origin, "x-rescue-ops": "1", "content-type": "application/json",
+        cookie: event.cookies?.join("; ") ?? event.headers?.cookie ?? "" }, body: event.body,
     }));
   } else if (event.routeKey === "GET /chat" ||
     (["POST /chat", "POST /start", "POST /handoff"].includes(event.routeKey ?? "") && !event.isBase64Encoded &&

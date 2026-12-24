@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useState } from "react";
 import type { View } from "./session";
 
@@ -36,6 +35,5 @@ export function SandboxCase({ view, refresh }: { view: View; refresh: () => void
       <button disabled={busy} onClick={() => action("release")}>Return to automation</button>
     </>}
     {error && <p role="alert">{error}</p>}
-    <Link href="/chat/demo">Start another sandbox case</Link>
   </details>;
 }

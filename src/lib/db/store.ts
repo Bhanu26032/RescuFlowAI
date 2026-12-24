@@ -175,6 +175,16 @@ export class Store {
     if (rows.length !== 1) throw new Fault("auth");
     return new Store(pool, tms, rows[0].id, secret, interval);
   }
+  static async bindJudgeSessions(pool: Pool, tms: Tms, secret: string) {
+    const { rows } = await pool.query(
+      `SELECT id FROM rescue.tenants
+       WHERE credential_hash=$1 AND current_database()='rf_judge' AND current_user='rf_judge_chat'
+       AND NOT EXISTS(SELECT FROM rescue.tenants WHERE credential_hash<>$1)`,
+      [tms.hash],
+    );
+    if (rows.length !== 1 || secret.length < 32) throw new Fault("auth");
+    return new Store(pool, tms, rows[0].id, secret, 300);
+  }
   // Recover a server-only transport using a scoped opaque evaluator handle.
   static async evaluator(pool: Pool, handle: string, secret: string) {
     const { createHash } = await import("node:crypto");

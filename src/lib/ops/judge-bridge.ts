@@ -10,11 +10,11 @@ export async function forwardJudgeRequest(path: "ops" | "ready" | "start" | "cha
   let body: string | undefined;
   const chat = path === "chat" || path === "handoff";
   const headers: Record<string, string> = { "x-rescue-bridge-key": key };
-  if (chat && request) {
+  if (path !== "ready" && request) {
     const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)(__Host-rf=[\w-]{43})(?:;|$)/)?.[1];
     const scope = request.headers.get("x-chat-scope");
     if (cookie) headers.cookie = cookie;
-    if (scope && /^[a-z0-9_-]{43,64}$/i.test(scope)) headers["x-chat-scope"] = scope;
+    if (chat && scope && /^[a-z0-9_-]{43,64}$/i.test(scope)) headers["x-chat-scope"] = scope;
   }
   if (path === "ops" || path === "start" || request?.method === "POST") {
     if (!request) return reply({ error: "invalid" }, 400);

@@ -4,14 +4,15 @@ import { z } from "zod";
 import { Agent } from "../ai/agent";
 import { configured } from "../ai/provider";
 import { databaseOptions, hostedDemo, runtimeConfig } from "../config/runtime";
-import { customer, permit, read, reply } from "../customer/http";
+import { customer, permit, read, reply, snapshot } from "../customer/http";
 import { generate } from "../conversations/invitations";
 import { initialize, lock } from "../conversations/records";
 import { content } from "../conversations/policy";
-import { Store, transaction } from "../db/store";
+import { openDatabase, Store, transaction } from "../db/store";
 import { Tms } from "../tms/client";
 import { Fault } from "../tms/schemas";
-import { judgeTransport, workstationFixtures } from "../tms/synthetic";
+import { judgeTransport } from "../tms/synthetic";
+import { filter, listing } from "./queries";
 
 const fixtureKey = "rescueflow-judge-session-fixtures-v1";
 let pool: Pool | undefined;
@@ -22,29 +23,88 @@ async function judgeStore() {
   runtimeConfig(process.env);
   const url = new URL(process.env.JUDGE_CHAT_DATABASE_URL ?? "");
   if (url.hostname !== new URL(process.env.DATABASE_URL!).hostname ||
-    url.pathname !== "/rf_judge_sessions" || url.username !== "rf_judge_chat") throw new Fault("auth");
+    url.pathname !== "/rf_judge" || url.username !== "rf_judge_chat") throw new Fault("auth");
   if (!pool) {
     pool = new Pool({ ...databaseOptions(url.href, process.env, true), max: 2 });
     pool.on("error", () => {});
   }
-  bound ??= Store.bind(pool, new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, judgeTransport),
+  bound ??= Store.bindJudgeSessions(pool, new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, judgeTransport),
     process.env.APP_ENCRYPTION_KEY!).catch((error) => { bound = undefined; throw error; });
   return bound;
 }
 
 const start = z.strictObject({
-  request: z.uuid(), scenario: z.enum(workstationFixtures.map(([name]) => name)),
+  request: z.uuid(), record: z.uuid(),
 });
 
+async function judgeContext(req: Request, store: Store) {
+  const raw = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-rf=([\w-]{43})(?:;|$)/)?.[1];
+  if (!raw) return;
+  const agent = new Agent(store, configured());
+  const token = agent.service.accounts.sessionToken(raw);
+  const id = await agent.service.accounts.scoped(token);
+  const { rows: [link] } = await store.pool.query<{ source_ndr: string; source_awb: string }>(
+    `SELECT source_ndr,source_awb FROM rescue.judge_shipment_sessions
+     WHERE tenant_id=$1 AND conversation_id=$2`, [store.tenant, id]);
+  if (link) return { id, token, agent, link };
+}
+
+export async function judgeShipmentUpdate(request: Request) {
+  if (!request.headers.get("cookie")) return;
+  try {
+    const store = await judgeStore();
+    const context = await judgeContext(request, store);
+    if (!context) return;
+    const view = await snapshot(context.agent, context.id, context.token, 0, true);
+    const { rows: [linked] } = await store.pool.query(`SELECT ndr_id FROM rescue.conversations
+      WHERE tenant_id=$1 AND id=$2`, [store.tenant, context.id]);
+    if (!linked) return;
+    const { rows: [row] } = await store.pool.query(listing(store.tenant, "00000000-0000-0000-0000-000000000000",
+      filter.parse({}), linked.ndr_id));
+    if (!row) return;
+    return {
+      source: context.link.source_ndr, reference: context.link.source_awb,
+      state: view.state, status: row.status as string, resolution: row.resolution as string,
+      action: row.action as string | null, execution: row.execution as string | null,
+      owner: row.owner as string, language: row.language as string,
+      proposal: row.proposal as string | null, confirmation: row.confirmation as string | null,
+      issue: row.issue as string | null, terminal: row.terminal as string | null,
+      lastCheck: row.last_check as string | null, paymentStatus: row.payment_status as string | null,
+      outreach: row.outreach_at ? 1 : 0, contacted: row.replied_at ? 1 : 0, resolved: row.resolved_at ? 1 : 0,
+      events: view.sandboxCase?.events ?? [], messages: view.messages,
+    };
+  } catch (error) {
+    if (error instanceof Fault && ["auth", "invalid"].includes(error.code)) return;
+    throw error;
+  }
+}
+
 export async function startJudgeChat(req: Request) {
+  let stage = "request";
   try {
     const input = start.safeParse(await read(req));
     if (!input.success) return reply({ error: "invalid" }, 400);
-    const [scenario, brand, reason, language] = workstationFixtures.find(([name]) => name === input.data.scenario)!;
+    const { record, request } = input.data;
+    stage = "source";
+    const { rows: [source] } = await openDatabase().query(`SELECT h.awb,n.reason,n.brand,n.preferred,
+      b.tone,b.opening,b.actions,b.languages,b.active FROM rescue.ndrs n
+      JOIN rescue.shipments h ON (h.tenant_id,h.id)=(n.tenant_id,n.shipment_id)
+      LEFT JOIN rescue.brands b ON b.tenant_id=n.tenant_id AND b.name=n.brand
+      WHERE n.tenant_id=$1 AND n.id=$2 AND h.awb ~ '^DLV[A-Z0-9]{6,24}$'
+        AND n.external_id IN ('pilot-'||h.awb,'check-'||h.awb)`, [process.env.EVALUATION_TENANT_ID, record]);
+    if (!source || source.active === false) return reply({ error: "shipment_unavailable" }, 404);
+    stage = "scope";
     const s = await judgeStore();
+    const current = await judgeContext(req, s).catch((error) => {
+      if (error instanceof Fault && error.code === "auth") return;
+      throw error;
+    });
+    if (current?.link.source_ndr === record) return reply({ link: "/chat" }, 200);
+    stage = "limit";
     await permit(s, "judge-start", 30);
-    const awb = "judge-" + s.digest(`judge-start:${scenario}:${input.data.request}`).slice(0, 32);
+    const awb = "judge-" + s.digest(`judge-shipment:${record}:${request}`).slice(0, 32);
     const now = new Date();
+    stage = "shipment";
     const id = await transaction(s.pool, async (db) => {
       await db.query("SELECT pg_advisory_xact_lock(824014)");
       const existing = (await db.query("SELECT id FROM rescue.ndrs WHERE tenant_id=$1 AND external_id=$2", [s.tenant, awb])).rows[0];
@@ -52,20 +112,32 @@ export async function startJudgeChat(req: Request) {
       const count = await db.query(`SELECT count(*)::int AS total FROM rescue.ndrs
         WHERE tenant_id=$1 AND discovered_at > now()-interval '1 day'`, [s.tenant]);
       if (count.rows[0].total >= 100) throw new Fault("throttled");
-      await db.query("INSERT INTO rescue.brands(tenant_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING", [s.tenant, brand]);
+      await db.query(`INSERT INTO rescue.brands(tenant_id,name,tone,opening,actions,languages)
+        VALUES($1,$2,coalesce($3,'neutral'),coalesce($4,'standard'),coalesce($5,ARRAY[]::text[]),coalesce($6,ARRAY['en']))
+        ON CONFLICT DO NOTHING`, [s.tenant, source.brand ?? "Default", source.tone, source.opening, source.actions, source.languages]);
       const shipment = (await db.query(`INSERT INTO rescue.shipments(tenant_id,awb,contact) VALUES($1,$2,$3) RETURNING id`,
         [s.tenant, awb, s.digest("judge-contact:" + awb)])).rows[0];
       return (await db.query(`INSERT INTO rescue.ndrs(tenant_id,shipment_id,external_id,reason,status,brand,preferred)
-        VALUES($1,$2,$3,$4,'open',$5,$6) RETURNING id`, [s.tenant, shipment.id, awb, reason, brand, language])).rows[0].id as string;
+        VALUES($1,$2,$3,$4,'open',$5,$6) RETURNING id`, [s.tenant, shipment.id, awb, source.reason, source.brand, source.preferred])).rows[0].id as string;
     });
+    stage = "conversation";
     const conversation = await initialize(s, id, now, false);
     if (!conversation) throw new Fault("storage");
+    await s.pool.query(`INSERT INTO rescue.judge_shipment_sessions(tenant_id,conversation_id,source_ndr,source_awb)
+      VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [s.tenant, conversation, record, source.awb]);
+    stage = "outreach";
     const outreach = (await s.pool.query(`SELECT id FROM rescue.scheduled_jobs
       WHERE tenant_id=$1 AND conversation_id=$2 AND kind='outreach' AND status='ready'`, [s.tenant, conversation])).rows[0];
     if (outreach) await new Agent(s, configured()).jobs.step(false, outreach.id);
+    stage = "invitation";
     const invite = await transaction(s.pool, async (db) => generate(db, s, await lock(db, s, conversation)));
     return reply({ link: "/chat#" + invite }, 201);
   } catch (error) {
+    if (!(error instanceof Fault && error.code === "throttled")) {
+      const code = (error as { cause?: { code?: string }; code?: string })?.cause?.code ??
+        (error as { code?: string })?.code;
+      console.warn("Judge shipment chat unavailable", stage, code && /^[a-z0-9_]{1,30}$/i.test(code) ? code : "unknown");
+    }
     return reply({ error: error instanceof Fault && error.code === "throttled" ? "rate_limited" : "chat_unavailable" },
       error instanceof Fault && error.code === "throttled" ? 429 : 503);
   }
@@ -74,7 +146,14 @@ export async function startJudgeChat(req: Request) {
 export async function runJudgeChat(req: Request) {
   try {
     const s = await judgeStore();
-    return customer(req, new Agent(s, configured()), process.env.APP_BASE_URL!, true, true);
+    const response = await customer(req, new Agent(s, configured()), process.env.APP_BASE_URL!, true, true);
+    if (!response.ok || response.headers.has("set-cookie")) return response;
+    const context = await judgeContext(req, s);
+    if (!context) return reply({}, 401);
+    const view = await response.json();
+    view.reference = context.link.source_awb;
+    if (view.sandboxCase) view.sandboxCase.reference = context.link.source_awb;
+    return reply(view);
   } catch {
     return reply({}, 503);
   }

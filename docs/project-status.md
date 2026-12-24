@@ -6,7 +6,7 @@
 - [x] Verify all seven live Ops sections, the original shipment lookup, the AI reattempt and operational update, and the human handoff in a fresh browser.
 - [x] Verify that public users cannot modify historical records or read another judge's conversation.
 
-Amplify deployment `dki08ela6u` serves revision `f818695`. Start an isolated customer chat at `/chat/demo`. The runbook and test report describe the sandbox boundaries.
+Select an approved shipment and use **Open customer chat** to open its conversation in a new tab. The runbook and test report describe the sandbox boundaries.
 
 ## Live Amplify Basic judge release
 

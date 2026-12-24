@@ -144,6 +144,28 @@ export type Data = {
   sandbox?: boolean;
   proxy?: boolean;
   publicDemo?: boolean;
+  shipmentSession?: {
+    source: string;
+    reference: string;
+    state: string;
+    status: "open" | "closed";
+    resolution: string;
+    action: string | null;
+    execution: string | null;
+    owner: string;
+    language: string;
+    proposal: string | null;
+    confirmation: string | null;
+    issue: string | null;
+    terminal: string | null;
+    lastCheck: string | null;
+    paymentStatus: string | null;
+    outreach: number;
+    contacted: number;
+    resolved: number;
+    events: { at: string; kind: string }[];
+    messages: Detail["messages"];
+  };
   hasRecordedChecks?: boolean;
   hasPilotCohort?: boolean;
   runs?: import("./evaluation").Run[];

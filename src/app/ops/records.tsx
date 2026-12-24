@@ -329,8 +329,29 @@ export function RecordView({
   send: Send;
   busy: boolean;
 }) {
-  const r = d.detail,
-    [value, write] = useState("");
+  const session = d.shipmentSession?.source === d.detail.id ? d.shipmentSession : undefined;
+  const r = session ? {
+    ...d.detail,
+    state: session.state,
+    status: session.status,
+    resolution: session.resolution,
+    action: session.action ?? "",
+    execution: session.execution ?? "",
+    assigned: "",
+    owner: session.owner,
+    language: session.language,
+    proposal: session.proposal ?? "",
+    confirmation: session.confirmation ?? "",
+    issue: session.issue ?? "",
+    terminal: session.terminal ?? undefined,
+    last_check: session.lastCheck ?? undefined,
+    payment_status: session.paymentStatus,
+    intent: "",
+    asked: "",
+    checks: [],
+    messages: session.messages,
+  } : d.detail;
+  const [value, write] = useState("");
   const done = ["CLOSED", "RESOLVED", "OPTED_OUT"].includes(r.state),
     blocked = ["ACTION_UNCERTAIN", "EXECUTING_ACTION"].includes(r.state);
   const manageInvitation = r.mine || d.role !== "operator";
@@ -347,7 +368,11 @@ export function RecordView({
       <section className="panel">
         <span className="pill">{pretty(r.state)}</span>
         <h2>{r.awb}</h2>
-        {d.publicDemo && <a className="outline" href="/chat/demo">Start an isolated customer chat</a>}
+        {d.publicDemo && /^DLV[A-Z0-9]{6,24}$/.test(r.awb) && (
+          <a className="outline" href={`/chat/open/${r.id}`} target="_blank" rel="noopener noreferrer">
+            Open customer chat
+          </a>
+        )}
         {r.execution === "SUCCEEDED" && r.action !== "opt-out" && (
           <p>
             {r.action === "rto"
@@ -433,6 +458,7 @@ export function RecordView({
         <details open>
           <summary>Shipment & decision record</summary>
           {Object.entries({
+            "Shipment status": pretty(r.status),
             Owner: r.assigned || r.owner,
             Language: r.language,
             "Detected intent": r.intent?.replace("interpreted_", ""),
@@ -462,7 +488,7 @@ export function RecordView({
       </section>
       <section className="panel">
         <h2>Conversation</h2>
-        {d.publicDemo ? <p>Private messages are excluded from the public demo.</p> : r.conversation && (r.mine || d.role !== "operator" || (d.sandbox && r.owner === "automation")) ? (
+        {d.publicDemo ? <p>{session ? "Your sandbox conversation" : "Private messages are excluded from the public demo."}</p> : r.conversation && (r.mine || d.role !== "operator" || (d.sandbox && r.owner === "automation")) ? (
           <button
             className="outline"
             onClick={() => {
@@ -492,7 +518,7 @@ export function RecordView({
             </article>
           ))}
         </div>
-        {(q.older > 0 || r.more) && (
+        {!session && (q.older > 0 || r.more) && (
           <div className="pages">
             <button
               disabled={!r.more}
@@ -532,9 +558,12 @@ export function RecordView({
       </section>
       <section className="panel">
         <h2>Shipment timeline · IST</h2>
-        {!d.events.length && <p>No recorded events.</p>}
+        {session && <p>Your sandbox activity</p>}
+        {!(session?.events ?? d.events).length && <p>No recorded events.</p>}
         <ol className="timeline">
-          {d.events.map((e, i) => (
+          {session ? session.events.map((event, i) => (
+            <li key={i}><b>{pretty(event.kind)}</b><small>{date(event.at)}</small></li>
+          )) : d.events.map((e, i) => (
             <li key={i}>
               <b>{pretty(e.kind)}</b> {e.action}{" "}
               {e.new_state && " · " + pretty(e.new_state)}
@@ -544,7 +573,7 @@ export function RecordView({
             </li>
           ))}
         </ol>
-        {(d.moreEvents || q.events > 0) && (
+        {!session && (d.moreEvents || q.events > 0) && (
           <div className="pages">
             <button
               disabled={!q.events}

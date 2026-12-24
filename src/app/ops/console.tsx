@@ -136,11 +136,13 @@ export function Console({
     };
     timer = window.setTimeout(start, 0);
     document.addEventListener("visibilitychange", start);
+    window.addEventListener("focus", start);
     window.addEventListener("online", start);
     return () => {
       active = false;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", start);
+      window.removeEventListener("focus", start);
       window.removeEventListener("online", start);
     };
   }, [rev, q, page, screen, filter, locked, recordedChecks]);
@@ -268,7 +270,6 @@ export function Console({
               {data.publicDemo ? "Pilot history · simulated judge chat" : data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
-          {data?.publicDemo && <a className="outline" href="/chat/demo">Try the AI customer chat</a>}
           <button aria-label="Refresh" onClick={refresh}>
             <RefreshCw size={18} />
           </button>
@@ -388,6 +389,13 @@ export function Console({
                   </details>
                 )}
               {data.stats && <Summary data={data} extended={screen === "analytics"} recordedChecks={recordedChecks} />}
+              {data.stats && data.shipmentSession && (
+                <section className="panel">
+                  <h2>Your sandbox activity</h2>
+                  <p>{data.shipmentSession.reference}</p>
+                  <p>Outreach {data.shipmentSession.outreach} · Contacted {data.shipmentSession.contacted} · Resolved {data.shipmentSession.resolved}</p>
+                </section>
+              )}
               {data.health && <System health={data.health} />}
               {data.runs && <Evaluation runs={data.runs} configured={!!data.evaluationConfigured} />}
               {screen === "brands" && <Brands data={data} send={send} />}
