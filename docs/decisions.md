@@ -1,5 +1,15 @@
 # Foundation decisions
 
+## Amplify database migration
+
+Preserve the two PostgreSQL databases and separate the public synthetic demo and reporting projection from the private archive. The Amplify-managed database relay signs in as its database owner. A direct deployment using that connector would change the current role separation and the two-database connection contract. Private Amazon RDS PostgreSQL preserves those boundaries and uses a VPC connector for the hosted web application.
+
+The AWS Free Tier API reports an active Free plan ending June 22, 2027. Use the participant's USD 100 limit for this project. The Mumbai rates support a 730-hour estimate of USD 70.93 for a Single-AZ `db.t4g.micro`, 20 GiB gp3, one NAT gateway and public IPv4 address, one ARM Fargate worker at 0.25 vCPU and 0.5 GiB, and modest log, secret, image and network usage. `db.t3.micro` increases the estimate to USD 74.58. The estimate excludes tax, excess backups, and usage beyond the stated assumptions. Gross-cost budget alerts were configured before starting the resources.
+
+Amplify rejected attaching the active connector to production because the account uses Amplify Basic. The documented Amplify Pro requirement adds USD 20 per month at list price. Keep RDS private and retain the existing production deployment while resolving the hosting choice. [Amplify plan feature matrix](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html)
+
+Publish one-to-one anonymized pilot rows from the pinned original JSONL. Verify the six sandbox cases remain outside the public projection. Source shipment and event identifiers were rekeyed in the workstation import, so matching grouped totals does not establish a row-level crosswalk for historical outcomes. Preserve the existing evaluation summaries and private archives. Opt the public deployment into a separate database reader that cannot issue operator commands or open transcripts. Run the worker with its own login and the simulated TMS transport.
+
 ## Production Compose
 
 Use the same image for separate supervised web and worker services and one-off jobs. Keep production PostgreSQL managed independently of the Compose lifecycle so stopping or replacing the app containers preserves state. Retain isolated local Compose for validation.

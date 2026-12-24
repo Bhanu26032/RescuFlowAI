@@ -6,7 +6,7 @@ import { heartbeatStatus } from "../jobs/heartbeat";
 import { z } from "zod";
 import { transaction, type Store } from "../db/store";
 import { Accounts, fingerprint } from "../conversations/access";
-import { Operations } from "../conversations/operations";
+import { Operations, shipmentTimeline } from "../conversations/operations";
 import { Conversations } from "../conversations/service";
 import { editBrand, brandPolicy, content } from "../conversations/policy";
 import { Fault, checked } from "../tms/schemas";
@@ -82,6 +82,7 @@ export async function desk(
   sandboxChecks: string[] = [],
   proxySession?: () => Promise<string>,
   pilotThrough?: string,
+  publicDemo = false,
 ) {
   try {
     const secure = origin.startsWith("https://"),
@@ -96,6 +97,8 @@ export async function desk(
       return reply({}, 403);
     const data = await read(req),
       accounts = new Accounts(s);
+    if (publicDemo && (!secure || data?.command !== "view" || data.reveal === true))
+      return reply({ error: "access_denied" }, 403);
     if ((sandboxSession || proxySession) && ["login", "logout"].includes(String(data?.command)))
       return reply({ error: "unsupported_command" }, 400);
     function cookie(value: string) {
@@ -123,16 +126,19 @@ export async function desk(
       }
     }
     const providerSession = proxySession ?? sandboxSession;
-    const session = providerSession
+    const session = publicDemo ? "" : providerSession
       ? await providerSession()
       : req.headers
           .get("cookie")
           ?.split(/;\s*/)
           .find((c) => c.startsWith(name + "="))
           ?.slice(name.length + 1);
-    if (!session || !/^[-\w]{43}$/.test(session)) return reply({}, 401);
-    const actor = await transaction(s.pool, async (db) => {
-      const user = await accounts.operator(db, session).catch((e: unknown) => {
+    if (!publicDemo && !/^[-\w]{43}$/.test(session ?? "")) return reply({}, 401);
+    const token = session ?? "";
+    const actor = publicDemo ? {
+      id: "00000000-0000-0000-0000-000000000000", role: "operator", login: "Judge",
+    } : await transaction(s.pool, async (db) => {
+      const user = await accounts.operator(db, token).catch((e: unknown) => {
         if (e instanceof Fault && e.code === "invalid") return null;
         throw e;
       });
@@ -149,10 +155,11 @@ export async function desk(
     if (sandboxSession && actor.role !== "operator")
       return reply({ error: "access_denied" }, 403);
     if (data?.command === "logout") {
-      await accounts.revoke({ session });
+      await accounts.revoke({ session: token });
       return cookie("");
     }
-    await permit(s, "ops:" + (proxySession ? s.digest("proxy:" + actor.id) : fingerprint(session)), 120);
+    if (!publicDemo)
+      await permit(s, "ops:" + (proxySession ? s.digest("proxy:" + actor.id) : fingerprint(token)), 120);
     if (data?.command === "invitation") {
       const t = checked(
         z.strictObject({
@@ -166,7 +173,7 @@ export async function desk(
       );
       const raw = await manageInvitation(
         accounts,
-        session,
+        token,
         t.conversation,
         t.version,
         t.mode,
@@ -181,7 +188,7 @@ export async function desk(
         z.strictObject({ command: z.literal("brand"), policy: brandPolicy }),
         data,
       );
-      await editBrand(accounts, session, policy, true);
+      await editBrand(accounts, token, policy, true);
       return reply({ ok: true });
     }
     if (data?.command !== "view") {
@@ -189,25 +196,25 @@ export async function desk(
         c = new Conversations(s);
       switch (t.command) {
         case "takeover":
-          await c.takeover(t.conversation, session, t.version, "Desk review");
+          await c.takeover(t.conversation, token, t.version, "Desk review");
           break;
         case "release":
-          await c.release(t.conversation, session, t.version);
+          await c.release(t.conversation, token, t.version);
           break;
         case "close":
-          await c.close(t.conversation, session, t.version);
+          await c.close(t.conversation, token, t.version);
           break;
         case "message":
           await c.human(
             t.conversation,
-            session,
+            token,
             t.request,
             checked(content, t.text),
             t.version,
           );
           break;
         case "evidence":
-          await c.requestEvidence(t.conversation, session);
+          await c.requestEvidence(t.conversation, token);
           break;
       }
       return reply({ ok: true });
@@ -216,11 +223,14 @@ export async function desk(
       f = q.filters;
     if (q.recordedChecks && !sandboxChecks.length)
       return reply({ error: "invalid" }, 400);
-    if (q.screen === "evaluation" && actor.role !== "administrator" && !sandboxSession)
+    if (q.screen === "evaluation" && actor.role !== "administrator" && !sandboxSession && !publicDemo)
       return reply({}, 403);
     const info = await transaction(s.pool, async (db) => {
-      const current = await accounts.operator(db, session);
-      if (current.role !== actor.role) throw new Fault("auth");
+      if (publicDemo) await db.query("SET TRANSACTION READ ONLY");
+      else {
+        const current = await accounts.operator(db, token);
+        if (current.role !== actor.role) throw new Fault("auth");
+      }
       const brands = (
         await db.query(
           "SELECT name,tone,opening,actions,languages,active FROM rescue.brands WHERE tenant_id=$1 ORDER BY name LIMIT 200",
@@ -236,6 +246,7 @@ export async function desk(
       const base = {
         sandbox: !!sandboxSession,
         proxy: !!proxySession,
+        publicDemo,
         hasRecordedChecks: sandboxChecks.length > 0,
         hasPilotCohort: !!pilotThrough,
         simulation,
@@ -332,20 +343,20 @@ export async function desk(
           [s.tenant, cid, record.shipment_id],
         )
       ).rows[0];
-      const memory = extra?.collected
+      const memory = !publicDemo && extra?.collected
         ? (s.recover(extra.collected, "memory:" + cid) as Memory)
         : null;
       const canRead = record.operator_id === actor.id || actor.role !== "operator" ||
         (!!sandboxSession && record.owner === "automation");
       if (q.reveal === true && cid && !canRead) throw new Fault("invalid");
-      const transcriptVisible = !!cid && canRead && q.reveal !== false;
+      const transcriptVisible = !publicDemo && !!cid && canRead && q.reveal !== false;
       if (transcriptVisible) {
         await db.query(
           "INSERT INTO rescue.desk_audit(tenant_id,operator_id,kind,subject) VALUES($1,$2,'history',$3)",
           [s.tenant, actor.id, cid],
         );
       }
-      const history = (
+      const history = publicDemo ? [] : (
         await db.query(
           "SELECT id,sender,seq,at,content FROM rescue.messages WHERE tenant_id=$1 AND conversation_id=$2 ORDER BY seq DESC LIMIT 41 OFFSET $3",
           [s.tenant, cid, q.older * 40],
@@ -382,12 +393,12 @@ export async function desk(
       };
     });
     if ("detail" in info) {
-      const events = await new Operations(accounts).timeline(
-        session,
-        info.detail.awb,
-        q.events * 50,
-        51,
-      );
+      const events = publicDemo
+        ? await transaction(s.pool, async (db) => {
+            await db.query("SET TRANSACTION READ ONLY");
+            return shipmentTimeline(db, s.tenant, info.detail.awb, q.events * 50, 51);
+          })
+        : await new Operations(accounts).timeline(token, info.detail.awb, q.events * 50, 51);
       return reply({
         ...info,
         events: events

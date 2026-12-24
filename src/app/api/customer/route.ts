@@ -2,11 +2,12 @@ import { customer, reply } from "../../../lib/customer/http";
 import { Agent } from "../../../lib/ai/agent";
 import { configured } from "../../../lib/ai/provider";
 import { getFoundation } from "../../../lib/config/server";
-import { workstationSimulation } from "../../../lib/config/runtime";
+import { hostedDemo, hostedDemoWorker, workstationSimulation } from "../../../lib/config/runtime";
 import { openDatabase, connectTenant, type Store } from "../../../lib/db/store";
 let tenant: Promise<Store> | undefined;
 let pool: ReturnType<typeof openDatabase> | undefined;
 async function handle(req: Request) {
+  if (hostedDemo(process.env) || hostedDemoWorker(process.env)) return reply({}, 404);
   if (
     !/(?:^|;\s*)(?:__Host-rf|rf-local)=/.test(
       req.headers.get("cookie") ?? "",

@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { timingSafeEqual } from "node:crypto";
 import { Accounts } from "../../../lib/conversations/access";
-import { databaseOptions, hostedDeskKey, logEvent, workstation, workstationSimulation } from "../../../lib/config/runtime";
+import { databaseOptions, hostedDemo, hostedDemoWorker, hostedDeskKey, logEvent, workstation, workstationSimulation } from "../../../lib/config/runtime";
 import { desk, opsFailure } from "../../../lib/ops/http";
 import { reply } from "../../../lib/customer/http";
 import { getFoundation } from "../../../lib/config/server";
@@ -52,6 +52,8 @@ export async function POST(req: Request) {
       req.headers.get("x-rescue-ops") !== "1"
     )
       return reply({ error: "origin_denied" }, 403);
+    const demo = hostedDemo(process.env);
+    if (hostedDemoWorker(process.env)) return reply({ error: "access_denied" }, 403);
     let proxyLogin: string | undefined;
     if (process.env.RF_RUNTIME === "hosted") {
       let key: string;
@@ -149,14 +151,15 @@ export async function POST(req: Request) {
       req,
       store,
       origin,
-      workstationSimulation(process.env),
-      authorized && reports ? { pool: reports }
+      demo || workstationSimulation(process.env),
+      authorized && reports ? { pool: reports, localView: demo }
         : localReportingUrl && localReports ? { pool: localReports, localView: true }
         : undefined,
       sandbox ? () => localOperator(store) : undefined,
       sandboxChecks,
       mappedLogin ? () => proxyOperator(store, mappedLogin) : undefined,
       pilotThrough,
+      demo,
     );
   } catch (e) {
     return opsFailure(e);

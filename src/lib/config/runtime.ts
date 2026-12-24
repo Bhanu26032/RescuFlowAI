@@ -16,6 +16,12 @@ export const workstationFixtureKey = "rescueflow-workstation-fixtures-v1";
 export function workstationSimulation(env: Env) {
   return workstation(env) && env.TMS_API_KEY === workstationFixtureKey;
 }
+export function hostedDemo(env: Env) {
+  return env.RF_RUNTIME === "hosted-demo";
+}
+export function hostedDemoWorker(env: Env) {
+  return env.RF_RUNTIME === "hosted-demo-worker";
+}
 export function databaseOptions(
   url: string,
   env: Env,
@@ -65,7 +71,7 @@ export function databaseOptions(
     options.ssl = false;
   } else {
     if (
-      env.RF_RUNTIME !== "hosted" ||
+      !(env.RF_RUNTIME === "hosted" || hostedDemo(env) || hostedDemoWorker(env)) ||
       /^(?:rf_(?:app|demo|eval|validation)|.*(?:^|_)test(?:_|$).*)$/i.test(
         db,
       ) ||
@@ -87,6 +93,7 @@ export function runtimeConfig(env: Env) {
   const origin = new URL(config.APP_BASE_URL);
   const local = env.RF_RUNTIME === "validation";
   const desktop = workstation(env);
+  const demo = hostedDemo(env) || hostedDemoWorker(env);
   if (
     !env.APP_BASE_URL ||
     origin.origin !== env.APP_BASE_URL ||
@@ -127,8 +134,15 @@ export function runtimeConfig(env: Env) {
     true,
   );
   const offline = localEnabled(env);
+  if (demo) {
+    const target = new URL(databaseUrl);
+    const login = hostedDemoWorker(env) ? "rf_judge_worker" : "rf_judge_reader";
+    if (target.pathname !== "/rf_judge" || target.username !== login ||
+      env.TMS_API_KEY !== workstationFixtureKey || !offline || env.OPENAI_API_KEY ||
+      env.OPENAI_MODEL || env.OPS_PROXY_SECRET) throw Error("isolation");
+  }
   if (env.TMS_API_KEY === workstationFixtureKey && (
-    !workstationSimulation(env) || !offline || config.ENABLE_EVAL_API || config.WORKER_POLLING
+    !(workstationSimulation(env) || demo) || !offline || config.ENABLE_EVAL_API || config.WORKER_POLLING
   )) throw Error("isolation");
   const ai = offline || !!(env.OPENAI_API_KEY || env.OPENAI_MODEL);
   if (ai && !offline) features.ai.parse(env);
@@ -152,8 +166,8 @@ export function runtimeConfig(env: Env) {
     const a = new URL(database.connectionString!),
       b = new URL(report.connectionString!);
     if (
-      a.hostname === b.hostname &&
-      decodeURIComponent(a.pathname) === decodeURIComponent(b.pathname)
+      (a.hostname === b.hostname && decodeURIComponent(a.pathname) === decodeURIComponent(b.pathname)) ||
+      (demo && (hostedDemoWorker(env) || b.pathname !== "/rf_judge_reports" || b.username !== "rf_judge_reporter"))
     )
       throw Error("reporting");
   }

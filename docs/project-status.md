@@ -1,3 +1,19 @@
+## Amplify migration preparation
+
+- [x] Confirm the production origin mismatch and missing database configuration against the running Amplify Gen 3 deployment.
+- [x] Audit the workstation cohorts and evaluation history, create encrypted PostgreSQL archives, and restore both in disposable PostgreSQL 17.
+- [x] Verify Mumbai list prices and check for existing private connectivity.
+- [x] Verify the AWS Free plan and remaining credits, then estimate the RDS, NAT, worker, and operational costs against the project limit.
+- [x] Prepare the anonymized 2,000-row pilot and the 27 evaluation reports, and test the read-only judge access boundary locally.
+- [x] Set the correct `APP_BASE_URL` in the production environment. It takes effect on the next deployment.
+- [x] Configure gross-cost alerts at USD 65, 80, 90, and 100. Provision private network and encrypted RDS PostgreSQL 17.12 in Mumbai.
+- [x] Import through a one-off Fargate task. Compare every anonymized pilot record and every approved evaluation summary with the prepared source.
+- [x] Configure the production runtime settings and verify the separate simulation-only cloud worker heartbeat and local classifier smoke check.
+- [ ] Resolve the Amplify Basic VPC attachment restriction before pushing or deploying to production.
+- [ ] Verify scoped public demo access, AI, and worker behavior on the live Amplify URL.
+
+See the [restore evidence](test-report.md) and [hosting decision](decisions.md).
+
 ## Shared workstation execution
 
 - [x] Use the same authorized `rf_app` and `rf_eval` records for native and Docker execution.

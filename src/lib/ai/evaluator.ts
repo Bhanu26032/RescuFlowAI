@@ -138,7 +138,8 @@ async function processRequest(
 }
 export async function evaluate(req: Request, handle?: string) {
   const cfg = getFoundation();
-  if (!cfg.success || !cfg.data.ENABLE_EVAL_API)
+  if (!cfg.success || !cfg.data.ENABLE_EVAL_API ||
+    ["hosted-demo", "hosted-demo-worker"].includes(process.env.RF_RUNTIME ?? ""))
     return json({ error: "disabled" }, 404);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();

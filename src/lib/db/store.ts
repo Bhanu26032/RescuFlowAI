@@ -13,7 +13,7 @@ import { type Budget, Tms } from "../tms/client";
 import { Fault, type Ndr, checked, id } from "../tms/schemas";
 import { z } from "zod";
 
-import { databaseOptions, logEvent, runtimeConfig, workstationSimulation, workstationFixtureKey } from "../config/runtime";
+import { databaseOptions, hostedDemo, hostedDemoWorker, logEvent, runtimeConfig, workstationSimulation, workstationFixtureKey } from "../config/runtime";
 import { workstationTransport } from "../tms/synthetic";
 const shared = globalThis as typeof globalThis & { rescuePool?: Pool };
 export function openDatabase() {
@@ -125,7 +125,10 @@ export async function event(
 }
 export async function connectTenant(pool: Pool) {
   const { TMS_API_KEY } = getFeature("tms");
-  const simulation = workstationSimulation(process.env);
+  const demoReader = hostedDemo(process.env);
+  const demo = demoReader || hostedDemoWorker(process.env);
+  if (demo) runtimeConfig(process.env);
+  const simulation = workstationSimulation(process.env) || demo;
   if (TMS_API_KEY === workstationFixtureKey && !simulation) throw new Fault("invalid");
   if (simulation && (await pool.query(
     `SELECT 1 FROM rescue.shipments JOIN rescue.tenants ON tenant_id=tenants.id
@@ -134,14 +137,12 @@ export async function connectTenant(pool: Pool) {
   )).rowCount) throw new Fault("invalid");
   const config = getFoundation();
   if (!config.success) throw new Fault("invalid");
-  return Store.bind(
-    pool,
-    simulation
-      ? new Tms(TMS_API_KEY, { reserve: async () => 0, pause: async () => {} }, workstationTransport)
-      : new Tms(TMS_API_KEY, new SharedBudget(pool)),
-    getFeature("security").APP_ENCRYPTION_KEY,
-    config.data.POLL_INTERVAL_SECONDS,
-  );
+  const tms = simulation
+    ? new Tms(TMS_API_KEY, { reserve: async () => 0, pause: async () => {} }, workstationTransport)
+    : new Tms(TMS_API_KEY, new SharedBudget(pool));
+  const secret = getFeature("security").APP_ENCRYPTION_KEY;
+  if (demoReader) return Store.bindDemoReader(pool, tms, secret, config.data.POLL_INTERVAL_SECONDS);
+  return Store.bind(pool, tms, secret, config.data.POLL_INTERVAL_SECONDS);
 }
 export class Store {
   #secret: Buffer;
@@ -163,6 +164,16 @@ export class Store {
       ),
     );
     return new Store(pool, tms, result.rows[0].id, secret, interval);
+  }
+  static async bindDemoReader(pool: Pool, tms: Tms, secret: string, interval: number) {
+    const { rows } = await pool.query(
+      `SELECT id FROM rescue.tenants
+       WHERE credential_hash=$1 AND current_database()='rf_judge' AND current_user='rf_judge_reader'
+       AND NOT EXISTS(SELECT FROM rescue.tenants WHERE credential_hash<>$1)`,
+      [tms.hash],
+    );
+    if (rows.length !== 1) throw new Fault("auth");
+    return new Store(pool, tms, rows[0].id, secret, interval);
   }
   // Recover a server-only transport using a scoped opaque evaluator handle.
   static async evaluator(pool: Pool, handle: string, secret: string) {

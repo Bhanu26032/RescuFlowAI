@@ -225,8 +225,8 @@ export function Console({
         <nav>
           {links
             .filter(
-              ([key]) => key === "evaluation" ? data?.sandbox || data?.role === "administrator"
-                : key === "system" ? data?.sandbox : key === "analytics" ? !!data : true,
+              ([key]) => key === "evaluation" ? data?.publicDemo || data?.sandbox || data?.role === "administrator"
+                : key === "system" ? data?.publicDemo || data?.sandbox : key === "analytics" ? !!data : true,
             )
             .map(([key, label, Icon]) => (
               <a
@@ -239,7 +239,7 @@ export function Console({
               </a>
             ))}
         </nav>
-        {data && !locked && !data.sandbox && (
+        {data && !locked && !data.sandbox && !data.publicDemo && (
           <div className="identity">
             {data.login}
             <small>{data.role}</small>
@@ -265,7 +265,7 @@ export function Console({
           <h1>{screen === "overview" ? "Ops Console" : title}</h1>
           {data && !locked && (
             <strong>
-              {data.simulation ? "Simulation" : "Official TMS sandbox"}
+              {data.publicDemo ? "Read-only pilot demo" : data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
           <button aria-label="Refresh" onClick={refresh}>

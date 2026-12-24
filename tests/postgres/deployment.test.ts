@@ -8,6 +8,9 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { Pool } from "pg";
 import { pool } from "./support";
+import { Store, transaction } from "../../src/lib/db/store";
+import { desk } from "../../src/lib/ops/http";
+import { Tms } from "../../src/lib/tms/client";
 const pw = process.env.RESCUE_TEST_PASSWORD!;
 const url =
   "postgresql://rescue_test:" +
@@ -102,6 +105,48 @@ it("startup refuses missing dependencies without silently starting a demo", asyn
   expect(await run("start-web", base)).toBe(false);
   expect(await run("start-worker", base)).toBe(false);
 });
+it("serves judge views with a read-only role and denies mutations and transcript review", async () => {
+  await pool.query("CREATE DATABASE rf_judge");
+  const owner = new Pool({ connectionString: new URL("rf_judge", url).href });
+  const readerUrl = new URL("rf_judge", url);
+  readerUrl.username = "rf_judge_reader";
+  const reader = new Pool({ connectionString: readerUrl.href });
+  try {
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["001_tms", "002_conversations_jobs", "003_ai", "004_integrity", "005_operations", "006_evaluation"])
+      await owner.query(readFileSync(`supabase/migrations/${file}.sql`, "utf8"));
+    if (!/^[0-9a-f]{64}$/.test(pw)) throw Error("test password");
+    await owner.query("CREATE ROLE rf_judge_reader LOGIN PASSWORD '" + pw + "'");
+    await owner.query("GRANT USAGE ON SCHEMA rescue TO rf_judge_reader; GRANT SELECT ON ALL TABLES IN SCHEMA rescue TO rf_judge_reader");
+    const tms = new Tms(randomUUID(), { reserve: async () => 0, pause: async () => {} });
+    const secret = randomUUID();
+    const seeded = await Store.bind(owner, tms, secret);
+    await transaction(owner, (db) => seeded.save(db, {
+      ndr_id: "demo-test-ndr", awb: "demo-test-shipment", reason_code: "CUSTOMER_REFUSED",
+    }, "open"));
+    const store = await Store.bindDemoReader(reader, tms, secret, 300);
+    const origin = "https://judge.example.invalid";
+    const request = (body: object, requestOrigin = origin) => desk(new Request(origin + "/api/ops", {
+      method: "POST",
+      headers: { origin: requestOrigin, "x-rescue-ops": "1", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }), store, origin, true, undefined, undefined, [], undefined, undefined, true);
+
+    for (const screen of ["overview", "shipments", "inbox", "brands", "analytics", "system", "evaluation"])
+      expect((await request({ command: "view", screen, filters: {} })).status).toBe(200);
+    const { rows } = await (await request({ command: "view", screen: "shipments", filters: {} })).json();
+    expect(rows).toHaveLength(1);
+    const { detail } = await (await request({ command: "view", screen: "shipments", record: rows[0].id, filters: {} })).json();
+    expect(detail).toMatchObject({ awb: "demo-test-shipment", transcriptVisible: false, messages: [] });
+    expect((await request({ command: "takeover" })).status).toBe(403);
+    expect((await request({ command: "view", screen: "inbox", reveal: true, filters: {} })).status).toBe(403);
+    expect((await request({ command: "view", screen: "inbox", filters: {} }, "https://other.example.invalid")).status).toBe(403);
+    await expect(reader.query("UPDATE rescue.ndrs SET status='closed'")).rejects.toMatchObject({ code: "42501" });
+  } finally {
+    await reader.end();
+    await owner.end();
+  }
+}, 20000);
 it("starts production web and worker independently and restores a stale heartbeat after restart", async () => {
   const socket = createServer();
   socket.listen(0, "127.0.0.1");

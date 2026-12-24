@@ -363,7 +363,7 @@ export function RecordView({
                   : "Awaiting delivery outcome"}
           </p>
         )}
-        {r.conversation && !done &&
+        {!d.publicDemo && r.conversation && !done &&
           (manageInvitation || (d.sandbox && r.owner === "automation")) && (
           <Invitation key={r.conversation} record={r} manage={manageInvitation} />
         )}
@@ -371,7 +371,7 @@ export function RecordView({
         <p>
           {r.brand} · {pretty(r.reason)} · {date(r.origin)} IST
         </p>
-        <div className="actions">
+        {!d.publicDemo && <div className="actions">
           {r.conversation &&
             !done &&
             (!r.mine ? (
@@ -428,7 +428,7 @@ export function RecordView({
                 )}
               </>
             ))}
-        </div>
+        </div>}
         <details open>
           <summary>Shipment & decision record</summary>
           {Object.entries({
@@ -461,7 +461,7 @@ export function RecordView({
       </section>
       <section className="panel">
         <h2>Conversation</h2>
-        {r.conversation && (r.mine || d.role !== "operator" || (d.sandbox && r.owner === "automation")) ? (
+        {d.publicDemo ? <p>Private messages are excluded from the public demo.</p> : r.conversation && (r.mine || d.role !== "operator" || (d.sandbox && r.owner === "automation")) ? (
           <button
             className="outline"
             onClick={() => {
@@ -507,7 +507,7 @@ export function RecordView({
             </button>
           </div>
         )}
-        {r.mine && !done && !blocked && (
+        {!d.publicDemo && r.mine && !done && !blocked && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();

@@ -143,6 +143,7 @@ export type Data = {
   };
   sandbox?: boolean;
   proxy?: boolean;
+  publicDemo?: boolean;
   hasRecordedChecks?: boolean;
   hasPilotCohort?: boolean;
   runs?: import("./evaluation").Run[];

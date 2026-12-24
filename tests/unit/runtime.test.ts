@@ -91,6 +91,37 @@ it("requires a separate reporting database with a scoped tenant", () => {
     }),
   ).not.toThrow();
 });
+it("confines the hosted judge reader and simulation worker to their dedicated logins", () => {
+  const target = new URL("rf_judge", url);
+  target.username = "rf_judge_reader";
+  const demo = {
+    ...env,
+    RF_RUNTIME: "hosted-demo",
+    DATABASE_URL: target.href,
+    TMS_API_KEY: workstationFixtureKey,
+    AI_PROVIDER: "local",
+  };
+  expect(runtimeConfig(demo).ai).toBe(true);
+  for (const override of [
+    { DATABASE_URL: new URL("private_archive", target).href },
+    { WORKER_POLLING: "true" },
+    { ENABLE_EVAL_API: "true" },
+    { ENABLE_SANDBOX_DESK: "true" },
+    { TMS_API_KEY: randomUUID() },
+    { OPENAI_API_KEY: randomUUID() },
+    { RF_RUNTIME: "hosted-demo-worker" },
+  ]) expect(() => runtimeConfig({ ...demo, ...override })).toThrow();
+  const reporter = new URL("rf_judge_reports", target);
+  reporter.username = "rf_judge_reporter";
+  const reporting = { EVALUATION_DATABASE_URL: reporter.href, EVALUATION_TENANT_ID: randomUUID() };
+  expect(() => runtimeConfig({ ...demo, ...reporting })).not.toThrow();
+  expect(() => runtimeConfig({ ...demo, ...reporting, EVALUATION_DATABASE_URL: url.href })).toThrow();
+  target.username = "rf_judge_worker";
+  const worker = { ...demo, RF_RUNTIME: "hosted-demo-worker", DATABASE_URL: target.href };
+  expect(runtimeConfig(worker).ai).toBe(true);
+  expect(() => runtimeConfig({ ...worker, ...reporting })).toThrow();
+  expect(() => runtimeConfig({ ...demo, DATABASE_URL: target.href })).toThrow();
+});
 it("uses the same local database and reporting view inputs in native and Docker workstation mode", () => {
   const local = new URL(url);
   local.hostname = "127.0.0.1";

@@ -15,6 +15,7 @@ scripts/*
 !scripts/check-judging.mjs
 !scripts/create-operator.mjs
 !scripts/seed-workstation.mjs
+!scripts/load-judge-pilot.mjs
 !scripts/migrate.mjs
 !supabase/
 supabase/*

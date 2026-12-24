@@ -54,19 +54,7 @@ export class Operations {
     const s = this.accounts.store;
     return transaction(s.pool, async (db) => {
       await this.accounts.operator(db, session);
-      // Conversation events already have a shipment-event mirror. Enrich it once.
-      return (
-        await db.query(
-          `SELECT e.id,e.at,e.kind,e.source,coalesce(v.conversation_id,a.conversation_id,c.id) AS conversation_id,
- v.old_state,v.new_state,v.version,a.kind AS action
- FROM rescue.shipment_events e JOIN rescue.shipments h ON (h.tenant_id,h.id)=(e.tenant_id,e.shipment_id)
- LEFT JOIN rescue.conversations c ON (c.tenant_id,c.shipment_id,c.id)=(e.tenant_id,e.shipment_id,e.correlation)
- LEFT JOIN rescue.conversation_events v ON (v.tenant_id,v.conversation_id)=(c.tenant_id,c.id) AND e.event_key='conversation:'||v.id
- LEFT JOIN rescue.action_ledger a ON (a.tenant_id,a.shipment_id,a.id)=(e.tenant_id,e.shipment_id,e.correlation)
- WHERE h.tenant_id=$1 AND h.awb=$2 ORDER BY e.at,e.id OFFSET $3 LIMIT $4`,
-          [s.tenant, checked(id, awb),offset,limit],
-        )
-      ).rows;
+      return shipmentTimeline(db, s.tenant, awb, offset, limit);
     });
   }
   async metrics(session: string) {
@@ -111,4 +99,18 @@ export class Operations {
       ).rows[0];
     });
   }
+}
+
+export async function shipmentTimeline(db: import("pg").PoolClient, tenant: string, awb: string, offset: number, limit: number | null) {
+  // Conversation events already have a shipment-event mirror. Enrich it once.
+  return (await db.query(
+    `SELECT e.id,e.at,e.kind,e.source,coalesce(v.conversation_id,a.conversation_id,c.id) AS conversation_id,
+ v.old_state,v.new_state,v.version,a.kind AS action
+ FROM rescue.shipment_events e JOIN rescue.shipments h ON (h.tenant_id,h.id)=(e.tenant_id,e.shipment_id)
+ LEFT JOIN rescue.conversations c ON (c.tenant_id,c.shipment_id,c.id)=(e.tenant_id,e.shipment_id,e.correlation)
+ LEFT JOIN rescue.conversation_events v ON (v.tenant_id,v.conversation_id)=(c.tenant_id,c.id) AND e.event_key='conversation:'||v.id
+ LEFT JOIN rescue.action_ledger a ON (a.tenant_id,a.shipment_id,a.id)=(e.tenant_id,e.shipment_id,e.correlation)
+ WHERE h.tenant_id=$1 AND h.awb=$2 ORDER BY e.at,e.id OFFSET $3 LIMIT $4`,
+    [tenant, checked(id, awb), offset, limit],
+  )).rows;
 }

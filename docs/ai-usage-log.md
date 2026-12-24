@@ -1,5 +1,11 @@
 # AI development record
 
+Codex configured the approved AWS Budget alerts, provisioned private RDS and its network, and staged only the approved anonymized pilot and evaluation summary artifacts in private ECR. An ECS Fargate release task applied migrations, imported the data, and verified counts and values. Codex verified the worker heartbeat and its local inference check and set the Amplify runtime secrets. Codex attempted to attach the Amplify connector and reproduced the existing public access failure after AWS refused that attachment on Basic. No plan upgrade, raw pilot export upload, or production deployment was performed.
+
+Codex verified AWS Free Tier plan status and Mumbai prices, checked both authoritative dataset hashes, and prepared private artifacts for the anonymized pilot and aggregate evaluation reports. Codex added and locally tested the separate hosted judge reader and simulation-worker modes. Codex changed the production Amplify origin variable. No new infrastructure, data upload, or deployment was performed in this step.
+
+For the Amplify migration preparation, Codex inspected deployment metadata and sanitized log indicators, verified the public 403 and readiness failure, audited database aggregates, produced encrypted local archives, and verified the archives in a disposable restore. Codex checked regional AWS list rates. No raw pilot records or credentials were included in reports. No AWS resources, application code, or deployed configuration were changed.
+
 For production container preparation, Codex verified public-safe file references and pilot checksums, added the hosted Compose manifest and manual runbook, and removed the unused standalone Priority alias. No file relocation, container execution, credential change, benchmark or deployment was performed.
 
 For the pre-submission review, Codex traced configuration and source references, inspected stored evaluation aggregates, refreshed the root documentation and removed an unreferenced frontend renderer. No test rerun, credential rotation, database change, deployment or publication took place.

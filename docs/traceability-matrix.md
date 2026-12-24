@@ -1,5 +1,11 @@
 # Requirement traceability
 
+The judge pilot projection rekeys the 2,000 original records and preserves brand, reason and language grouping without publishing identifiers or free text. Local PostgreSQL tests exercise anonymous read-only access on all seven existing Ops views. All 27 evaluation summaries matched the original 300-sample file digest. [Test evidence](test-report.md)
+
+Private RDS migration subsequently matched the 2,000 pilot rows, 2,000 shipment labels and all 27 evaluation summaries after applying the six tracked migrations. Amplify Basic rejected private VPC attachment, so AWS M5 and G1 browser acceptance remain blocked. [Cloud migration evidence](test-report.md)
+
+Amplify migration preparation. The disposable PostgreSQL 17 restore matched the workstation totals of 2,006 NDRs and shipments, 2,004 conversations, 10 brands, 16,240 shipment events, and 27 evaluation runs including seven genuine completions. The provenance check identified 2,000 pilot records and six sandbox checks. Hosted M5 and G1 acceptance remain pending. [Restore evidence](test-report.md)
+
 Targeted M5 reporting correction. The original source contributes 2,000 unique NDRs and shipments. Native and Docker use the same tenant-bound pilot import cutoff and six exact sandbox check IDs for Overview and Analytics. The pilot metrics exclude checks and later ingestion. Use the separate check selection in Shipments and Inbox to review the synthetic cases. Overview displays headline KPIs and work needing attention. Analytics retains the detailed trends, breakdowns, and cost calculations. [Workstation runbook](workstation.md)
 
 Hosted container preparation provides separate web and worker services, one-off migration and staff jobs, and requires persistent private TLS PostgreSQL. The evaluator is enabled on the hosted web service. The standalone Priority alias was removed and M5 shipment priority filtering remains. See [manual production release](deployment.md#manual-production-compose-release).

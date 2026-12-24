@@ -1,5 +1,24 @@
 # Deployment and recovery runbook
 
+## Isolated hosted judge mode
+
+Use `hosted-demo` for web and `hosted-demo-worker` only for the worker. Use the exact public HTTPS `APP_BASE_URL`, `AI_PROVIDER=local`, the same synthetic transport marker as the workstation fixtures, and both `WORKER_POLLING=false` and `ENABLE_EVAL_API=false`. Use dedicated hosted application and session secrets from the secret store. Keep the application encryption key consistent across the importer, worker, and web service. Only the importer and worker need write access. Both services use verified PostgreSQL TLS.
+
+Run the six numbered migrations against a fresh `rf_judge` database with its separate migration owner. Grant only `CONNECT`, `USAGE` on `rescue`, and `SELECT` on the schema's tables to the `rf_judge_reader` login. Give the worker grants only in `rf_judge` using `rf_judge_worker`. Keep private archives out of both logins' reach. Store the evaluation projection in `rf_judge_reports` and expose `rescue.evaluation_history` through a separate `rf_judge_reporter` login with `SELECT` on that view only. Set `EVALUATION_TENANT_ID` to the initialized pilot tenant for the web service.
+
+Run `node scripts/prepare-judge-pilot.mjs --write` and `node scripts/prepare-judge-evaluation.mjs --write` on the workstation. Keep generated files under the ignored `private/` tree. Run `node --conditions=react-server scripts/load-judge-pilot.mjs <projection-path>` as a one-off job with the isolated worker configuration after migrations. Compare its counts and the evaluation report totals before exposing public access. The loader initializes synthetic conversations without creating invitations and refuses an existing cohort that differs from the projection. Historical private message text and the six sandbox test records remain outside the deployment.
+
+### AWS cost shutdown after judging
+
+In Mumbai (`ap-south-1`), use Resources tagged `Project=RescueFlowHackathon` as the shutdown inventory. Leave the unrelated AWS resources and the `rescuflowai` app intact. Keep the gross-cost `RescueFlow-Hackathon-100` Budget active while resources remain.
+
+1. Scale the `rescueflow-hackathon-worker` service in the `rescueflow-hackathon` ECS cluster to zero and wait for all project tasks to stop. Check for standalone import tasks too.
+2. If Amplify is connected to the project VPC, disconnect the deployment environment first. Delete the `rescueflow-hackathon` Amplify network connector after it is detached. Delete NAT gateway `nat-0791bb78b23b526b7`, wait for its deletion, and release the Elastic IP tagged `Name=rescueflow-egress`. The gateway and the public IP accrue charges independently of active traffic.
+3. For a temporary pause, stop `rescueflow-hackathon-pg` in RDS. Storage and snapshots remain billable, and RDS automatically restarts stopped instances after seven days. For permanent shutdown, verify a restorable database backup, disable deletion protection, and delete the instance with a final snapshot. Retained snapshots incur storage charges.
+4. Remove or expire unused worker images in the `rescueflow-hackathon-worker` ECR repository, unused project Secrets Manager secrets, and `/ecs/rescueflow-hackathon` logs when retention is no longer required. Empty security groups, route tables, subnets, and the VPC can be removed after the connector and NAT network interfaces are gone.
+
+[RDS stop and restart behavior](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html) · [NAT gateway deletion](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-working-with.html) · [Amplify network connector removal](https://docs.aws.amazon.com/amplify/latest/userguide/customize-your-app-vpc.html)
+
 **Milestone 9A prepares a release. Public deployment requires separate approval.** Use an always-on container platform with separate web and background services, or a supervised Linux VM with two processes. A request-only function cannot own this worker. Use private PostgreSQL, stable DNS, TLS termination, restricted outbound HTTPS, a secret store, encrypted backups, alerts and independent restart policies. Verify costs and availability through 31 January 2027 before choosing a host.
 
 ## Build and validate
