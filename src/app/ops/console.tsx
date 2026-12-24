@@ -207,7 +207,7 @@ export function Console({
     language: langs,
     resolution: [
       "Verified",
-      ...(data?.publicDemo ? ["Simulated"] : []),
+      ...(data?.shipmentSession && !data.shipmentSession.official ? ["Simulated"] : []),
       "Pending",
       "Uncertain",
       "Failed",
