@@ -8,6 +8,8 @@ import { getFoundation } from "../../../lib/config/server";
 import { features } from "../../../lib/config/schema";
 import { openDatabase, connectTenant, type Store } from "../../../lib/db/store";
 import { id } from "../../../lib/tms/schemas";
+import { forwardJudgeRequest } from "../../../lib/ops/judge-bridge";
+import { judgeDatabaseDesk } from "../../../lib/ops/judge-database";
 let reports: Pool | undefined;
 let localReports: Pool | undefined;
 let tenant: Promise<Store> | undefined;
@@ -52,7 +54,10 @@ export async function POST(req: Request) {
       req.headers.get("x-rescue-ops") !== "1"
     )
       return reply({ error: "origin_denied" }, 403);
-    const demo = hostedDemo(process.env);
+    if (hostedDemo(process.env)) {
+      if (process.env.JUDGE_BRIDGE_URL || process.env.JUDGE_BRIDGE_KEY) return forwardJudgeRequest("ops", req);
+      return judgeDatabaseDesk(req);
+    }
     if (hostedDemoWorker(process.env)) return reply({ error: "access_denied" }, 403);
     let proxyLogin: string | undefined;
     if (process.env.RF_RUNTIME === "hosted") {
@@ -151,15 +156,14 @@ export async function POST(req: Request) {
       req,
       store,
       origin,
-      demo || workstationSimulation(process.env),
-      authorized && reports ? { pool: reports, localView: demo }
+      workstationSimulation(process.env),
+      authorized && reports ? { pool: reports }
         : localReportingUrl && localReports ? { pool: localReports, localView: true }
         : undefined,
       sandbox ? () => localOperator(store) : undefined,
       sandboxChecks,
       mappedLogin ? () => proxyOperator(store, mappedLogin) : undefined,
       pilotThrough,
-      demo,
     );
   } catch (e) {
     return opsFailure(e);

@@ -12,12 +12,18 @@ Run `node scripts/prepare-judge-pilot.mjs --write` and `node scripts/prepare-jud
 
 In Mumbai (`ap-south-1`), use Resources tagged `Project=RescueFlowHackathon` as the shutdown inventory. Leave the unrelated AWS resources and the `rescuflowai` app intact. Keep the gross-cost `RescueFlow-Hackathon-100` Budget active while resources remain.
 
-1. Scale the `rescueflow-hackathon-worker` service in the `rescueflow-hackathon` ECS cluster to zero and wait for all project tasks to stop. Check for standalone import tasks too.
-2. If Amplify is connected to the project VPC, disconnect the deployment environment first. Delete the `rescueflow-hackathon` Amplify network connector after it is detached. Delete NAT gateway `nat-0791bb78b23b526b7`, wait for its deletion, and release the Elastic IP tagged `Name=rescueflow-egress`. The gateway and the public IP accrue charges independently of active traffic.
+1. When judges no longer need the demo, remove the `rescueflow-hackathon-judge` HTTP API in API Gateway and its matching Lambda function. Scale the `rescueflow-hackathon-worker` service in the `rescueflow-hackathon` ECS cluster to zero and wait for all project tasks to stop. Check for standalone import tasks too.
+2. Delete NAT gateway `nat-0791bb78b23b526b7`, wait for its deletion, and release the Elastic IP tagged `Name=rescueflow-egress`. The gateway and the public IP accrue charges independently of active traffic. Any remaining unused Amplify connector must be detached before removal.
 3. For a temporary pause, stop `rescueflow-hackathon-pg` in RDS. Storage and snapshots remain billable, and RDS automatically restarts stopped instances after seven days. For permanent shutdown, verify a restorable database backup, disable deletion protection, and delete the instance with a final snapshot. Retained snapshots incur storage charges.
 4. Remove or expire unused worker images in the `rescueflow-hackathon-worker` ECR repository, unused project Secrets Manager secrets, and `/ecs/rescueflow-hackathon` logs when retention is no longer required. Empty security groups, route tables, subnets, and the VPC can be removed after the connector and NAT network interfaces are gone.
 
 [RDS stop and restart behavior](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html) · [NAT gateway deletion](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-working-with.html) · [Amplify network connector removal](https://docs.aws.amazon.com/amplify/latest/userguide/customize-your-app-vpc.html)
+
+### Amplify Basic HTTPS connection
+
+On Amplify Basic, direct VPC attachment is unavailable. The production Next.js API forwards the same-origin read-only Ops and readiness requests to `rescueflow-hackathon-judge` through API Gateway. Lambda uses the shared application handlers and the existing private RDS instance. It connects with the dedicated PostgreSQL reader and reporting roles. The public API checks the browser Origin and forwards only view requests. API Gateway applies a request-rate limit and the Lambda verifies the server-only bridge credential before accessing PostgreSQL.
+
+Set the server-only `JUDGE_BRIDGE_URL` and `JUDGE_BRIDGE_KEY` in Amplify. Keep database connection credentials in the VPC-side function configuration. The original case files and encrypted backups remain private. Public evaluation uses the stored reporting projection of 27 runs.
 
 **Milestone 9A prepares a release. Public deployment requires separate approval.** Use an always-on container platform with separate web and background services, or a supervised Linux VM with two processes. A request-only function cannot own this worker. Use private PostgreSQL, stable DNS, TLS termination, restricted outbound HTTPS, a secret store, encrypted backups, alerts and independent restart policies. Verify costs and availability through 31 January 2027 before choosing a host.
 

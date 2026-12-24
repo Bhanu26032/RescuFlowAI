@@ -1,0 +1,42 @@
+import "server-only";
+import { Pool } from "pg";
+import { classify } from "../ai/local";
+import { databaseOptions, hostedDemo, runtimeConfig, schemaReady, workerReady } from "../config/runtime";
+import { connectTenant, openDatabase, type Store } from "../db/store";
+import { reply } from "../customer/http";
+import { desk, opsFailure } from "./http";
+
+let store: Promise<Store> | undefined;
+let reports: Pool | undefined;
+
+export async function judgeDatabaseDesk(request: Request) {
+  try {
+    if (!hostedDemo(process.env)) return reply({}, 403);
+    const { config } = runtimeConfig(process.env);
+    const pool = openDatabase();
+    store ??= connectTenant(pool).catch((error) => { store = undefined; throw error; });
+    const tenant = await store;
+    const reportUrl = process.env.EVALUATION_DATABASE_URL;
+    if (!reportUrl || process.env.EVALUATION_TENANT_ID !== tenant.tenant) return opsFailure(undefined, "service_configuration");
+    if (!reports) {
+      reports = new Pool({ ...databaseOptions(reportUrl, process.env, true), max: 1 });
+      reports.on("error", () => {});
+    }
+    return desk(request, tenant, new URL(config.APP_BASE_URL).origin, true,
+      { pool: reports, localView: true }, undefined, [], undefined, undefined, true);
+  } catch (error) {
+    return opsFailure(error);
+  }
+}
+
+export async function judgeDatabaseReady() {
+  try {
+    if (!hostedDemo(process.env) || !runtimeConfig(process.env).ai || classify("talk agent") !== "human")
+      return reply({ ready: false }, 503);
+    const pool = openDatabase();
+    await schemaReady(pool);
+    return reply({ ready: true, ai: "configured", worker: await workerReady(pool, process.env.TMS_API_KEY!) });
+  } catch {
+    return reply({ ready: false }, 503);
+  }
+}

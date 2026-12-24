@@ -1,5 +1,7 @@
 ## Amplify migration preparation
 
+The Basic-compatible HTTPS bridge passed all seven authenticated Ops checks against the running private RDS instance. It returned 2,000 shipment labels, 27 stored evaluation runs with seven genuine completions, healthy worker heartbeat and configured embedded AI. Unsigned calls, mutation commands and transcript reveal were denied. The release build, type checking, lint, 216 unit and integration checks and five PostgreSQL deployment checks passed before the production push.
+
 The two authoritative JSONL files matched the supplied extraction byte-for-byte. `node scripts/prepare-judge-pilot.mjs --write` checked pinned SHA-256 digests, 2,000 distinct source NDRs and shipments, and all 300 uniquely identified evaluation samples. The five-field public projection has 2,000 new event IDs, 2,000 new shipment labels, and identical brand, reason, and language group counts. It excludes the six sandbox records and private source identifiers, contact fields, and free text. `node scripts/prepare-judge-evaluation.mjs --write` checked all 27 stored reports against the sample digest, including seven genuine runs that covered all 300 cases.
 
 `npm run build:release`, `npm run typecheck`, and `npm run lint` passed. `npm test` passed 214 checks. `npm run test:deploy` passed five checks, including the seven judge views against a restricted PostgreSQL role. A case detail returned no private messages. Cross-origin, takeover, transcript review, and direct PostgreSQL modification were denied. These checks ran before AWS provisioning.

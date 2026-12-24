@@ -8,6 +8,8 @@ The AWS Free Tier API reports an active Free plan ending June 22, 2027. Use the 
 
 Amplify rejected attaching the active connector to production because the account uses Amplify Basic. The documented Amplify Pro requirement adds USD 20 per month at list price. Keep RDS private and retain the existing production deployment while resolving the hosting choice. [Amplify plan feature matrix](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html)
 
+The Basic-compatible release uses API Gateway and a Node.js Lambda in the RDS VPC. The two endpoints invoke the existing reporting and readiness logic with a dedicated PostgreSQL reader. Amplify keeps the browser-facing same-origin API and holds the transport credential only. This preserves the separate RDS reporting database, the running worker and the existing native and Docker paths.
+
 Publish one-to-one anonymized pilot rows from the pinned original JSONL. Verify the six sandbox cases remain outside the public projection. Source shipment and event identifiers were rekeyed in the workstation import, so matching grouped totals does not establish a row-level crosswalk for historical outcomes. Preserve the existing evaluation summaries and private archives. Opt the public deployment into a separate database reader that cannot issue operator commands or open transcripts. Run the worker with its own login and the simulated TMS transport.
 
 ## Production Compose

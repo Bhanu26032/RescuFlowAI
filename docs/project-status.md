@@ -9,7 +9,7 @@
 - [x] Configure gross-cost alerts at USD 65, 80, 90, and 100. Provision private network and encrypted RDS PostgreSQL 17.12 in Mumbai.
 - [x] Import through a one-off Fargate task. Compare every anonymized pilot record and every approved evaluation summary with the prepared source.
 - [x] Configure the production runtime settings and verify the separate simulation-only cloud worker heartbeat and local classifier smoke check.
-- [ ] Resolve the Amplify Basic VPC attachment restriction before pushing or deploying to production.
+- [x] Verify the private RDS connection through the Basic-compatible Lambda and API Gateway endpoints.
 - [ ] Verify scoped public demo access, AI, and worker behavior on the live Amplify URL.
 
 See the [restore evidence](test-report.md) and [hosting decision](decisions.md).

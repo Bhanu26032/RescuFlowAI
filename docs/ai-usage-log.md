@@ -1,5 +1,7 @@
 # AI development record
 
+Codex connected Amplify Basic to the existing isolated RDS deployment through an authenticated HTTPS bridge. The bridge executes the existing shared read-only Ops handlers inside the private VPC. Codex verified all seven data responses and failed access attempts before publishing. The encrypted original evaluation backup remains local.
+
 Codex configured the approved AWS Budget alerts, provisioned private RDS and its network, and staged only the approved anonymized pilot and evaluation summary artifacts in private ECR. An ECS Fargate release task applied migrations, imported the data, and verified counts and values. Codex verified the worker heartbeat and its local inference check and set the Amplify runtime secrets. Codex attempted to attach the Amplify connector and reproduced the existing public access failure after AWS refused that attachment on Basic. No plan upgrade, raw pilot export upload, or production deployment was performed.
 
 Codex verified AWS Free Tier plan status and Mumbai prices, checked both authoritative dataset hashes, and prepared private artifacts for the anonymized pilot and aggregate evaluation reports. Codex added and locally tested the separate hosted judge reader and simulation-worker modes. Codex changed the production Amplify origin variable. No new infrastructure, data upload, or deployment was performed in this step.
