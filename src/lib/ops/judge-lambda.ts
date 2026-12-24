@@ -10,6 +10,7 @@ type Invocation = {
   isBase64Encoded?: boolean;
   cookies?: string[];
   queryStringParameters?: { after?: string };
+  requestContext?: object;
 };
 
 export async function handler(event: Invocation) {
@@ -18,6 +19,8 @@ export async function handler(event: Invocation) {
   let response: Response;
   if (!/^[a-f0-9]{64}$/.test(key) || !/^[a-f0-9]{64}$/.test(received) ||
     !timingSafeEqual(Buffer.from(key), Buffer.from(received))) {
+    response = reply({ error: "access_denied" }, 403);
+  } else if (event.routeKey === "POST /official-start" && event.requestContext !== undefined) {
     response = reply({ error: "access_denied" }, 403);
   } else if (event.routeKey === "GET /ready") {
     response = await judgeDatabaseReady();
@@ -29,7 +32,7 @@ export async function handler(event: Invocation) {
         cookie: event.cookies?.join("; ") ?? event.headers?.cookie ?? "" }, body: event.body,
     }));
   } else if (event.routeKey === "GET /chat" ||
-    (["POST /chat", "POST /start", "POST /handoff"].includes(event.routeKey ?? "") && !event.isBase64Encoded &&
+    (["POST /chat", "POST /start", "POST /official-start", "POST /handoff"].includes(event.routeKey ?? "") && !event.isBase64Encoded &&
       typeof event.body === "string" && Buffer.byteLength(event.body) <= 32768)) {
     const origin = process.env.APP_BASE_URL!;
     const url = new URL("/api/customer", origin);
@@ -45,6 +48,7 @@ export async function handler(event: Invocation) {
       body: event.routeKey === "GET /chat" ? undefined : event.body,
     });
     response = await (event.routeKey === "POST /start" ? startJudgeChat(request)
+      : event.routeKey === "POST /official-start" ? startJudgeChat(request, true)
       : event.routeKey === "POST /handoff" ? judgeHandoff(request) : runJudgeChat(request));
   } else {
     response = reply({ error: "invalid" }, 400);

@@ -1,6 +1,6 @@
 import { useEffectEvent, useEffect, useRef, useState } from "react";
-import type { View } from "../../lib/customer/http";
-export type { View };
+import type { View as CustomerView } from "../../lib/customer/http";
+export type View = CustomerView & { officialTms?: boolean };
 export type Command = "text" | "stop" | "help" | "confirm" | "change";
 export function useChat() {
   const [view, set] = useState<View>(),

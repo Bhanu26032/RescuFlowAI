@@ -168,6 +168,7 @@ const historyEvent = z
 export const shipment = z.object({
   awb: id,
   status: text.optional(),
+  opted_out: z.boolean().optional(),
   payment_mode: z.enum(["COD", "PREPAID_PENDING"]).optional().catch(undefined),
   timeline: z.array(z.union([proof, historyEvent])).optional(),
 });

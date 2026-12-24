@@ -24,6 +24,7 @@ it("authenticates and bounds Lambda requests before reading from PostgreSQL", as
   const headers = { "x-rescue-bridge-key": key };
   expect((await handler({ routeKey: "GET /ready" })).statusCode).toBe(403);
   expect((await handler({ routeKey: "GET /customer", headers })).statusCode).toBe(400);
+  expect((await handler({ routeKey: "POST /official-start", headers, body: "{}", requestContext: {} })).statusCode).toBe(403);
   expect((await handler({ routeKey: "POST /ops", headers, body: "x".repeat(32769) })).statusCode).toBe(400);
   expect(judgeDatabaseReady).not.toHaveBeenCalled();
   expect(judgeDatabaseDesk).not.toHaveBeenCalled();

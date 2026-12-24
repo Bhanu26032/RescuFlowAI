@@ -13,7 +13,7 @@ export const filter = z
     language: language.optional(),
     state: z.enum([...Object.keys(states), "UNASSIGNED"]).optional(),
     resolution: z
-      .enum(["Pending", "Verified", "Uncertain", "Failed", "Closed", "Stopped"])
+      .enum(["Pending", "Verified", "Simulated", "Uncertain", "Failed", "Closed", "Stopped"])
       .optional(),
     owner: z.enum(["automation", "human", "mine"]).optional(),
     priority: z.enum(["all", "Critical", "High", "Review"]).optional(),
@@ -28,6 +28,7 @@ export const filter = z
 type Filters = z.output<typeof filter>;
 export type JudgeProgress = {
   source: string;
+  official: boolean;
   state: string;
   status: string;
   resolution: string;
@@ -84,23 +85,26 @@ export function cohort(
   if (f.priority === "all") outer.push("priority IS NOT NULL");
   else add(f.priority, "priority=?", true);
   const scope = progress ? `LEFT JOIN jsonb_to_record($${params.push(JSON.stringify({
-    source: progress.source, state: progress.state, status: progress.status,
+    source: progress.source, official: progress.official, state: progress.state, status: progress.status,
     resolution: progress.resolution, owner: progress.owner, language: progress.language,
     issue: progress.issue, escalation: progress.escalation, activity: progress.activity,
     outreach: progress.outreach, contacted: progress.contacted, resolved: progress.resolved,
   }))}::jsonb)
-   AS live(source uuid,state text,status text,resolution text,owner text,language text,issue text,
+   AS live(source uuid,official boolean,state text,status text,resolution text,owner text,language text,issue text,
      escalation text,activity timestamptz,outreach int,contacted int,resolved int) ON live.source=n.id` : "";
   const current = (field: string, original: string) => progress
     ? `CASE WHEN live.source IS NOT NULL THEN live.${field} ELSE ${original} END` : original;
   const active = (field: string) => progress ? `coalesce(live.${field},0)>0` : "false";
+  const official = progress ? "coalesce(live.official,false)" : "false";
   const sql = `WITH base AS (
  SELECT n.id,n.shipment_id,h.awb,coalesce(b.name,n.brand,'Default') brand,n.reason,${current("status", "n.status")} status,
  greatest(0,floor(extract(epoch from now()-coalesce(n.attempted_at,n.discovered_at))/60))::int age,coalesce(n.attempted_at,n.discovered_at) origin,n.attempted_at,
  ${current("language", "coalesce(c.language,n.preferred)")} language,
  ${current("state", "coalesce(c.state,'UNASSIGNED')")} state,${current("owner", "c.owner")} owner,o.login assigned,
  c.id conversation,c.operator_id,c.version,c.outreach_at,c.replied_at,c.resolved_at,${current("escalation", "c.escalation")} escalation,
- (${active("outreach")}) simulated_outreach,(${active("contacted")}) simulated_contact,(${active("resolved")}) simulated_resolution,
+ (${active("outreach")}) live_outreach,(${active("contacted")}) live_contact,
+ (${active("resolved")} AND NOT ${official}) simulated_resolution,
+ (${active("resolved")} AND ${official}) official_resolution,
  ${current("activity", "coalesce(c.updated_at,n.discovered_at)")} activity,a.kind action,a.state execution,a.updated_at executed,
  p.kind proposal,p.status confirmation,
  CASE WHEN pay.state='UNCERTAIN' THEN 'Payment change unresolved'
@@ -206,11 +210,11 @@ export async function analytics(
  FROM cases c LEFT JOIN evidence d ON d.shipment_id=c.shipment_id AND d.at>c.origin),
  costs AS (SELECT count(*)::int calls,sum(estimated_usd) cost,bool_and(estimated_usd IS NOT NULL AND provider IN ('local','openai')) priced FROM rescue.ai_usage u JOIN cases c ON c.conversation=u.conversation_id WHERE u.tenant_id=$1),
  summary AS (SELECT count(*)::int reports,count(distinct shipment_id)::int shipments,
- count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR simulated_outreach OR EXISTS(
+ count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR live_outreach OR EXISTS(
    SELECT 1 FROM rescue.scheduled_jobs j WHERE j.tenant_id=$1 AND j.conversation_id=facts.conversation AND j.kind='outreach' AND j.attempts>0
  ))::int outreach_attempted,
- count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR simulated_outreach)::int outreach,
- count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR simulated_contact)::int contacted,
+ count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR live_outreach)::int outreach,
+ count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR live_contact)::int contacted,
  count(distinct shipment_id) FILTER(WHERE initiated AND action='address')::int addresses,
  count(distinct shipment_id) FILTER(WHERE initiated AND action='payment-mode')::int prepaid,
  count(distinct shipment_id) FILTER(WHERE initiated AND action='reattempt')::int scheduled,
@@ -221,9 +225,11 @@ export async function analytics(
  count(distinct shipment_id) FILTER(WHERE state='ESCALATED' AND escalation='no_reply')::int silence_review,
  count(distinct shipment_id) FILTER(WHERE state='ESCALATED' AND escalation='customer_request')::int requested_help,
  count(distinct shipment_id) FILTER(WHERE state='ESCALATED' AND resolution<>'Uncertain' AND escalation IS DISTINCT FROM 'no_reply' AND escalation IS DISTINCT FROM 'customer_request')::int other_review,
- count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR simulated_contact)::int responded,
- count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR simulated_resolution)::int resolved,
+ count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR live_contact)::int responded,
+ count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR simulated_resolution OR official_resolution)::int resolved,
+ count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR official_resolution)::int verified_resolved,
  count(distinct shipment_id) FILTER(WHERE simulated_resolution)::int simulated_resolved,
+ count(distinct shipment_id) FILTER(WHERE official_resolution)::int official_resolved,
  count(distinct shipment_id) FILTER(WHERE initiated)::int initiated,
  count(distinct shipment_id) FILTER(WHERE initiated AND outcome='delivery_confirmed' AND executed<delivered)::int rescued,
  count(distinct shipment_id) FILTER(WHERE outcome IS NOT NULL)::int known,
@@ -238,14 +244,14 @@ export async function analytics(
  count(*) FILTER(WHERE outreach_seconds>=0 AND resolution_rank=1)::int outreach_resolution_samples,
  (avg(outreach_seconds) FILTER(WHERE outreach_seconds>=0 AND resolution_rank=1))::float8 outreach_average FROM facts),
  groups AS (SELECT dimension,label,count(distinct shipment_id)::int volume,
- count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR simulated_outreach)::int outreach,
- count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR simulated_contact)::int contacted,
- count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR simulated_contact)::int responded,
- count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR simulated_resolution)::int resolved,
+ count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR live_outreach)::int outreach,
+ count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR live_contact)::int contacted,
+ count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR live_contact)::int responded,
+ count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR simulated_resolution OR official_resolution)::int resolved,
  count(distinct shipment_id) FILTER(WHERE taken_over)::int help,
  count(distinct shipment_id) FILTER(WHERE resolution='Uncertain')::int uncertain
  FROM facts CROSS JOIN LATERAL(VALUES ('Day',to_char(origin AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD')),('Reason',reason),
- ('Outcome',CASE WHEN simulated_resolution THEN 'Simulated resolution' ELSE resolution END),
+ ('Outcome',CASE WHEN simulated_resolution THEN 'Simulated resolution' WHEN official_resolution THEN 'Official sandbox resolution' ELSE resolution END),
  ('Language',coalesce(language,'Unknown')),('Brand',brand)) g(dimension,label)
  GROUP BY dimension,label),
  places AS (SELECT *,row_number() over(partition by dimension order by CASE WHEN dimension='Day' THEN label END DESC,volume DESC,label) pos FROM groups)

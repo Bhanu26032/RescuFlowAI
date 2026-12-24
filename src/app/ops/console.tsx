@@ -197,6 +197,7 @@ export function Console({
     language: langs,
     resolution: [
       "Verified",
+      ...(data?.publicDemo ? ["Simulated"] : []),
       "Pending",
       "Uncertain",
       "Failed",
@@ -267,7 +268,9 @@ export function Console({
           <h1>{screen === "overview" ? "Ops Console" : title}</h1>
           {data && !locked && (
             <strong>
-              {data.publicDemo ? "Pilot history · simulated judge chat" : data.simulation ? "Simulation" : "Official TMS sandbox"}
+              {data.publicDemo
+                ? data.shipmentSession?.official ? "Pilot history · Official TMS sandbox session" : "Pilot history · simulated judge chat"
+                : data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
           <button aria-label="Refresh" onClick={refresh}>

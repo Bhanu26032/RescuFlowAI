@@ -148,7 +148,7 @@ export default function Chat() {
     <main className="chat" lang={locale}>
       <div className="bar">
         <Brand />
-        {v.simulation && <strong>Simulation</strong>}
+        {v.simulation ? <strong>Simulation</strong> : v.officialTms && <strong>Official TMS sandbox</strong>}
         <select
           aria-label={t("interfaceLanguage")}
           value={lang}

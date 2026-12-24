@@ -94,6 +94,10 @@ export function Summary({
       {!!s.simulated_resolved && (
         <p className="note">{s.simulated_resolved} resolved in your simulated TMS session. Delivery outcomes use recorded downstream evidence.</p>
       )}
+      {!!s.official_resolved && (
+        <p className="note">{s.official_resolved} verified by the Official TMS sandbox. Delivery outcomes use recorded downstream evidence.</p>
+      )}
+      {d.publicDemo && <p className="note">Historical or officially verified resolutions {s.verified_resolved ?? s.resolved} · Your simulated resolutions {s.simulated_resolved ?? 0}</p>}
       {!extended ? <section className="panel">
         <h2>Needs attention</h2>
         {Object.entries({

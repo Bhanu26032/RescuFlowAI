@@ -54,6 +54,7 @@ export type Row = {
   state: string;
   resolution: string;
   simulated_resolution?: boolean;
+  official_resolution?: boolean;
   conversation: string;
   version: number;
   action: string;
@@ -88,6 +89,8 @@ export type Series = {
 };
 export type Stats = {
   simulated_resolved?: number;
+  official_resolved?: number;
+  verified_resolved?: number;
   reports: number;
   outreach: number;
   outreach_attempted: number;
@@ -148,6 +151,7 @@ export type Data = {
   publicDemo?: boolean;
   shipmentSession?: {
     source: string;
+    official: boolean;
     reference: string;
     state: string;
     status: "open" | "closed";

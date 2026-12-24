@@ -165,7 +165,7 @@ export function List({
                   <td>
                     <span className="pill">{pretty(r.state)}</span>
                   </td>
-                  <td>{r.simulated_resolution ? "Simulated resolution" : r.resolution}</td>
+                  <td>{r.simulated_resolution ? "Simulated resolution" : r.official_resolution ? "Official sandbox resolution" : r.resolution}</td>
                   <td>{r.assigned || pretty(r.owner)}</td>
                   <td>{date(r.activity)}</td>
                   <td>{pretty(r.status)}</td>
@@ -466,7 +466,7 @@ export function RecordView({
             Proposal: r.proposal,
             Confirmation: r.confirmation,
             Execution: r.execution,
-            Resolution: session?.resolved ? "Simulated resolution" : r.resolution,
+            Resolution: session?.resolved ? session.official ? "Official sandbox resolution" : "Simulated resolution" : r.resolution,
             Review: r.issue,
             Serviceability: r.checks?.map(pretty).join(", "),
             Payment: r.payment_status,
