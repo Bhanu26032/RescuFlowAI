@@ -39,7 +39,8 @@ export async function handler(event: Invocation) {
     const origin = process.env.APP_BASE_URL!;
     response = await judgeDatabaseDesk(new Request(new URL("/api/ops", origin), {
       method: "POST", headers: { origin, "x-rescue-ops": "1", "content-type": "application/json",
-        cookie: event.cookies?.join("; ") ?? event.headers?.cookie ?? "" }, body: event.body,
+        cookie: event.cookies?.join("; ") ?? event.headers?.cookie ?? "",
+        "x-rescue-case-sessions": event.headers?.["x-rescue-case-sessions"] ?? "" }, body: event.body,
     }));
   } else if (event.routeKey === "GET /chat" ||
     (["POST /chat", "POST /start", "POST /official-start", "POST /handoff"].includes(event.routeKey ?? "") && !event.isBase64Encoded &&
@@ -53,6 +54,7 @@ export async function handler(event: Invocation) {
       headers: {
         origin, "x-rescue-chat": "1", "content-type": "application/json",
         cookie: event.cookies?.join("; ") ?? event.headers?.cookie ?? "",
+        ...(event.routeKey === "POST /start" ? { "x-rescue-case-sessions": event.headers?.["x-rescue-case-sessions"] ?? "" } : {}),
         ...event.headers?.["x-chat-scope"] ? { "x-chat-scope": event.headers["x-chat-scope"] } : {},
       },
       body: event.routeKey === "GET /chat" ? undefined : event.body,

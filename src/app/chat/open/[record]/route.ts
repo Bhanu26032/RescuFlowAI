@@ -17,7 +17,9 @@ export async function GET(req: Request, context: { params: Promise<{ record: str
   if (!response.ok) return response;
   const { link } = await response.json();
   if (typeof link !== "string" || !/^\/chat(?:#[\w-]{43})?$/.test(link)) return reply({}, 503);
-  return new Response(null, { status: 303, headers: {
+  const headers = new Headers({
     Location: link, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer",
-  } });
+  });
+  for (const cookie of response.headers.getSetCookie()) headers.append("set-cookie", cookie);
+  return new Response(null, { status: 303, headers });
 }

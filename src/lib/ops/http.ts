@@ -11,7 +11,7 @@ import { Conversations } from "../conversations/service";
 import { editBrand, brandPolicy, content } from "../conversations/policy";
 import { Fault, checked } from "../tms/schemas";
 import { permit, read, reply } from "../customer/http";
-import { filter, listing, analytics, type JudgeProgress } from "./queries";
+import { filter, listing, analytics, type JudgeProgressInput } from "./queries";
 import { logEvent } from "../config/runtime";
 import { maskTranscript } from "./transcript";
 import type { Memory } from "../security/gateway";
@@ -83,7 +83,7 @@ export async function desk(
   proxySession?: () => Promise<string>,
   pilotThrough?: string,
   publicDemo = false,
-  judgeProgress?: JudgeProgress,
+  judgeProgress?: JudgeProgressInput,
 ) {
   try {
     const secure = origin.startsWith("https://"),
@@ -238,12 +238,14 @@ export async function desk(
           [s.tenant],
         )
       ).rows;
+      const updates = !judgeProgress ? [] : Array.isArray(judgeProgress) ? judgeProgress : [judgeProgress];
+      const pendingUpdates = updates.filter(({ state }) => state === "ESCALATED" || state === "ACTION_UNCERTAIN").length;
       const priority = (
         await db.query(
-          `SELECT (count(*) + CASE WHEN $2::uuid IS NOT NULL AND $3::text IN ('ESCALATED','ACTION_UNCERTAIN') THEN 1 ELSE 0 END)::int n
+          `SELECT (count(*) + $3::int)::int n
            FROM rescue.conversations WHERE tenant_id=$1 AND state IN ('ESCALATED','ACTION_UNCERTAIN')
-           AND ndr_id IS DISTINCT FROM $2::uuid`,
-          [s.tenant, judgeProgress?.source ?? null, judgeProgress?.state ?? null],
+           AND NOT (ndr_id=ANY($2::uuid[]))`,
+          [s.tenant, updates.map(({ source }) => source), pendingUpdates],
         )
       ).rows[0].n;
       const base = {

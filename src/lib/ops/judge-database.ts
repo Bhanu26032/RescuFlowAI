@@ -3,9 +3,9 @@ import { Pool } from "pg";
 import { classify } from "../ai/local";
 import { databaseOptions, hostedDemo, runtimeConfig, schemaReady, workerReady } from "../config/runtime";
 import { connectTenant, openDatabase, type Store } from "../db/store";
-import { reply } from "../customer/http";
+import { read, reply } from "../customer/http";
 import { desk, opsFailure } from "./http";
-import { judgeShipmentUpdate } from "./judge-chat";
+import { judgeShipmentUpdates } from "./judge-chat";
 
 let store: Promise<Store> | undefined;
 let reports: Pool | undefined;
@@ -27,12 +27,13 @@ export async function judgeDatabaseDesk(request: Request) {
       WHERE tenant_id=$1 AND external_id LIKE 'check-DLV%' ORDER BY external_id LIMIT 101`, [tenant.tenant]);
     if (rows.length > 100 || rows.some(({ external_id }) => !/^check-DLV[A-Z0-9]{6,24}$/.test(external_id)))
       return opsFailure(undefined, "service_configuration");
-    const update = await judgeShipmentUpdate(request);
+    const input = await read(request.clone()).catch(() => null);
+    const { progress, detail } = await judgeShipmentUpdates(request, typeof input?.record === "string" ? input.record : undefined);
     const response = await desk(request, tenant, new URL(config.APP_BASE_URL).origin, true,
-      { pool: reports, localView: true }, undefined, rows.map(({ external_id }) => external_id), undefined, undefined, true, update);
-    if (!response.ok || !update) return response;
+      { pool: reports, localView: true }, undefined, rows.map(({ external_id }) => external_id), undefined, undefined, true, progress);
+    if (!response.ok || !detail) return response;
     const body = await response.json();
-    return reply({ ...body, shipmentSession: update });
+    return reply({ ...body, shipmentSession: detail });
   } catch (error) {
     return opsFailure(error);
   }

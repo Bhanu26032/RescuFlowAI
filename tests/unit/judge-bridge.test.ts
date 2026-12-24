@@ -86,3 +86,25 @@ it("limits simulated writes to isolated judge shipments", async () => {
   expect(await response.json()).toMatchObject({ awb: reference, status: "REATTEMPT_SCHEDULED" });
   expect((await judgeTransport(origin + "DLV58DE101962/reattempt", post)).status).toBe(404);
 });
+
+it("retains distinct case credentials across hosted chat switches without forwarding unrelated cookies", async () => {
+  const key = randomBytes(32).toString("hex");
+  const tokens = [randomBytes(32).toString("base64url"), randomBytes(32).toString("base64url")];
+  const cases = ["350a34b9-d2f5-45fb-be80-5f8875fe43ee", "94ba7504-863d-49f8-9bc4-ac40cbc9432a"];
+  const suffix = "; Path=/; Max-Age=3600; SameSite=Strict; HttpOnly; Secure";
+  const cookies = cases.map((id, i) => "__Host-rf-case-" + id + "=" + tokens[i]);
+  const fetcher = vi.fn().mockImplementation(() => Response.json({}, {
+    headers: cookies.map((value) => ["set-cookie", value + suffix]),
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubEnv("JUDGE_BRIDGE_KEY", key);
+  vi.stubEnv("JUDGE_BRIDGE_URL", "https://example123.execute-api.ap-south-1.amazonaws.com");
+  const request = new Request("https://judges.example.invalid/api/ops", {
+    method: "POST", headers: { "content-type": "application/json", cookie: [...cookies, "unrelated=hidden"].join("; ") },
+    body: JSON.stringify({ command: "view" }),
+  });
+  await forwardJudgeRequest("ops", request.clone());
+  expect(fetcher.mock.calls[0][1].headers["x-rescue-case-sessions"]).toBe(tokens.join(","));
+  expect(fetcher.mock.calls[0][1].headers.cookie).toBeUndefined();
+  expect((await forwardJudgeRequest("chat", request)).headers.getSetCookie()).toEqual(cookies.map((value) => value + suffix));
+});

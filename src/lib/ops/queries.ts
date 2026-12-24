@@ -47,6 +47,7 @@ export type JudgeProgress = {
   contacted: number;
   resolved: number;
 };
+export type JudgeProgressInput = JudgeProgress | JudgeProgress[];
 export const batch = 20;
 export function cohort(
   tenant: string,
@@ -54,7 +55,7 @@ export function cohort(
   f: Filters,
   record?: string,
   eventSelection?: { ids: string[]; include: boolean; discoveredThrough?: string },
-  progress?: JudgeProgress,
+  progress?: JudgeProgressInput,
 ) {
   const params: (string | string[])[] = [tenant],
     where = ["n.tenant_id=$1"],
@@ -90,22 +91,18 @@ export function cohort(
   add(f.resolution, "resolution=?", true);
   if (f.priority === "all") outer.push("priority IS NOT NULL");
   else add(f.priority, "priority=?", true);
-  const scope = progress ? `LEFT JOIN jsonb_to_record($${params.push(JSON.stringify({
-    source: progress.source, official: progress.official, official_action: progress.officialAction,
-    state: progress.state, status: progress.status,
-    resolution: progress.resolution, owner: progress.owner, language: progress.language,
-    issue: progress.issue, escalation: progress.escalation, activity: progress.activity,
-    action: progress.action, execution: progress.execution, proposal: progress.proposal,
-    confirmation: progress.confirmation, payment_status: progress.paymentStatus,
-    outreach: progress.outreach, contacted: progress.contacted, resolved: progress.resolved,
-  }))}::jsonb)
+  const updates = !progress ? [] : Array.isArray(progress) ? progress : [progress];
+  const scopedRows = updates.map((row) => ({
+    ...row, official_action: row.officialAction, payment_status: row.paymentStatus,
+  }));
+  const scope = updates.length ? `LEFT JOIN jsonb_to_recordset($${params.push(JSON.stringify(scopedRows))}::jsonb)
    AS live(source uuid,official boolean,official_action text,state text,status text,resolution text,owner text,language text,issue text,
      escalation text,action text,execution text,proposal text,confirmation text,payment_status text,
      activity timestamptz,outreach int,contacted int,resolved int) ON live.source=n.id` : "";
-  const current = (field: string, original: string) => progress
+  const current = (field: string, original: string) => updates.length
     ? `CASE WHEN live.source IS NOT NULL THEN live.${field} ELSE ${original} END` : original;
-  const active = (field: string) => progress ? `coalesce(live.${field},0)>0` : "false";
-  const official = progress ? "coalesce(live.official,false)" : "false";
+  const active = (field: string) => updates.length ? `coalesce(live.${field},0)>0` : "false";
+  const official = updates.length ? "coalesce(live.official,false)" : "false";
   const sql = `WITH base AS (
  SELECT n.id,n.shipment_id,h.awb,coalesce(b.name,n.brand,'Default') brand,n.reason,${current("status", "n.status")} status,
  greatest(0,floor(extract(epoch from now()-coalesce(n.attempted_at,n.discovered_at))/60))::int age,coalesce(n.attempted_at,n.discovered_at) origin,n.attempted_at,
@@ -115,7 +112,7 @@ export function cohort(
  (${active("outreach")}) live_outreach,(${active("contacted")}) live_contact,
  (${active("resolved")} AND NOT ${official}) simulated_resolution,
  (${active("resolved")} AND ${official}) official_resolution,
- ${progress ? "CASE WHEN live.official THEN live.official_action END" : "NULL::text"} official_action,
+ ${updates.length ? "CASE WHEN live.official THEN live.official_action END" : "NULL::text"} official_action,
  ${current("activity", "coalesce(c.updated_at,n.discovered_at)")} activity,
  ${current("action", "a.kind")} action,${current("execution", "a.state")} execution,a.updated_at executed,
  ${current("proposal", "p.kind")} proposal,${current("confirmation", "p.status")} confirmation,
@@ -174,7 +171,7 @@ export function listing(
   record?: string,
   inbox = false,
   eventSelection?: { ids: string[]; include: boolean },
-  progress?: JudgeProgress,
+  progress?: JudgeProgressInput,
 ) {
   const { sql, params } = cohort(tenant, actor, f, record, eventSelection, progress);
   return {
@@ -195,7 +192,7 @@ export async function analytics(
   sandboxChecks: string[] = [],
   recordedChecks = false,
   pilotThrough?: string,
-  progress?: JudgeProgress,
+  progress?: JudgeProgressInput,
 ) {
   const { sql, params } = cohort(
     tenant,

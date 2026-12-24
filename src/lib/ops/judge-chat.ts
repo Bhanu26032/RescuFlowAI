@@ -13,7 +13,7 @@ import { openDatabase, Store, transaction } from "../db/store";
 import { Tms } from "../tms/client";
 import { Fault } from "../tms/schemas";
 import { judgeTransport } from "../tms/synthetic";
-import { filter, listing } from "./queries";
+import { cohort, filter } from "./queries";
 import { approvedPilot, officialClient, officialMarker, officialReference, provisionOfficialShipment, verifyApprovedPilot } from "./judge-official";
 
 const fixtureKey = "rescueflow-judge-session-fixtures-v1";
@@ -42,9 +42,12 @@ const start = z.strictObject({
   request: z.uuid(), record: z.uuid(), sandboxAwb: z.never().optional(),
 });
 const officialStart = start.extend({ sandboxAwb: z.string().regex(officialReference) });
+const activeSession = /(?:^|;\s*)__Host-rf=([\w-]{43})(?:;|$)/;
+const sessionCookie = (raw: string, source?: string) =>
+  `__Host-rf${source ? "-case-" + source : ""}=${raw}; Path=/; Max-Age=3600; SameSite=Strict; HttpOnly; Secure`;
 
 async function judgeContext(req: Request, store: Store) {
-  const raw = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-rf=([\w-]{43})(?:;|$)/)?.[1];
+  const raw = req.headers.get("cookie")?.match(activeSession)?.[1];
   if (!raw) return;
   const agent = new Agent(store, configured());
   const token = agent.service.accounts.sessionToken(raw);
@@ -63,42 +66,66 @@ async function judgeContext(req: Request, store: Store) {
      JOIN rescue.brands b ON (b.tenant_id,b.id)=(c.tenant_id,c.brand_id)
      WHERE j.tenant_id=$1 AND j.conversation_id=$2`, [store.tenant, id, officialMarker, pilotMarker]);
   if (link?.official && !officialReference.test(link.awb)) throw new Fault("invalid");
-  if (link && (link.official || fixtureReference.test(link.awb))) return { id, token, agent, link };
+  if (link && (link.official || fixtureReference.test(link.awb))) return { id, token, raw, agent, link };
 }
 
 async function judgeInvitation(store: Store, body: unknown) {
   const input = z.strictObject({ invite: z.string().regex(/^[\w-]{43}$/) }).safeParse(body);
-  if (!input.success) return false;
-  return !!(await store.pool.query(
-    `SELECT 1 FROM rescue.customer_tokens t
+  if (!input.success) return;
+  return (await store.pool.query<{ source_ndr: string }>(
+    `SELECT j.source_ndr FROM rescue.customer_tokens t
      JOIN rescue.judge_shipment_sessions j ON (j.tenant_id,j.conversation_id)=(t.tenant_id,t.conversation_id)
      JOIN rescue.conversations c ON (c.tenant_id,c.id)=(j.tenant_id,j.conversation_id)
      JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
      WHERE t.tenant_id=$1 AND t.digest=$2 AND t.revoked_at IS NULL
        AND t.expires>clock_timestamp() AND (starts_with(n.external_id,$3) OR n.external_id ~ $4)`,
     [store.tenant, fingerprint(input.data.invite), officialMarker, fixtureReference.source],
-  )).rowCount;
+  )).rows[0]?.source_ndr;
 }
 
-export async function judgeShipmentUpdate(request: Request) {
-  if (!request.headers.get("cookie")) return;
-  try {
-    const store = await judgeStore();
-    const context = await judgeContext(request, store);
-    if (!context) return;
-    const view = await snapshot(context.agent, context.id, context.token, 0, true);
-    const { rows: [linked] } = await store.pool.query(`SELECT ndr_id FROM rescue.conversations
-      WHERE tenant_id=$1 AND id=$2`, [store.tenant, context.id]);
-    if (!linked) return;
-    const { rows: [row] } = await store.pool.query(listing(store.tenant, "00000000-0000-0000-0000-000000000000",
-      filter.parse({}), linked.ndr_id));
-    if (!row) return;
-    return {
-      source: context.link.source_ndr, reference: context.link.source_awb,
-      official: context.link.official,
-      officialAction: context.link.official && row.execution === "SUCCEEDED" ? row.action as string : null,
+async function judgeRoster(request: Request, store: Store, record?: string) {
+  const agent = new Agent(store, configured());
+  const active = request.headers.get("cookie")?.match(activeSession)?.[1];
+  const tokens = new Map<string, { raw: string; token: string }>();
+  for (const raw of [active, ...(request.headers.get("x-rescue-case-sessions") ?? "").split(",").slice(0, 100)]) {
+    if (!raw || !/^[\w-]{43}$/.test(raw)) continue;
+    const token = agent.service.accounts.sessionToken(raw);
+    tokens.set(fingerprint(token), { raw, token });
+  }
+  if (!tokens.size) return { agent, active, links: [] };
+  const { rows } = await store.pool.query<{
+    source: string; reference: string; conversation: string; ndr: string; external_id: string; official: boolean; digest: string;
+  }>(`SELECT DISTINCT ON (j.source_ndr) j.source_ndr source,j.source_awb reference,j.conversation_id conversation,
+       n.id ndr,n.external_id,starts_with(n.external_id,$3) official,t.digest
+     FROM rescue.customer_tokens t
+     JOIN rescue.judge_shipment_sessions j ON (j.tenant_id,j.conversation_id)=(t.tenant_id,t.conversation_id)
+     JOIN rescue.conversations c ON (c.tenant_id,c.id)=(j.tenant_id,j.conversation_id)
+     JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
+     WHERE t.tenant_id=$1 AND t.digest=ANY($2::text[]) AND t.revoked_at IS NULL AND t.expires>clock_timestamp()
+       AND (starts_with(n.external_id,$3) OR n.external_id ~ $4)
+       AND ($5::uuid IS NULL OR j.source_ndr=$5)
+     ORDER BY j.source_ndr,t.expires DESC,t.digest`,
+  [store.tenant, [...tokens.keys()], officialMarker, fixtureReference.source, record ?? null]);
+  return { agent, active, links: rows.map((row) => ({ ...row, ...tokens.get(row.digest)! })) };
+}
+
+export async function judgeShipmentUpdates(request: Request, record?: string) {
+  if (!request.headers.get("cookie") && !request.headers.get("x-rescue-case-sessions")) return { progress: [] };
+  const store = await judgeStore();
+  const { agent, active, links } = await judgeRoster(request, store);
+  if (!links.length) return { progress: [] };
+  const { sql, params } = cohort(store.tenant, "00000000-0000-0000-0000-000000000000", filter.parse({}),
+    undefined, { ids: links.map((link) => link.external_id), include: true });
+  const { rows } = await store.pool.query(sql + " SELECT * FROM cases", params);
+  const byNdr = new Map(rows.map((row) => [row.id, row]));
+  const progress = links.flatMap((link) => {
+    const row = byNdr.get(link.ndr);
+    if (!row) return [];
+    return [{
+      source: link.source, reference: link.reference, official: link.official,
+      officialAction: link.official && row.execution === "SUCCEEDED" ? row.action as string : null,
       state: row.state as string, status: row.status as string,
-      resolution: row.resolved_at && !context.link.official ? "Simulated" : row.resolution as string,
+      resolution: row.resolved_at && !link.official ? "Simulated" : row.resolution as string,
       action: row.action as string | null, execution: row.execution as string | null,
       owner: row.owner as string, language: row.language as string,
       proposal: row.proposal as string | null, confirmation: row.confirmation as string | null,
@@ -106,12 +133,15 @@ export async function judgeShipmentUpdate(request: Request) {
       escalation: row.escalation as string | null, activity: row.activity as Date,
       lastCheck: row.last_check as string | null, paymentStatus: row.payment_status as string | null,
       outreach: row.outreach_at ? 1 : 0, contacted: row.replied_at ? 1 : 0, resolved: row.resolved_at ? 1 : 0,
-      events: view.sandboxCase?.events ?? [], messages: view.messages,
-    };
-  } catch (error) {
-    if (error instanceof Fault && ["auth", "invalid"].includes(error.code)) return;
-    throw error;
-  }
+    }];
+  });
+  const link = links.find((item) => record ? item.source === record : item.raw === active);
+  const selected = progress.find((item) => item.source === link?.source);
+  if (!link || !selected) return { progress };
+  const view = record ? await snapshot(agent, link.conversation, link.token, 0, true).catch((error) => {
+    if (!(error instanceof Fault && ["auth", "invalid"].includes(error.code))) throw error;
+  }) : undefined;
+  return { progress, detail: { ...selected, events: view?.sandboxCase?.events ?? [], messages: view?.messages ?? [] } };
 }
 
 export async function startJudgeChat(req: Request, official = false) {
@@ -122,10 +152,12 @@ export async function startJudgeChat(req: Request, official = false) {
     const { record, request, sandboxAwb } = input.data;
     const s = await judgeStore();
     if (!official) {
-      const current = await judgeContext(req, s).catch((error) => {
-        if (!(error instanceof Fault && error.code === "auth")) throw error;
-      });
-      if (current?.link.source_ndr === record) return reply({ link: "/chat" }, 200);
+      const { links: [current] } = await judgeRoster(req, s, record);
+      if (current) {
+        const response = reply({ link: "/chat" });
+        response.headers.set("set-cookie", sessionCookie(current.raw));
+        return response;
+      }
     }
     stage = "source";
     const { rows: [source] } = await openDatabase().query(`SELECT h.awb,n.reason,n.brand,n.preferred,
@@ -207,7 +239,8 @@ export async function runJudgeChat(req: Request) {
     });
     const body = req.method === "POST" ? await read(req.clone()) : null;
     const exchanging = body?.invite !== undefined;
-    if (exchanging ? !(await judgeInvitation(s, body)) : !context) return reply({}, 401);
+    const source = exchanging ? await judgeInvitation(s, body) : undefined;
+    if (exchanging ? !source : !context) return reply({}, 401);
     if (context?.link.pilot && body && !exchanging &&
       !approvedPilot(context.link.source_ndr, context.link.awb) &&
       body.command !== "stop" && !(typeof body.text === "string" && explicitStop(body.text))) return reply({}, 403);
@@ -215,6 +248,12 @@ export async function runJudgeChat(req: Request) {
       ? await Store.bindJudgeSessions(s.pool, fixtureTransport, process.env.APP_ENCRYPTION_KEY!, officialClient(s, context.link))
       : s;
     const response = await customer(req, new Agent(activeStore, configured()), process.env.APP_BASE_URL!, !context?.link.official, true);
+    if (source && response.ok) {
+      const raw = response.headers.get("set-cookie")?.match(activeSession)?.[1];
+      if (raw) response.headers.append("set-cookie", sessionCookie(raw, source));
+      if (context && context.link.source_ndr !== source)
+        response.headers.append("set-cookie", sessionCookie(context.raw, context.link.source_ndr));
+    }
     if (!response.ok || response.headers.has("set-cookie")) return response;
     if (!context) return reply({}, 401);
     const view = await response.json();
