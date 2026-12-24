@@ -152,6 +152,12 @@ const lines = {
     "Support team ka review chahiye.",
     "உதவிக் குழுவின் ஆய்வு தேவை.",
   ],
+  actionUnavailable: [
+    "That option isn't available for this shipment. You can choose another option or ask our support team.",
+    "इस पार्सल के लिए यह विकल्प उपलब्ध नहीं है। दूसरा विकल्प चुनें या सहायता टीम से बात करें।",
+    "Is parcel ke liye yeh option available nahi hai. Doosra option chunein ya support team se baat karein.",
+    "இந்தப் பார்சலுக்கு இந்தத் தேர்வு கிடைக்கவில்லை. வேறு தேர்வைத் தேர்ந்தெடுக்கலாம் அல்லது உதவிக் குழுவிடம் கேட்கலாம்.",
+  ],
   stop: [
     "Messages stopped.",
     "संदेश बंद कर दिए गए हैं।",
@@ -165,16 +171,34 @@ const lines = {
     "விநியோக அமைப்பு மாற்றத்தை ஏற்றது.",
   ],
   paidMode: [
-    "Prepaid mode is set. The delivery system handles the link. Payment is unconfirmed.",
-    "प्रीपेड मोड चुना गया। लिंक डिलीवरी सिस्टम भेजता है। भुगतान की पुष्टि नहीं हुई है।",
-    "Prepaid mode set hai. Link delivery system bhejta hai. Payment confirm nahi hai.",
-    "முன்பணம் முறை தேர்வானது. இணைப்பை விநியோக அமைப்பு அனுப்பும். கட்டணம் உறுதியாகவில்லை.",
+    "The delivery system accepted the switch to prepaid. It handles payment instructions. Payment is unconfirmed.",
+    "डिलीवरी सिस्टम ने प्रीपेड में बदलाव स्वीकार किया। भुगतान के निर्देश वही देता है। भुगतान की पुष्टि नहीं हुई है।",
+    "Delivery system ne prepaid switch accept kiya. Payment instructions wahi deta hai. Payment confirm nahi hai.",
+    "முன்பணத்திற்கு மாறுவதை விநியோக அமைப்பு ஏற்றது. பணம் செலுத்தும் வழிமுறைகளை அதுவே வழங்கும். கட்டணம் உறுதியாகவில்லை.",
+  ],
+  offerPrepaid: [
+    "That’s okay. Would you prefer to pay online or choose another delivery time?",
+    "कोई बात नहीं। आप ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का दूसरा समय चुनेंगे?",
+    "Koi baat nahi. Aap online payment karna chahenge ya delivery ka doosra time chunenge?",
+    "பரவாயில்லை. ஆன்லைனில் பணம் செலுத்த விரும்புகிறீர்களா, அல்லது வேறு விநியோக நேரம் வேண்டுமா?",
+  ],
+  paymentPrivacy: [
+    "For your security, please don't share payment credentials here. Use only the delivery system's payment instructions.",
+    "सुरक्षा के लिए भुगतान की गोपनीय जानकारी यहाँ साझा न करें। डिलीवरी सिस्टम के भुगतान निर्देशों का ही पालन करें।",
+    "Security ke liye payment ki private details yahan share na karein. Delivery system ki payment instructions hi follow karein.",
+    "பாதுகாப்பிற்காகப் பணம் செலுத்தும் ரகசிய விவரங்களை இங்கே பகிர வேண்டாம். விநியோக அமைப்பின் வழிமுறைகளை மட்டும் பின்பற்றவும்.",
   ],
   uncertain: [
-    "I can't verify the change yet. It needs review.",
-    "बदलाव की पुष्टि नहीं हुई है। जाँच ज़रूरी है।",
-    "Change confirm nahi hua. Review chahiye.",
-    "மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. ஆய்வு தேவை.",
+    "Sorry for the wait. I can't verify the change yet. It needs review, so I've flagged it for our team.",
+    "इंतज़ार के लिए खेद है। बदलाव की पुष्टि अभी नहीं हुई है। मैंने इसे हमारी टीम की जाँच के लिए भेज दिया है।",
+    "Intezaar ke liye maaf kijiye. Change abhi confirm nahi hua, isliye maine team ko check karne ke liye bheja hai.",
+    "காத்திருக்க வைத்ததற்கு மன்னிக்கவும். மாற்றம் இன்னும் உறுதியாகவில்லை. அதை எங்கள் குழுவின் ஆய்வுக்கு அனுப்பியுள்ளேன்.",
+  ],
+  approximateSlot: [
+    "I can request this delivery window. The exact time is unavailable.",
+    "मैं इस डिलीवरी स्लॉट का अनुरोध कर सकता हूँ। सटीक समय उपलब्ध नहीं है।",
+    "Main is delivery slot ki request kar sakta hoon. Exact time pakka nahi hai.",
+    "இந்த விநியோக நேரப் பகுதியைக் கோரலாம். துல்லியமான நேரத்தை உறுதி செய்ய முடியாது.",
   ],
 };
 export function say(l: Lang, k: keyof typeof lines) {

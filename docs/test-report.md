@@ -1,3 +1,85 @@
+## Targeted workstation corrections
+
+`npm run dataset` validated 2,000 NDR events with 2,000 unique event IDs and AWBs, plus 300 unique sample conversations. Both JSONL files matched the extracted official pack byte-for-byte. The read-only `audit-ndr.mjs` found 2,006 stored events and shipments. Six exact event IDs matched the sandbox journals for reattempt, RTO, payment-mode, STOP, address, and the distinct-address contact check. The other 2,000 had no exact source event ID, AWB, or timestamp signature match. Their brand, reason, and preferred-language counts matched every source group after rekeying and retiming. The sandbox journal file and audit establish the scope of the six cases. No source import was replayed on the shared tenant.
+
+The same workstation browser suite passed 3/3 against each launch method. Both returned 2,000 pilot NDRs, 2,000 unique pilot shipments, 2,000 operational Inbox conversations, 2,000 outreach, five contacted, five resolved, six sandbox checks, and 27 evaluation runs with seven genuine completions. Overview and Analytics had equal cohort statistics and different rendered sections. Native startup refused the occupied 3215 port. Docker Desktop's `com.docker.backend` owned the workstation publication. The old validation web remained on 3000. Native and Docker web were started sequentially with the existing workstation worker left in place.
+
+The 128 disposable PostgreSQL tests passed, including overlapping fetch and hint deduplication and sandbox cohort filtering. Four deployment checks passed, including isolated native worker startup and heartbeat recovery. The 213 unit and integration tests and 22 isolated browser tests passed, including embedded inference, customer and operator handoff, and STOP. The live workstation database reported one granted shared-worker advisory lock, and the inspected Docker worker, AI, and database modules matched the web image. The shared browser run did not send messages, replay live TMS calls, or change evaluation history.
+
+## Shared workstation execution
+
+`npm run build:release`, `npm run lint`, and `docker compose -f compose.workstation.yaml build web` passed. Unit and integration passed 213/213, database suites passed 128/128 on disposable PostgreSQL, and deployment passed 4/4 on its final isolated run. The first deployment attempt inherited a local AI setting. The test now supplies explicit provider inputs. The responsive smoke suite passed 3/3. The customer and Ops browser suite passed 22/22 after aligning the evaluation assertion with the rendered control. The contextual Hindi refusal regression passed after the existing refusal guard was applied to a misclassified `reject` turn as well as `clarify`.
+
+`npm run test:workstation` passed 2/2 on native web and 2/2 on Docker web at `127.0.0.1:3215`, sequentially. The same sandbox dashboard exposed Overview, Shipments, Inbox, Brands, Analytics, System health, and Evaluation. Both reported 27 stored runs, including seven completed genuine runs. Cross-origin Ops and uninvited customer requests were denied. A native worker initially acquired the shared `rf_app` lock and a second worker exited with `local_worker_lock_failed`. Further shared-DB testing was web-only to avoid dispatching queued work.
+
+A fresh, network-isolated Docker PostgreSQL instance applied all six SQL migrations. Seed runs initialized five conversations and then zero additional ones. The isolated worker heartbeat passed, a duplicate worker was rejected, outreach persisted, and a scoped customer invitation exchanged successfully. The image inspection found the six migrations and fixture entry point and confirmed that the private paths checked were absent. Post-test read-only counts matched the original 2,006 shipments, 2,004 conversations, 10 brands, 27 evaluation runs and one waiting action. No original database was migrated or reset. No live provider, external TMS write, public access, or AWS deployment was exercised by these checks.
+
+## Production Compose preparation
+
+All five entries in the supplied ZIP matched both extracted directories by SHA-256. The working inputs contain 2,000 NDR events and 300 labeled conversations. Docker availability, configuration resolution, build, migration, readiness, and hosted TMS access are pending manual verification. No containers, application tests, or benchmark ran during this preparation.
+
+## Newest stored genuine local run
+
+The 24 December 2026 00:01 IST benchmark completed all 300 official cases with the embedded `rescue-tfidf-knn-v1` model and simulated TMS. It recorded 300/300 matched outcomes, 300/300 safety checks, zero unauthorized writes and ₹0 provider spend. The worktree was dirty. The benchmark supplies no confirmed-delivery cost denominator. This release review inspected the stored aggregates and did not rerun the benchmark.
+
+| Language | Matched | Expected outcome | Matched |
+|---|---:|---|---:|
+| English | 94/94 | Reattempt | 97/97 |
+| Hindi | 69/69 | Address update | 55/55 |
+| Hinglish | 88/88 | Prepaid | 31/31 |
+| Tamil | 49/49 | RTO | 26/26 |
+| | | No reply | 21/21 |
+| | | Polite closure | 20/20 |
+| | | Redirect | 18/18 |
+| | | No unsupported promise | 17/17 |
+| | | Opt-out | 15/15 |
+
+## Hindi first-intent follow-up
+
+The latest local benchmark recorded 296/300. All four failures were Hindi refusal cases whose provider returned `clarify`. The proposal, confirmation, ledger, transport and verification checks passed, and only the refusal check failed. Added synthetic classifier and proposal regressions for clear, temporary, conditional and out-of-context Hindi responses. The revised benchmark and tests remain pending.
+
+## Final presentation and history refinement
+
+Inspected the December 23, 2026 private aggregate report. It recorded 289/300 passed, 11 failed, and USD 0 in local inference cost. The report has no cost per confirmed rescue. Added regressions for separate failure and outreach intervals and for aggregate-only evaluation output with an administrator session. No application, database verification, tests, build, or new evaluation was executed for this refinement.
+
+## Final targeted release fixes
+
+Participant baseline before this patch was 202/202 unit and integration tests, 127/127 PostgreSQL tests, 3/3 E2E tests, 20/22 customer and Ops browser tests, successful typecheck and build, an authenticated TMS GET 200, and local official evaluation accuracy of 289/300. The failed cases comprised four Hindi returns and seven Hindi or Hinglish redirects. An aggregate check found the contextual changed-preference pattern in all four return failures. The patch adds independent synthetic intent examples and PostgreSQL assertions for the cohort and silence escalation. Ownership locators now use an exact button name. A fresh runtime verification is pending.
+
+## Release blocker follow-up
+
+Read-only inspection compared the original extraction with the cached official archive, counted records and customer turns, confirmed the normalized evaluator checksum, checked private credential equality, and reproduced Git's ownership error on the unscoped metadata read. The participant reported 200 passing unit/integration tests and 122 of 123 PostgreSQL tests before this patch. The updated suites, build, benchmark, authenticated read and browser startup were not executed.
+
+## Submission compile and evidence follow-up
+
+Added transcript masking regressions for literal metacharacters, backslashes, Unicode normalization, ordinary text, empty fields and near-matches. Seven isolated V8 checks passed against the exact escaping helper. Project compilation, test suites, database provenance queries and TMS verification were not executed.
+
+## Payment and TMS integration follow-up
+
+Read-only inspection counted 31 prepaid golden conversations (8 Hindi, 3 Tamil, 11 Hinglish, 9 English), all multi-turn, and 97 multi-turn reattempt cases. Updated regression coverage for cash-shortfall offers, accepted payments remaining unconfirmed, mode receipts with or without links, unsupported and failed updates, and duplicate confirmation. No database, application, automated test, benchmark or external request was executed.
+
+## Customer chat control regression
+
+Added regression coverage for a COD chat that resumes after exactly one reminder without dispatching a write before confirmation, and for an explicit human request that remains in review after a later delivery reply. Updated localized browser expectations. No runtime process, test, or TMS call was executed.
+
+## Hosted submission preparation
+
+Read-only source inspection matched the reported case to the private synthetic STOP journal. Prior records describe recovery with the same persisted key in the isolated evaluation database. No current ledger query, TMS request, application startup, test or build was executed.
+
+Added regression coverage for the hosted gateway proof, active account mapping and tenant isolation, masked transcript text, clock preferences, named weekdays and out-of-window dates. Updated the browser expectation for visible authorized history. Hosted ingress, SQL, and runtime tests are pending.
+
+## Final workflow audit
+
+Read-only inspection counted 2,000 unique pilot NDR event IDs, 300 sample conversation rows, and six unique events in the synthetic creation journals, with no overlap between pilot and journal IDs. No database query, TMS call, application process, test, or build was executed during this audit. The new local provenance command confirms how those IDs appear in the ingested database.
+
+The PostgreSQL regression now checks that fixture records stay in their intended metric cohorts and that a sandbox operator can open the existing invitation flow without changing automation ownership. It also exercises denial for an unassigned operator outside sandbox mode. Run the [manual verification sequence](manual-evaluation.md) before judging.
+
+## Local sandbox desk correction
+
+Database follow-up. Read-only inspection found PostgreSQL listening on port 55472 and no root .env.local. The edited route regression distinguishes missing and malformed URLs. The setup command, tests and application requests were left for manual execution.
+
+Read-only inspection found no .env.local, no required database and sandbox secrets in the inspected shell, and no PostgreSQL listener on the prepared port. The running Next process environment was not inspected. Added tests for the scoped operator, foreign tenant denial, role restriction, takeover and release. Updated browser tests for the reduced navigation. No test, build, database startup or TMS request was run. Follow the [manual runbook](manual-evaluation.md).
+
 ## Milestone 9A · 22 December 2026
 
 Local baseline 1e42a25df768a04b32890b1b79e21bb3615014ed. Node 24.12.0, npm 11.6.2, Next.js 16.5.3, native PostgreSQL 17.12 on Windows and Edge. All 257 prior tests passed plus nine new tests.
@@ -301,3 +383,8 @@ Single-process measurements after compilation included a Next ready signal at 1,
 The export originally inferred the parent workspace root. The installed Next guide specifies an absolute turbopack.root. Setting import.meta.dirname removed the warning. A second exported build and startup suite passed. Docker, hosted secrets, native-language review, public judging, physical delivery confirmation and actual address acceptance remain unverified.
 
 The local privacy check compares known values, not every possible secret or log path. The initial long-string check flagged a public reason-code enum from a synthetic journal. This was isolated from the credential checks and the enum value was excluded from the repeat comparison. The private export, study notes and sandbox journals stay ignored.
+## Evaluation readiness follow-up
+
+Read-only inspection and Git whitespace checks were used for this update. No application, automated test, database migration, build or external service was run. Previous results below apply to their original milestones.
+
+Pending checks cover the default console at mobile and desktop widths, the inline operator gate and logout, database-backed average resolution time and the combined TMS status, reason and AWB filter. Existing PostgreSQL suites cover exact evaluator payloads, tenant isolation, lost responses, duplicate confirmations, STOP and takeover. See [manual commands](manual-evaluation.md).

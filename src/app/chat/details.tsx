@@ -5,10 +5,12 @@ import type { View } from "./session";
 export function Panel({
   close,
   title,
+  closeLabel,
   children,
 }: {
   close: () => void;
   title: string;
+  closeLabel: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,7 +23,7 @@ export function Panel({
     <dialog ref={ref} aria-label={title} onCancel={close}>
       <header>
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label={closeLabel} onClick={close}>
           <X />
         </button>
       </header>
@@ -51,21 +53,19 @@ export function Details({
           val = (k: string) => String(f.get(k)).trim();
         onSend(
           kind === "address"
-            ? "address: " +
-                val("house") +
-                " " +
-                val("street") +
-                "; landmark: " +
-                val("landmark") +
-                "; city: " +
-                val("city") +
-                "; pincode: " +
-                val("pincode")
+            ? [
+                t("addressField") + ": " + val("house") + " " + val("street"),
+                t("landmark") + ": " + val("landmark"),
+                t("city") + ": " + val("city"),
+                t("pincode") + ": " + val("pincode"),
+              ].join("; ")
             : kind === "reattempt"
-              ? val("day") + " " + val("slot")
+              ? val("day") + " " + t(val("slot"))
               : kind === "payment-mode"
-                ? "Switch to prepaid"
-                : "Return this parcel to sender",
+                ? t("prepaidMessage")
+                : kind === "deny"
+                  ? t("denyMessage")
+                  : t("returnMessage"),
         );
       }}
     >
@@ -91,7 +91,7 @@ export function Details({
       ) : kind === "reattempt" ? (
         <>
           <fieldset>
-            <legend>Delivery date · IST</legend>
+            <legend>{t("deliveryDate")}</legend>
             {days.map((d) => (
               <label key={d}>
                 <input type="radio" name="day" required value={d} />
@@ -105,7 +105,7 @@ export function Details({
             ))}
           </fieldset>
           <fieldset>
-            <legend>Time · IST</legend>
+            <legend>{t("deliveryTime")}</legend>
             {["morning", "afternoon", "evening"].map((s) => (
               <label key={s}>
                 <input type="radio" name="slot" value={s} required />
@@ -115,7 +115,7 @@ export function Details({
           </fieldset>
         </>
       ) : (
-        <p>{t(kind === "rto" ? "refusal" : "prepaid")}</p>
+        <p>{t(kind === "rto" ? "refusal" : kind === "deny" ? "denyReview" : "prepaid")}</p>
       )}
       <button className="primary">{t("review")}</button>
     </form>

@@ -90,6 +90,9 @@ export async function check(
     dir = "private/local-rescue-v1",
     key = process.env.TMS_API_KEY,
     schemas,
+    TmsClient,
+    budget,
+    clock,
     log = console.log,
   } = {},
 ) {
@@ -133,31 +136,43 @@ export async function check(
     "HTTPS documentation matched 11 operation markers, Bearer and Idempotency-Key.",
   );
   if (!auth && !create) return;
-  const contract = schemas ?? (await import("../dist/tms/schemas.js"));
   if (auth) {
-    const page = decode(
-      await request(
-        send,
-        "/v1/ndr?status=open&page=1&per_page=1",
-        {
-          headers: { Authorization: "Bearer " + key },
-        },
-        log,
-      ),
-      contract.page,
-    );
-    if (
-      page.data.length > 1 ||
-      page.next_page === 1 ||
-      (page.page ?? 1) !== 1 ||
-      (page.per_page ?? 1) !== 1
-    )
-      throw new Diagnostic("INVALID_SCHEMA. Unexpected pagination.");
+    let pool;
+    try {
+      if (!budget) {
+        const { openDatabase, SharedBudget } = await import("../dist/db/store.js");
+        try {
+          pool = openDatabase();
+        } catch {
+          throw new Diagnostic("DATABASE_CONFIGURATION. Configure the application database for shared TMS pacing.");
+        }
+        budget = new SharedBudget(pool);
+      }
+      const Client = TmsClient ?? (await import("../dist/tms/client.js")).Tms;
+      const client = new Client(key, budget, async (url, init) => {
+        const response = await send(url, init);
+        log("GET /v1/ndr HTTP " + response.status);
+        return response;
+      }, clock);
+      await client.pages("open", 1).next();
+    } catch (error) {
+      if (error instanceof Diagnostic) throw error;
+      if (Number.isInteger(error?.status))
+        throw new Diagnostic("HTTP_ERROR " + error.status + ". Authenticated GET failed.");
+      if (error?.code === "response")
+        throw new Diagnostic("INVALID_RESPONSE. Expected a valid first NDR page.");
+      if (["timeout", "network", "deadline", "cancelled", "throttled", "transient"].includes(error?.code))
+        throw new Diagnostic("TMS_READ_UNAVAILABLE (" + error.code + "). Bounded read did not complete.");
+      throw new Diagnostic("TMS_READ_UNAVAILABLE. Check database connectivity, migrations and shared rate limits.");
+    } finally {
+      if (pool) await pool.end();
+    }
     log(
       "Authenticated GET succeeded. The returned page matched the observed NDR schema.",
     );
     return;
   }
+  const contract = schemas ?? (await import("../dist/tms/schemas.js"));
   // Exclusive durable guard before the only POST. Keep it even on timeout or invalid JSON.
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const id = randomUUID();

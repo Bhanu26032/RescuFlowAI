@@ -1,42 +1,21 @@
-.deskLogin,
 .ops {
   background: #f3f7f5;
   min-height: 100dvh;
   color: var(--ink);
   font-size: 14px;
 }
-.deskLogin {
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: radial-gradient(ellipse at top, #d4f2e5, #f8faf6 70%);
-}
-.deskLogin > div {
-  padding: clamp(20px, 5vw, 42px);
+.ops .operatorAccess {
   width: min(428px, 100%);
-  border-radius: 22px;
-  background: white;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
 }
-.deskLogin h1,
+.operatorAccess form {
+  display: grid;
+  gap: 12px;
+}
 .ops h1 {
   font-size: 25px;
   letter-spacing: -0.8px;
   font-weight: 700;
 }
-.deskLogin h1 {
-  margin-top: 32px;
-}
-.deskLogin p {
-  color: var(--muted);
-  margin: 4px 0 22px;
-}
-.deskLogin form button {
-  width: 100%;
-  margin: 10px 0 22px;
-}
-.deskLogin small,
 .ops header a,
 .ops nav a,
 .kpis span,
@@ -48,10 +27,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.deskLogin small {
-  justify-content: center;
-  color: var(--muted);
 }
 .ops {
   display: grid;
@@ -220,7 +195,7 @@
   padding: 12px;
 }
 .ops label,
-.deskLogin label,
+.operatorAccess label,
 .ops legend {
   display: block;
   font-size: 13px;
@@ -233,7 +208,7 @@
 .ops input:not([type="checkbox"]),
 .ops textarea,
 .ops select,
-.deskLogin input {
+.operatorAccess input {
   width: 100%;
   min-width: 0;
   display: block;
@@ -373,7 +348,7 @@
 }
 .ops .Critical,
 .ops [role="alert"],
-.deskLogin [role="alert"] {
+.operatorAccess [role="alert"] {
   color: #a0381b;
 }
 .ops .High {

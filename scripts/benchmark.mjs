@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { parseEnv } from "node:util";
 import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { configured, version } from "../dist/ai/provider.js";
 import { localProvider } from "../dist/ai/local.js";
@@ -19,17 +21,30 @@ const args = process.argv.slice(2),
     : args.includes("--development")
       ? "development"
       : "all";
-const env = parseEnv(readFileSync(base + "eval.env", "utf8"));
-const url = new URL(env.DATABASE_URL);
-if (
-  url.hostname !== "127.0.0.1" ||
-  url.port !== "55472" ||
-  url.pathname !== "/rf_eval" ||
-  url.username !== "rf_eval" ||
-  url.search
-)
-  throw Error("isolated database required");
+function isolatedConfig() {
+  try {
+    const env = parseEnv(readFileSync(base + "eval.env", "utf8"));
+    const url = new URL(env.DATABASE_URL);
+    if (
+      !["postgresql:", "postgres:"].includes(url.protocol) ||
+      url.hostname !== "127.0.0.1" || url.port !== "55472" ||
+      url.pathname !== "/rf_eval" || url.username !== "rf_eval" ||
+      !url.password || url.search || url.hash
+    ) throw Error();
+    return env;
+  } catch {
+    console.error("Evaluation requires the generated loopback rf_eval configuration. Run local:db and check private eval.env.");
+    process.exit(1);
+  }
+}
+const env = isolatedConfig();
 const pool = new Pool({ connectionString: env.DATABASE_URL, max: 6 });
+const repository = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const git = (...args) => execFileSync("git", [
+  "-c", "safe.directory=" + repository.replaceAll("\\", "/"),
+  "-c", "core.fsmonitor=false", ...args,
+], { cwd: repository, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+let stage = "isolated database connection";
 function save(report) {
   mkdirSync(dir, { recursive: true });
   const name = dir + report.id;
@@ -43,6 +58,10 @@ async function run() {
   let id,
     started = false;
   try {
+    const database = (await lock.query("SELECT current_database() AS name, current_user AS role")).rows[0];
+    if (database.name !== "rf_eval" || database.role !== "rf_eval")
+      throw Error("database identity");
+    stage = "exclusive evaluation lock";
     if (
       !(await lock.query("select pg_try_advisory_lock(823008) ok")).rows[0].ok
     )
@@ -56,6 +75,7 @@ async function run() {
       console.log("Regenerated", r.rows[0].summary.id);
       return;
     }
+    stage = "evaluation mode and approvals";
     if (!["controlled", "genuine", "smoke", "live"].includes(mode))
       throw Error("mode");
     const paid = !local && mode !== "controlled",
@@ -83,6 +103,7 @@ async function run() {
     if (!paid) process.env.EVAL_JOB_MS = "3000";
     process.env.REMINDER_DELAY_MINUTES = "45";
     process.env.ESCALATION_DELAY_MINUTES = "30";
+    stage = "official pilot dataset checksum";
     const source = pilot
       ? readFileSync("pilot/sample_conversations.jsonl", "utf8")
       : JSON.stringify(smoke);
@@ -95,20 +116,18 @@ async function run() {
     const cases = pilot
       ? dataset(source).filter((c) => split === "all" || c.split === split)
       : smoke.filter((c) => !live || c.live);
+    if (pilot && split === "all" && cases.length !== 300) throw Error("pilot size");
+    stage = "provider configuration and run ID";
     const { provider, usage } = paid
       ? meter(configured(), process.env, args.includes("--approve-api-spend"))
       : { provider: local ? localProvider : fixture, usage: null };
     id = paid ? process.env.EVAL_RUN_ID : randomUUID();
     if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))
       throw Error("run id");
-    const commit = execFileSync("git", ["rev-parse", "HEAD"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    const dirty =
-      execFileSync("git", ["status", "--porcelain"], {
-        encoding: "utf8",
-      }).trim().length > 0;
+    stage = "source repository metadata";
+    const commit = git("rev-parse", "HEAD");
+    const dirty = git("status", "--porcelain").length > 0;
+    stage = "isolated evaluation replay and reporting";
     const report = {
       id,
       mode,
@@ -239,7 +258,7 @@ async function run() {
 run()
   .catch(() => {
     console.error(
-      "Evaluation stopped. Check mode, isolation, exclusive run ID, approvals, pricing and configuration. No fallback.",
+      "Evaluation stopped during " + stage + ". No fallback.",
     );
     process.exitCode = 1;
   })

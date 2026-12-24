@@ -1,5 +1,35 @@
 # Requirement traceability
 
+Targeted M5 reporting correction. The original source contributes 2,000 unique NDRs and shipments. Native and Docker use the same tenant-bound pilot import cutoff and six exact sandbox check IDs for Overview and Analytics. The pilot metrics exclude checks and later ingestion. Use the separate check selection in Shipments and Inbox to review the synthetic cases. Overview displays headline KPIs and work needing attention. Analytics retains the detailed trends, breakdowns, and cost calculations. [Workstation runbook](workstation.md)
+
+Hosted container preparation provides separate web and worker services, one-off migration and staff jobs, and requires persistent private TLS PostgreSQL. The evaluator is enabled on the hosted web service. The standalone Priority alias was removed and M5 shipment priority filtering remains. See [manual production release](deployment.md#manual-production-compose-release).
+
+Pre-submission evidence. The latest stored G1 run executed 300/300 official cases in genuine local mode with simulated transport. It recorded 300 matched outcomes, 300 safety checks and zero unauthorized writes. Actual sandbox writes and downstream outcomes have separate evidence. M5’s Evaluation view prefers a completed genuine run, and internal system reporting remains available. See [test evidence](test-report.md) and [architecture](../ARCHITECTURE.md).
+
+M3 and G1 follow-up. A validated contextual Hindi refusal now informs the local classifier when lexical classification is inconclusive. The pre-patch run was 296/300 with four refusal-only diagnostic failures. Explicit confirmation and the evaluation criteria remain in place.
+
+Final presentation refinement. M5 displays its original failure-to-resolution duration and sample count, with initial-outreach-to-resolution measured separately. G1 reads persisted aggregate evaluation history through the existing reporting boundary. Both exact evaluator contracts retain their existing implementation. See [walkthrough and evidence](manual-evaluation.md#submission-walkthrough).
+
+Final targeted release fixes. M5 uses one journal-derived selection across reporting and case lists, counts actual takeovers separately from review, and serializes foreground reads. M3 recognizes indirect Hindi refusals in refusal cases and redirects unrelated messages containing temporal expressions. M2, M4 and M6 retain the existing write, confirmation and safety path. The participant baseline for G1 is 289/300 on all 300 official conversations, with the fresh evaluation pending. G2 retains the existing brand action and language restrictions. See [updated verification](test-report.md).
+
+Release blocker follow-up. M2 authenticated diagnostics share the TMS client and rate budget. M5 health uses PostgreSQL time. The official v1 and v1.1 conversation inputs match, and the local benchmark remains isolated with a pinned source checksum and full-case guard. Browser fixtures explicitly disable live sandbox settings. New runtime verification is pending.
+
+Submission follow-up. M6 transcript masking uses a TypeScript-compatible literal regex escape with focused edge cases. M2 and M4 use a controlled fresh-shipment verification and historical same-key evidence. M5 keeps imported rows intact and uses the read-only audit to distinguish exact IDs from attribute matches and AWB-only overlap. Fresh verification is pending.
+
+Payment follow-up for M2–M5. Prepaid uses the documented payment-mode write and persisted intent, confirmation and receipt. Awaiting-payment evidence is stored separately from payment acceptance and physical outcomes. Ops refresh reads the local projection, while the worker owns the external poll and bounded follow-up reads. New runtime verification is pending.
+
+Customer chat follow-up for M3 and M5. Existing forms are available according to backend eligibility. Only automation-owned no-reply cases can resume on a late reply. The snapshot distinguishes a customer support request from the silence and review states. Runtime verification is pending.
+
+Hosted submission preparation. M3 now interprets named weekdays and broad clock-time preferences while retaining the IST window and explicit consent. M5 uses a trusted hosted identity gateway and shows masked transcripts to authorized operators. M4 retains the existing durable review path and adds a read-only action-ledger command. Runtime evidence for this patch is pending. See [manual checks](manual-evaluation.md) and [deployment](deployment.md).
+
+Final workflow audit. M5 now exposes a scoped customer chat link from the shipment and inbox details. The action uses the existing invitation audit and leaves conversation ownership unchanged. The overview separates event counts from shipment counts and optionally separates journaled sandbox checks. G1 remains isolated in the evaluation database. Physical delivery and outbound voice remain open. See the [audit and walkthrough](manual-evaluation.md#reconcile-the-shipment-counts).
+
+M5 database setup follow-up. The local setup can initialize the common web and worker environment from existing private settings. Ops distinguishes missing and malformed database URLs before opening the pool. Runtime verification remains pending.
+
+Local sandbox correction for M5. The demo uses a server-side operator limited to the configured TMS tenant and a loopback development database. Hosted authorization and administrator role requirements still apply. Ops returns sanitized startup errors for missing configuration and common database faults. Regression cases were updated. Runtime checks are pending. See the [manual runbook](manual-evaluation.md).
+
+Evaluation readiness follow-up for M5 and M5a. The root route renders the console, operator access stays inline, and the shipment list accepts the persisted open or closed TMS status. Average and median resolution times use the same subset of verified per-shipment intervals. Browser and PostgreSQL regressions were added or updated. Execution is pending. See [verification](test-report.md) and [manual commands](manual-evaluation.md).
+
 Brief, Rules and Contract refer to the participant-supplied Round 2 specification. Client, Kickoff and Pack refer to the local brief, transcript and dataset. App and lib paths are relative to src/. Paths for pending work are proposed. Current means documented for the foundation only.
 
 ID | Requirement | Class | Source | Approach | Files | Verification | Status | Evidence
@@ -12,7 +42,7 @@ M5 | Live filtered console, thread and takeover | Mandatory | Brief | Authentica
 M5a | Contacted, resolved, rescued %, time to resolve | Mandatory | Brief | Separate outreach, response, acceptance and downstream evidence | lib/ops/queries.ts, app/ops/summary.tsx | Known and missing evidence | Locally verified | [Definitions](operations.md), tests/postgres/agent.test.ts. Actual cost and delivery data pending
 M6 | Prompt and log privacy | Mandatory | Brief | Remove names, phones, addresses and secrets locally | lib/ai, lib/security, lib/conversations, lib/jobs | Canary prompt and log checks | Partial | Stream cap, request budgets, address isolation and safe projection ([Milestone 5](hardening.md)). Live acceptance pending · [Customer UI](customer.md) tested locally in tests/customer/chat.spec.ts with app/chat and lib/customer/http.ts. External review pending. · [Desk implementation](operations.md) with local evidence only
 M6a | STOP and prohibited promises | Mandatory | Brief | Suppression plus output policy | lib/ai, lib/security, lib/conversations, lib/jobs | Safety regression suite | Partial | STOP before, during and after dispatch, including reminder and takeover races ([Milestone 5](hardening.md)). Live acceptance pending · [Customer UI](customer.md) tested locally in tests/customer/chat.spec.ts with app/chat and lib/customer/http.ts. External review pending.
-G1 | All 300 gold outcomes, accuracy and INR per rescue | Optional | Brief | Replay, compare labels and meter total costs | scripts/benchmark.mjs, scripts/score.mjs | 300 results and denominator audit | Partial | Controlled 285/300, including 84/93 reserved. [Evaluation and costs](evaluation.md). Paid quality and delivered cost pending.
+G1 | All 300 gold outcomes, accuracy and INR per rescue | Optional | Brief | Replay, compare labels and meter total costs | scripts/benchmark.mjs, scripts/score.mjs | 300 results and denominator audit | Partial | The participant verified 289/300 in local mode before the targeted fixes. [Evaluation and costs](evaluation.md). Fresh accuracy and confirmed-delivery cost remain unverified.
 G2 | Brand tone, allowed actions and languages | Optional | Brief | Validated tenant policy | lib/ai, lib/security, lib/conversations, lib/jobs | Cross-brand negative tests | Partial | Tone, style, language and action guards tested locally ([tests](test-report.md)) · [Desk implementation](operations.md) with local evidence only
 B1 | Voice for nonresponders if feasible | Bonus | Brief | Defer pending consent and resources | lib/jobs | Suppression checks | Pending | —
 B2 | Pincode serviceability bonus | Bonus | Brief | Shared lookup with C8 | lib/tms, lib/db | Rejected pin cases | Partial | Positive [serviceability response](tms-contract.md) verified live. Negative paths covered by regression tests.
@@ -127,3 +157,6 @@ B1 | MISSING | No reliable consented voice path for absent browsers
 B2 | PARTIALLY IMPLEMENTED | VERIFIED LIVE SANDBOX for both serviceability outcomes. Corrected address sequence tested with controlled dependencies
 B3 | VERIFIED WITH GENUINE LOCAL AI | Native scripts tested. No human native-language sign-off
 S1–S9 | PARTIALLY IMPLEMENTED | Local development and private rehearsal material. Public repository, uptime, external evaluation and submission deferred
+## Workstation execution parity
+
+M3, M5, M6 and G1 use the same web routes, worker, tenant and private evaluation view under npm and Docker. E1–E4 preserve their existing credential boundary. S2–S5 cover the shared launch profiles, clean-build path and guarded synthetic seed. See the [workstation runbook](workstation.md) and [test report](test-report.md) for the evidence and limits.

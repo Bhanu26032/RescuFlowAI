@@ -78,7 +78,7 @@ export function useChat() {
       }
       if (++count > 600 || errors >= 5) {
         pause(true);
-        warn("Updates paused. Check your connection.");
+        warn("updatesPaused");
         return;
       }
       running = true;
@@ -93,18 +93,16 @@ export function useChat() {
           try {
             if (!(await refresh({ invite }))) return;
           } catch {
-            warn(
-              "Link unavailable. Please reopen your private link or request a new one.",
-            );
+            warn("linkUnavailable");
             return;
           }
         }
         await refresh();
         errors = 0;
-        warn((w) => (w.startsWith("Connection") ? "" : w));
+        warn((w) => (w === "reconnecting" ? "" : w));
       } catch {
         errors++;
-        warn("Connection interrupted. Reconnecting…");
+        warn("reconnecting");
       } finally {
         running = false;
       }
@@ -115,7 +113,7 @@ export function useChat() {
       clearTimeout(timer);
       count = errors = 0;
       pause(false);
-      warn((w) => (w.startsWith("Updates paused") ? "" : w));
+      warn((w) => (w === "updatesPaused" ? "" : w));
       void poll();
     };
     function visible() {
@@ -141,7 +139,12 @@ export function useChat() {
       window.removeEventListener("online", visible);
     };
   }, []);
-  async function submit(command: Command, text?: string, status = "Sending…") {
+  async function submit(
+    command: Command,
+    text?: string,
+    status = "sending",
+    language?: View["language"],
+  ) {
     if (!view || ended.current || (sending.current && command !== "stop"))
       return false;
     sending.current = true;
@@ -150,12 +153,12 @@ export function useChat() {
     const timer = setTimeout(
       () =>
         working(
-          status !== "Sending…"
+          status !== "sending"
             ? status
             : command === "confirm"
-              ? "Processing shipment change…"
+              ? "EXECUTING_ACTION"
               : command === "text"
-                ? "Waiting for assistant…"
+                ? "waiting"
                 : status,
         ),
       1100,
@@ -164,20 +167,21 @@ export function useChat() {
       return await sync({
         command,
         text,
+        language,
         request: crypto.randomUUID(),
         thread: view.thread,
         version: view.version,
-        proposal: view.proposal?.proof ?? null,
+        proposal: view.proposalProof,
       });
     } catch (e) {
       warn(
         e === 409
-          ? "Conversation updated. Review the latest details."
+          ? "stale"
           : e === 429
-            ? "Please wait a minute before trying again."
+            ? "rateLimit"
             : e === 400
-              ? "Check the message and try again."
-              : "Couldn’t verify your request. Check the chat before sending again.",
+              ? "invalidTurn"
+              : "unverifiedTurn",
       );
       reset.current();
       return false;

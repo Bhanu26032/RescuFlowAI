@@ -6,6 +6,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "workstation:web": "node --env-file=.env.local scripts/workstation.mjs web",
+    "workstation:worker": "node --conditions=react-server --env-file=.env.local scripts/workstation.mjs worker",
+    "workstation:seed": "node --conditions=react-server --env-file=.env.local scripts/workstation.mjs seed",
+    "test:workstation": "playwright test --config=playwright.workstation.config.ts",
     "evaluate:holdout": "npm run worker:build && node --conditions=react-server scripts/holdout.mjs",
     "demo:local": "npm run local:db && npm run build:release && npm run demo",
     "worker:once": "node --conditions=react-server scripts/start-worker.mjs --once",
@@ -18,7 +22,7 @@
     "check:worker": "node scripts/check-service.mjs worker",
     "test:deploy": "node scripts/test-db.mjs --deployment",
     "evaluate": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/benchmark.mjs",
-    "tms:check": "npm run worker:build && node --conditions=react-server scripts/tms-check.mjs",
+    "tms:check": "npm run worker:build && node --conditions=react-server --env-file-if-exists=.env.local scripts/tms-check.mjs",
     "demo:refresh": "node --conditions=react-server scripts/demo.mjs --refresh",
     "local:db": "node scripts/local-db.mjs",
     "demo": "npm run worker:build && node --conditions=react-server scripts/demo.mjs",

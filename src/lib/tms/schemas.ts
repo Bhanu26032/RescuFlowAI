@@ -76,8 +76,9 @@ export class Fault extends Error {
       | "unserviceable"
       | "storage",
     readonly status?: number,
+    options?: ErrorOptions,
   ) {
-    super(code);
+    super(code, options);
   }
 }
 // Keep the minimum required NDR projection.
@@ -130,7 +131,6 @@ export function shipmentReceipt(awb: string, action: Action) {
       case "payment-mode":
         return common.extend({
           payment_mode: z.literal("PREPAID_PENDING"),
-          payment_link: text,
         });
       case "rto":
         return common.extend({ status: z.literal("RTO_CONFIRMED") });
@@ -168,6 +168,7 @@ const historyEvent = z
 export const shipment = z.object({
   awb: id,
   status: text.optional(),
+  payment_mode: z.enum(["COD", "PREPAID_PENDING"]).optional().catch(undefined),
   timeline: z.array(z.union([proof, historyEvent])).optional(),
 });
 export const service = z.object({

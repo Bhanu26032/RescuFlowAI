@@ -1,3 +1,128 @@
+## Shared workstation execution
+
+- [x] Use the same authorized `rf_app` and `rf_eval` records for native and Docker execution.
+- [x] Restore login-free sandbox, Analytics, System health, and Evaluation on both launch methods.
+- [x] Verify that both browsers display all 27 stored runs, including seven genuine runs.
+- [x] Verify a repeatable synthetic seed, outreach, and invitation exchange on an isolated Docker database.
+- [ ] Review the intended GitHub snapshot and authorize any publication.
+- [ ] Rehearse Amplify Gen 3, hosted worker, ingress, and evaluator time limits after deployment approval.
+
+See the [workstation runbook](workstation.md) and [test report](test-report.md).
+
+## Targeted workstation corrections
+
+- [x] Identify the live 3215 listener and distinguish the older validation stack on 3000.
+- [x] Reconcile the source pilot and sandbox check cohorts without changing operational records.
+- [x] Use the same audited settings and dashboard metrics under both workstation launch methods.
+- [x] Move detailed recovery, trends, reasons, languages, brands, and costs to Analytics.
+
+## Production container preparation
+
+- [x] Add a separate hosted Compose manifest and preserve local validation.
+- [x] Compare the ZIP, extracted pack and working `pilot/` files by SHA-256 and document approval-gated relocation.
+- [ ] Validate the production manifest and image on an approved Docker host, then run migration, readiness and gateway checks.
+
+## Pre-submission review
+
+- [x] Consolidate README and architecture against the implemented routes, worker and schema.
+- [x] Check the newest stored local benchmark and prioritize completed genuine runs in the desk.
+- [x] Remove the unused System frontend renderer and retain the internal system reporting path.
+- [ ] Confirm approved public hosting, staff access, both evaluator routes and availability through 31 January 2027.
+- [ ] Review the staging area, repository creation date and development-day eligibility before publishing.
+
+## Hindi first-intent follow-up
+
+- [x] Pass the production refusal-context signal to the local classifier fallback.
+- [ ] Verify the focused regressions and rerun all 300 official conversations.
+
+## Final presentation and history refinement
+
+- [x] Format and label retained M5 duration and separate outreach duration by sample.
+- [x] Connect the local sandbox desk to stored evaluation aggregates without evaluation-table access.
+- [x] Add the submission walkthrough to the existing manual runbook.
+- [ ] Apply the local view and verify both UI surfaces in the running application.
+
+## Final targeted release fixes
+
+- [x] Apply journal-based cohort selection to aggregates and shipment lists.
+- [x] Count takeover events consistently and add an aggregate elapsed-resolution audit.
+- [x] Serialize foreground Ops reads and scope ownership browser locators to buttons.
+- [x] Correct contextual Hindi refusal and off-topic dates through the shared agent.
+- [ ] Run the updated test suites, evaluation, build and read-only operational reconciliation.
+
+## Release blocker follow-up
+
+- [x] Compared all five original extracted files against the cached official v1.1 archive.
+- [x] Checked that the app and private sandbox credential match without exposing either value.
+- [x] Fixed Ops log UUID typing and used the database clock for heartbeat freshness.
+- [x] Routed authenticated diagnostics through the existing TMS client and shared budget.
+- [x] Scoped the benchmark's Git metadata read and isolated browser launch configuration.
+- [ ] Rerun TypeScript, the PostgreSQL suite, the 300-case benchmark, browser tests and the authorized live check.
+
+## Submission compile and evidence follow-up
+
+- [x] Replace the unsupported transcript regex API with literal escaping and add focused masking regressions.
+- [x] Add read-only provenance checks for matching pilot event attributes and weaker AWB overlap.
+- [x] Require confirmed opt-out status and shipment history before a manual sandbox booking demonstration.
+- [ ] Rerun compilation, isolated regressions, the 300-case benchmark, and the controlled live reattempt on a fresh eligible shipment.
+
+The supplied Ops report identifies six journaled checks and 2,000 events with no exact pilot ID match. Updated provenance results are pending. The reported historic STOP stays active and the uncertain booking remains under review.
+
+## Payment and TMS integration follow-up
+
+- [x] Reviewed official prepaid and read-back contracts and isolated aggregate pilot coverage.
+- [x] Added safe cash-shortfall handling and multilingual payment intent coverage.
+- [x] Added persisted awaiting-payment evidence from scoped receipts or read-only TMS observations.
+- [x] Documented the controlled external before/after reschedule check and uncertain STOP ledger review.
+- [ ] Run the focused tests, isolated evaluation and authorized external checks.
+
+## Customer chat control regression
+
+The existing structured forms were still present. The customer snapshot suppressed every control for escalated cases, and the customer status used one generic label for all escalations. An automation-owned no-reply escalation can now accept a late reply and resume under the conversation lock. Customer-requested support, real takeover and unresolved writes remain protected. The UI receives contextual options and localized controls. Source and regression coverage have been updated. Live case inspection and test execution remain pending.
+
+## Hosted submission preparation
+
+- [x] Add trusted-gateway authorization for hosted Ops with no application login screen.
+- [x] Mask authorized transcripts on the server and retain source, time, ownership and audit history.
+- [x] Interpret named dates and clock preferences within the documented IST delivery window.
+- [x] Add read-only shipment ledger inspection for both operational and evaluation databases.
+- [x] Document pending runtime verification and publication review.
+- [ ] Verify hosted ingress, migrations, worker restart, real sandbox writes, tests and production build in the approved environment.
+
+The reported case matches the earlier synthetic STOP journal. The historical evaluation result and the current Ops ledger must be checked independently. Outbound voice remains unimplemented. See the [manual checks](manual-evaluation.md) and [deployment sequence](deployment.md).
+
+## Final workflow audit
+
+- [x] Counted 2,000 pilot NDR events and 300 conversation rows. Matched six unique sandbox creation IDs in the private journals, with no overlap with pilot IDs.
+- [x] Added a read-only database provenance audit and an overview cohort for the recorded synthetic checks.
+- [x] Exposed **Open customer chat** from shipment and inbox details with the existing scoped invitation flow.
+- [x] Distinguished NDR event counts, unique shipments, outreach attempts, published outreach and recorded human takeover.
+- [ ] Run local database reconciliation, browser checks, isolated tests, and both live evaluator calls.
+
+Outbound voice and authoritative physical outcome verification remain open. See the [manual runbook](manual-evaluation.md).
+
+## Local sandbox desk correction
+
+Database setup follow-up. PostgreSQL was listening on the expected port during read-only inspection, and the private application environment existed. The root .env.local was absent. The opt-in local setup now creates that file without overwriting existing settings. Ops reports a missing URL separately from a malformed URL. Manual setup and runtime verification are pending.
+
+- [x] Trace Ops initialization before the staff session check and return sanitized 503 error codes.
+- [x] Open the loopback sandbox console without staff credentials, using a tenant-scoped operator for assignment and release.
+- [x] Keep priority filtering and analytics within the core console. Remove the standalone priority, system and analytics pages.
+- [x] Update the manual setup guide and PostgreSQL regression coverage for takeover, tenant scope and role restrictions.
+- [ ] Run manual PostgreSQL, worker, browser and genuine sandbox evaluator checks.
+
+The workspace has no .env.local and the prepared PostgreSQL listener was absent when inspected. Restore local configuration and start PostgreSQL before starting the services. See the [manual runbook](manual-evaluation.md).
+
+## Evaluation readiness follow-up
+
+- [x] Serve the operations overview at the root and keep operator access in the current console.
+- [x] Filter the shipment list by TMS status and display average verified resolution time alongside the pilot median.
+- [x] Document separate local worker, web, sandbox evaluator and managed release verification steps.
+- [x] Update browser and PostgreSQL regression coverage for the changed console behavior.
+- [ ] Run the manual test and build sequence and confirm live acceptance with authorized test shipments.
+
+Source changes have no new runtime evidence. Authenticated delivery and physical return evidence, live address write acceptance with a distinct contact, and outbound calling remain open. Follow the [manual evaluation runbook](manual-evaluation.md).
+
 ## Milestone 9D
 
 The prepared Windows checkout supports npm.cmd run demo:local with an embedded multilingual intent classifier. [Run guide](run-and-test.md) · [Acceptance results](test-report.md) · [Sandbox evidence](tms-contract.md) · [Deployment constraints](deployment.md).

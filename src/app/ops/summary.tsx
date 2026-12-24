@@ -8,9 +8,18 @@ import {
   Forward,
   Truck,
 } from "lucide-react";
-import { type Data, type Series, pretty, date } from "./shared";
+import Link from "next/link";
+import { type Data, type Series, date, pretty } from "./shared";
 function ratio(a: number, b: number) {
   return b ? ((a * 100) / b).toFixed(1) + "%" : "—";
+}
+function duration(seconds: number | null) {
+  if (seconds === null) return "—";
+  const minutes = Math.round(seconds / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  return [days && `${days}d`, (days || hours) && `${hours}h`, `${minutes % 60}m`]
+    .filter(Boolean).join(" ");
 }
 function Bars({
   items,
@@ -42,29 +51,32 @@ function Bars({
 export function Summary({
   data: d,
   extended,
+  recordedChecks,
 }: {
   data: Data;
   extended: boolean;
+  recordedChecks: boolean;
 }) {
   const s = d.stats,
     group = (k: string) => s.series.filter((i) => i.dimension === k),
     days = group("Day").reverse();
-  const cards = [
-    [Package, "NDR shipments", s.shipments],
+  const cards = (extended ? [
+    [Forward, "Rescued %", s.known ? ratio(s.rescued, s.shipments) : "—"],
+    [Truck, "Confirmed rescued", s.known ? s.rescued : "—"],
+    [Clock3, "Average time to resolve", duration(s.average)],
+  ] : [
+    [Package, "NDR records", s.reports],
+    [Package, "Unique shipments", s.shipments],
     [Send, "Outreach initiated", s.outreach],
     [MessagesSquare, "Contacted", s.contacted],
     [CircleCheck, "Resolved", s.resolved],
-    [Forward, "Rescued %", s.known ? ratio(s.rescued, s.shipments) : "—"],
-    [Truck, "Confirmed rescued", s.known ? s.rescued : "—"],
-    [ShieldQuestion, "Human assistance", s.help],
-    [
-      Clock3,
-      "Time to resolve",
-      s.median == null ? "—" : Math.round(s.median / 6) / 10 + " min",
-    ],
-  ] as const;
+    [ShieldQuestion, "Human takeovers", s.takeovers],
+  ]) as readonly (readonly [typeof Package, string, number | string])[];
   return (
     <>
+      {d.hasRecordedChecks && (
+        <p className="note">{recordedChecks ? "Recorded sandbox checks" : d.hasPilotCohort ? "Original pilot cohort" : "Operational records"}</p>
+      )}
       <div className="kpis">
         {cards.map(([Icon, label, value]) => (
           <section key={label}>
@@ -73,18 +85,34 @@ export function Summary({
               {label}
             </span>
             <strong>{value}</strong>
+            {Icon === Clock3 && (
+              <small>First NDR failure to verified resolution · {s.resolution_samples} resolved shipments</small>
+            )}
           </section>
         ))}
       </div>
+      {!extended ? <section className="panel">
+        <h2>Needs attention</h2>
+        {Object.entries({
+          "Silence awaiting review": s.silence_review,
+          "Customer-requested help awaiting review": s.requested_help,
+          "Other support review": s.other_review,
+          "Uncertain writes": s.uncertain,
+        }).map(([label, value]) => (
+          <div className="fact" key={label}>{label}<b>{value}</b></div>
+        ))}
+        <p><Link href="/ops/inbox">Open inbox</Link></p>
+      </section> : <>
       <details className="panel">
         <summary>Contact, actions and cost breakdown</summary>
         <p>
-          One count per shipment within the selected IST cohort. Contact means a
-          customer reply. Outreach counts inbox publication. Rates use all
-          selected shipments unless specified.
+          NDR records count events. Other headline counts use distinct shipments
+          in the selected IST cohort. Contact means a customer reply. Outreach
+          counts publication of the initial customer chat message.
         </p>
         {Object.entries({
-          "Customers responded": s.responded,
+          "Outreach job attempted": s.outreach_attempted,
+          "Customer replies": s.responded,
           "Contact rate": ratio(s.contacted, s.shipments),
           "Resolution rate": ratio(s.resolved, s.shipments),
           "Rescue actions completed": s.initiated,
@@ -95,19 +123,12 @@ export function Summary({
           "RTO initiated": s.rto_started,
           "RTO confirmed": s.known ? s.returned : "—",
           "Opt-outs": s.opted_out,
-          "Human takeovers": s.takeovers,
-          "Uncertain writes": s.uncertain,
         }).map(([label, value]) => (
           <div key={label} className="fact">
             {label}
             <b>{value}</b>
           </div>
         ))}
-        <p>
-          Median runs from first failure to verified resolution. Reattempt
-          success uses only completed reattempts. Rescue requires later
-          confirmed delivery.
-        </p>
         <h3>Estimated operating costs · INR</h3>
         {Object.entries({
           "AI inference": s.costs.ai,
@@ -142,14 +163,16 @@ export function Summary({
           {[
             ["Rescue initiation · proxy", ratio(s.initiated, s.shipments)],
             [
-              "Confirmed rescue rate",
-              s.known ? ratio(s.rescued, s.shipments) : "—",
+              "RTO rate · known outcomes", ratio(s.returned, s.known),
             ],
-            ["RTO rate · known outcomes", ratio(s.returned, s.known)],
             ["Successful reattempts", ratio(s.successful, s.completed)],
             [
-              "Median resolution",
-              s.median == null ? "—" : Math.round(s.median / 6) / 10 + " min",
+              "Median from first NDR failure",
+              duration(s.median),
+            ],
+            [
+              "Average from initial outreach to verified resolution",
+              `${duration(s.outreach_average)} · ${s.outreach_resolution_samples} resolved shipments`,
             ],
             [
               "Potential freight avoided (₹150–200 per confirmed rescue)",
@@ -187,7 +210,7 @@ export function Summary({
                     "Outreach",
                     "Contacted",
                     "Resolved",
-                    "Help",
+                    "Takeovers",
                     "Uncertain",
                   ].map((t) => (
                     <th key={t}>{t}</th>
@@ -224,13 +247,7 @@ export function Summary({
             </table>
           </div>
         </section>
-        {extended && (
-          <>
             <Bars items={group("Outcome")} title="Resolution outcomes" />
-            <Bars
-              items={group("Resolution time")}
-              title="Time from recorded attempt"
-            />
             <Bars items={group("Language")} title="Languages" />
             <Bars items={group("Brand")} title="Reports by brand" />
             <Bars
@@ -243,47 +260,39 @@ export function Summary({
               field="responded"
               title="Replies by brand"
             />
-          </>
-        )}
       </div>
       <p className="note">
         Four-week targets only · RTO below 24% · reattempt success above 70% ·
         median resolution under 2 hours. Group charts show up to 30 categories,
         scaled to the largest report count.
       </p>
+      </>}
     </>
   );
 }
-export function System({ data: d }: { data: Data }) {
-  const h = d.health;
+export function System({ health }: { health: NonNullable<Data["health"]> }) {
+  const timestamp = (value: string | null) => value ? date(value) : "Unavailable";
   return (
-    <>
-      <div className="panels">
-        {Object.entries({
-          Application: "Responding",
-          PostgreSQL: "Connected",
-          Worker: h.worker,
-          "Last heartbeat": date(h.heartbeat),
-          "Active leases": h.running,
-          "Last completed job": date(h.last_job),
-          "Ready jobs": h.pending,
-          "Waiting jobs": h.waiting,
-          "Failed jobs": h.failed,
-          "Last completed feed cycle": date(h.sync),
-          "TMS connectivity": d.simulation ? "Simulation" : "Unverified",
-          "AI provider": h.ai,
-          "Genuine inference": "Unverified",
-          "Reconciliation backlog": h.uncertain,
-        }).map(([key, val]) => (
-          <div className="panel fact" key={key}>
-            {key}
-            <strong>{val}</strong>
-          </div>
-        ))}
-      </div>
-      <p className="note">
-        Database observations only. No external probes are sent.
-      </p>
-    </>
+    <div className="panels">
+      {Object.entries({
+        Application: "Responding",
+        PostgreSQL: "Connected",
+        Worker: health.worker,
+        "Last heartbeat": timestamp(health.heartbeat),
+        "Active leases": health.running,
+        "Last completed job": timestamp(health.last_job),
+        "Ready jobs": health.pending,
+        "Waiting jobs": health.waiting,
+        "Failed jobs": health.failed,
+        "Last completed feed cycle": timestamp(health.sync),
+        "AI provider": health.ai,
+        "Reconciliation backlog": health.uncertain,
+      }).map(([label, value]) => (
+        <div className="panel fact" key={label}>
+          <span>{label}</span>
+          <strong>{value}</strong>
+        </div>
+      ))}
+    </div>
   );
 }

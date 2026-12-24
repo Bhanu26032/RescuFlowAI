@@ -45,15 +45,18 @@ export async function manageInvitation(
   session: string,
   id: string,
   version: number,
-  mode: "issue" | "rotate" | "revoke" | "distributed",
+  mode: "issue" | "rotate" | "revoke" | "distributed" | "open",
   request: string,
+  sandbox = false,
 ) {
   const s = accounts.store;
   return transaction(s.pool, async (db) => {
     const actor = await accounts.operator(db, session);
     const c = await lock(db, s, id, mode === "revoke" ? undefined : version);
-    if (actor.role === "operator" && c.operator_id !== actor.id)
+    const sandboxOpen = sandbox && mode === "open" && c.owner === "automation";
+    if (actor.role === "operator" && c.operator_id !== actor.id && !sandboxOpen)
       throw new Fault("invalid");
+    if (mode === "open" && !c.outreach_at) throw new Fault("conflict");
     if (
       (
         await db.query(
@@ -82,25 +85,29 @@ export async function manageInvitation(
     }
     let raw: string | undefined;
     if (mode === "rotate") raw = await generate(db, s, c, actor.id);
-    if (mode === "issue" || mode === "distributed") {
+    if (mode === "issue" || mode === "distributed" || mode === "open") {
       const nonce = (
         await db.query(
           "SELECT event_key FROM rescue.shipment_events WHERE tenant_id=$1 AND shipment_id=$2 AND correlation=$3 AND kind IN ('invitation_generated','invitation_regenerated') ORDER BY id DESC LIMIT 1",
           [s.tenant, c.shipment_id, id],
         )
       ).rows[0]?.event_key;
-      if (!nonce) throw new Fault("conflict");
-      const link = invitation(s, id, nonce);
-      if (
-        !(
+      const link = nonce ? invitation(s, id, nonce) : undefined;
+      const active =
+        link &&
+        (
           await db.query(
             "SELECT 1 FROM rescue.customer_tokens WHERE tenant_id=$1 AND conversation_id=$2 AND digest=$3 AND expires>clock_timestamp() AND revoked_at IS NULL FOR SHARE",
             [s.tenant, id, link.hash],
           )
-        ).rowCount
-      )
+        ).rowCount;
+      if (link && active) {
+        if (mode !== "distributed") raw = link.raw;
+      } else if (mode === "open") {
+        raw = await generate(db, s, c, actor.id);
+      } else {
         throw new Fault("conflict");
-      if (mode === "issue") raw = link.raw;
+      }
     }
     await event(db, s.tenant, c.shipment_id, "invitation_" + mode, key, c.id);
     return raw;

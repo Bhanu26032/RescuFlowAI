@@ -1,6 +1,7 @@
 import { expect, it, vi, afterEach } from "vitest";
 import { check, classify } from "../../scripts/tms-check.mjs";
 import { page, tenant } from "../../src/lib/tms/schemas";
+import { Tms } from "../../src/lib/tms/client";
 import {
   mkdtempSync,
   readFileSync,
@@ -17,12 +18,20 @@ const dirs = [];
 function options() {
   const dir = mkdtempSync(join(tmpdir(), "rf-diag-"));
   dirs.push(dir);
+  let tick = 0;
   return {
     dir,
     schemas,
     key: "",
     send: vi.fn(async () => new Response(docs)),
     log: vi.fn(),
+    TmsClient: Tms,
+    budget: { reserve: vi.fn(async () => 0), pause: vi.fn(async () => {}) },
+    clock: {
+      now: () => tick,
+      random: () => 0,
+      sleep: vi.fn(async (ms) => { tick += ms; }),
+    },
   };
 }
 afterEach(() => {
@@ -77,11 +86,9 @@ it("preflights credentials and denies writes if the documentation is unexpected"
 it("separates HTTP failures, malformed JSON and provisional schema mismatches", async () => {
   for (const [status, body, expected] of [
     [401, "private", "HTTP_ERROR 401"],
-    [429, "private", "HTTP_ERROR 429"],
-    [503, "private", "HTTP_ERROR 503"],
     [302, "private", "HTTP_ERROR 302"],
-    [200, "private", "INVALID_JSON"],
-    [200, "{}", "INVALID_SCHEMA"],
+    [200, "private", "INVALID_RESPONSE"],
+    [200, "{}", "INVALID_RESPONSE"],
   ]) {
     const o = options();
     o.key = "test-only-key";
@@ -103,8 +110,22 @@ it("uses one read-only authenticated request with the existing page validator", 
   const [url, init] = o.send.mock.calls[1];
   expect(url).toMatch(/per_page=1$/);
   expect(init.method ?? "GET").toBe("GET");
-  expect(init.headers.Authorization).toBe("Bearer " + o.key);
+  expect(new Headers(init.headers).get("Authorization")).toBe("Bearer " + o.key);
   expect(JSON.stringify(o.log.mock.calls)).not.toContain(o.key);
+});
+it("uses shared quota on every retry and backs off after transient 500 and 429", async () => {
+  const o = options();
+  o.key = "test-only-key";
+  o.send
+    .mockResolvedValueOnce(new Response(docs))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "2" } }))
+    .mockResolvedValueOnce(Response.json({ data: [], next_page: null }));
+  await check(["--authenticated"], o);
+  expect(o.budget.reserve).toHaveBeenCalledTimes(3);
+  expect(o.budget.pause).toHaveBeenCalledWith(expect.any(String), 2000);
+  expect(o.clock.sleep.mock.calls.map(([ms]) => ms)).toEqual([250, 2000]);
+  expect(o.send.mock.calls.slice(1).every(([, init]) => init.method === "GET")).toBe(true);
 });
 it("keeps an exclusive guard across a lost tenant response and later launches", async () => {
   const o = options();
@@ -120,4 +141,13 @@ it("keeps an exclusive guard across a lost tenant response and later launches", 
   expect(o.send).toHaveBeenCalledTimes(2);
   expect(o.send.mock.calls[1][1].method).toBe("POST");
   expect(existsSync(join(o.dir, "sandbox.env"))).toBe(false);
+});
+it("stops the authenticated probe after four transient GET failures", async () => {
+  const o = options();
+  o.key = "test-only-key";
+  o.send.mockResolvedValueOnce(new Response(docs))
+    .mockImplementation(async () => new Response(null, { status: 500 }));
+  await expect(check(["--authenticated"], o)).rejects.toThrow("HTTP_ERROR 500");
+  expect(o.budget.reserve).toHaveBeenCalledTimes(4);
+  expect(o.send.mock.calls.slice(1).every(([, init]) => init.method === "GET")).toBe(true);
 });

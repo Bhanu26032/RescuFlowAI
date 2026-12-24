@@ -9,15 +9,11 @@ test("Next customer API rejects anonymous reads without storing responses", asyn
   expect(res.headers()["cache-control"]).toContain("no-store");
 });
 for (const width of [375, 1280]) {
-  test("foundation at " + width, async ({ page }) => {
+  test("root opens the Ops Console at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
-    await expect(
-      page.getByRole("link", { name: "RescueFlow AI" }),
-    ).toBeVisible();
-    await expect(page.getByRole("heading")).toHaveText(
-      "Every failed delivery deserves a second chance.",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ops Console");
+    await expect(page).toHaveURL(/\/$/);
     expect(
       await page.evaluate(() => document.body.scrollWidth),
     ).toBeLessThanOrEqual(width);

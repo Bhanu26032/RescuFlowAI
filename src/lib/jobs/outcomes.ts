@@ -24,7 +24,7 @@ export async function reconcileOne(
     ]);
     const row = (
       await db.query(
-        `SELECT a.id,a.shipment_id,a.updated_at,h.awb
+        `SELECT a.id,a.shipment_id,a.updated_at,a.kind,h.awb
  FROM rescue.action_ledger a JOIN rescue.shipments h ON (h.id,h.tenant_id)=(a.shipment_id,a.tenant_id)
  CROSS JOIN LATERAL (SELECT count(*) n,max(at) last FROM rescue.shipment_events e WHERE e.tenant_id=a.tenant_id AND e.shipment_id=a.shipment_id AND e.correlation=a.id AND e.kind='outcome_check') p
  WHERE a.tenant_id=$1 AND a.state='SUCCEEDED' AND a.kind<>'opt-out'
@@ -47,9 +47,11 @@ export async function reconcileOne(
   });
   if (!job) return false;
   let observation: Observation | null = null,
-    failure = "outcome_unavailable";
+    failure = "outcome_unavailable",
+    paymentPending = false;
   try {
     const snapshot = await s.tms.shipment(job.awb);
+    paymentPending = job.kind === "payment-mode" && snapshot.payment_mode === "PREPAID_PENDING";
     observation = decode(snapshot);
   } catch {
     failure = "outcome_read_failed";
@@ -57,6 +59,17 @@ export async function reconcileOne(
   await transaction(s.pool, async (db) => {
     const obs = observation;
     const args = [s.tenant, job.shipment_id, job.id];
+    if (paymentPending)
+      await db.query(
+        `INSERT INTO rescue.shipment_events(tenant_id,shipment_id,correlation,event_key,kind,source)
+         SELECT a.tenant_id,a.shipment_id,a.id,$4,'payment_awaiting','sync'
+         FROM rescue.action_ledger a WHERE a.tenant_id=$1 AND a.shipment_id=$2 AND a.id=$3
+         AND a.state='SUCCEEDED' AND NOT EXISTS(
+           SELECT 1 FROM rescue.action_ledger x WHERE x.tenant_id=a.tenant_id AND x.shipment_id=a.shipment_id
+           AND x.kind='payment-mode' AND (x.created_at,x.id)>(a.created_at,a.id))
+         ON CONFLICT DO NOTHING`,
+        [...args, "payment-awaiting:" + job.id],
+      );
     if (
       obs &&
       ["delivery_confirmed", "rto_confirmed"].includes(obs.kind) &&

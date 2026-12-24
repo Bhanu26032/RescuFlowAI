@@ -4,7 +4,18 @@ import { features, foundation, localEnabled } from "./schema";
 import { z } from "zod";
 
 type Env = Record<string, string | undefined>;
+export function hostedDeskKey(env: Env) {
+  if (env.RF_RUNTIME !== "hosted") return;
+  return z.string().regex(/^[0-9a-f]{64}$/).parse(env.OPS_PROXY_SECRET);
+}
 const bounded = z.coerce.number().int().min(1).max(40).default(8);
+export function workstation(env: Env) {
+  return env.RF_RUNTIME === "workstation";
+}
+export const workstationFixtureKey = "rescueflow-workstation-fixtures-v1";
+export function workstationSimulation(env: Env) {
+  return workstation(env) && env.TMS_API_KEY === workstationFixtureKey;
+}
 export function databaseOptions(
   url: string,
   env: Env,
@@ -21,6 +32,7 @@ export function databaseOptions(
   };
   if (!managed) return options;
   const validation = env.RF_RUNTIME === "validation";
+  const desktop = workstation(env);
   const db = decodeURIComponent(parsed.pathname.slice(1));
   if (
     !parsed.username ||
@@ -33,7 +45,17 @@ export function databaseOptions(
     parsed.searchParams.getAll("sslmode").some((v) => v !== "verify-full")
   )
     throw Error("database");
-  if (validation) {
+  if (desktop) {
+    if (
+      parsed.hostname !== "127.0.0.1" || parsed.port !== "55472" ||
+      parsed.username !== "rf_app" || !["rf_app", "rf_eval"].includes(db) ||
+      parsed.search || ![undefined, "1"].includes(env.RF_WORKSTATION_DOCKER)
+    ) throw Error("isolation");
+    // Docker Desktop can reach the existing Windows loopback listener.
+    if (env.RF_WORKSTATION_DOCKER === "1") parsed.hostname = "host.docker.internal";
+    options.connectionString = parsed.toString();
+    options.ssl = false;
+  } else if (validation) {
     if (
       !["127.0.0.1", "db"].includes(parsed.hostname) ||
       db !== "rf_validation" ||
@@ -64,10 +86,14 @@ export function runtimeConfig(env: Env) {
   const config = foundation.parse(env);
   const origin = new URL(config.APP_BASE_URL);
   const local = env.RF_RUNTIME === "validation";
+  const desktop = workstation(env);
   if (
     !env.APP_BASE_URL ||
     origin.origin !== env.APP_BASE_URL ||
-    (local
+    (desktop
+      ? origin.protocol !== "http:" || origin.hostname !== "127.0.0.1" ||
+        !config.ENABLE_SANDBOX_DESK || !!env.OPS_PROXY_SECRET
+      : local
       ? origin.hostname !== "127.0.0.1" ||
         origin.protocol !== "http:" ||
         config.ENABLE_EVAL_API ||
@@ -78,6 +104,7 @@ export function runtimeConfig(env: Env) {
   )
     throw Error("origin");
   if (
+    (!desktop && config.ENABLE_SANDBOX_DESK) ||
     env.OPERATOR_PASSWORD ||
     env.OPERATOR_LOGIN ||
     env.OPERATOR_ROLE ||
@@ -92,12 +119,17 @@ export function runtimeConfig(env: Env) {
     throw Error("isolation");
   features.security.parse(env);
   features.tms.parse(env);
+  const databaseUrl = features.db.parse(env).DATABASE_URL;
+  if (desktop && new URL(databaseUrl).pathname !== "/rf_app") throw Error("isolation");
   const database = databaseOptions(
-    features.db.parse(env).DATABASE_URL,
+    databaseUrl,
     env,
     true,
   );
   const offline = localEnabled(env);
+  if (env.TMS_API_KEY === workstationFixtureKey && (
+    !workstationSimulation(env) || !offline || config.ENABLE_EVAL_API || config.WORKER_POLLING
+  )) throw Error("isolation");
   const ai = offline || !!(env.OPENAI_API_KEY || env.OPENAI_MODEL);
   if (ai && !offline) features.ai.parse(env);
   const prices = [
@@ -111,7 +143,7 @@ export function runtimeConfig(env: Env) {
     throw Error("provider");
   if (env.EVALUATION_DATABASE_URL || env.EVALUATION_TENANT_ID) {
     if (
-      local ||
+      local || desktop ||
       !env.EVALUATION_DATABASE_URL ||
       !z.uuid().safeParse(env.EVALUATION_TENANT_ID).success
     )
@@ -151,11 +183,10 @@ export const migrations = [
   "005_operations",
   "006_evaluation",
 ];
-export async function schemaReady(pool: Pool) {
+export async function schemaReady(pool: Pool, desktop = false) {
   const result = await pool.query(
-    `SELECT array_agg(name ORDER BY name) AS names,
- (SELECT count(*) FROM information_schema.tables WHERE table_schema='rescue' AND table_name=ANY($1::text[])) AS relations
- FROM rescue.deployment_migrations`,
+    `SELECT ${desktop ? "NULL AS names" : "(SELECT array_agg(name ORDER BY name) FROM rescue.deployment_migrations) AS names"},
+ (SELECT count(*) FROM information_schema.tables WHERE table_schema='rescue' AND table_name=ANY($1::text[])) AS relations`,
     [
       [
         "tenants",
@@ -185,7 +216,7 @@ export async function schemaReady(pool: Pool) {
     ],
   );
   if (
-    result.rows[0].names?.join(",") !== migrations.join(",") ||
+    (!desktop && result.rows[0].names?.join(",") !== migrations.join(",")) ||
     Number(result.rows[0].relations) !== 23
   )
     throw Error("migrations");

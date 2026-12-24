@@ -106,7 +106,7 @@ test("Tamil scheduling", async ({ page: p }) => {
   await expect(p.locator(".review")).toBeVisible();
   await shot(p, "tamil");
   await button(p, "உறுதி செய்").click();
-  await expect(p.locator(".notice")).toHaveText("Delivery reattempt booked");
+  await expect(p.locator(".notice")).toHaveText("மறு விநியோக நேரம் பதிவு செய்யப்பட்டது");
 });
 for (const [key, action, review, confirm, result] of [
   [
@@ -114,7 +114,7 @@ for (const [key, action, review, confirm, result] of [
     "Prepaid chunein",
     "Details dekhein",
     "Pakka karein",
-    "Payment mode changed",
+    "Payment mode prepaid ho gaya",
   ],
   [
     "return",

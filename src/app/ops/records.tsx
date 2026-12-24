@@ -134,7 +134,7 @@ export function List({
                   "Resolution",
                   "Owner",
                   "Last activity · IST",
-                  "Attempt",
+                  "NDR status",
                   "Payment",
                 ].map((k) => (
                   <th key={k}>{k}</th>
@@ -168,11 +168,9 @@ export function List({
                   <td>{r.resolution}</td>
                   <td>{r.assigned || pretty(r.owner)}</td>
                   <td>{date(r.activity)}</td>
-                  <td>—</td>
+                  <td>{pretty(r.status)}</td>
                   <td>
-                    {r.action === "payment-mode" && r.execution === "SUCCEEDED"
-                      ? "Prepaid requested · payment unconfirmed"
-                      : "—"}
+                    {r.payment_status ?? "—"}
                   </td>
                 </tr>
               ))}
@@ -200,11 +198,17 @@ export function List({
 }
 export type Options = {
   record?: string;
-  reveal: boolean;
+  reveal?: boolean;
   older: number;
   events: number;
 };
-function Invitation({ record: r }: { record: Data["detail"] }) {
+function Invitation({
+  record: r,
+  manage,
+}: {
+  record: Data["detail"];
+  manage: boolean;
+}) {
   const [notice, set] = useState(""),
     [busy, wait] = useState(false),
     [link, show] = useState("");
@@ -223,6 +227,8 @@ function Invitation({ record: r }: { record: Data["detail"] }) {
       )
     )
       return;
+    const customer = mode === "open" ? window.open("", "_blank") : null;
+    if (customer) customer.opener = null;
     wait(true);
     show("");
     set("");
@@ -234,7 +240,20 @@ function Invitation({ record: r }: { record: Data["detail"] }) {
         request: crypto.randomUUID(),
         mode,
       });
+      if (mode === "open" && !result.link) throw Error("Missing chat link");
       if (result.link) {
+        if (mode === "open") {
+          const url = new URL(result.link);
+          if (
+            url.origin !== location.origin ||
+            url.pathname !== "/chat" ||
+            !/^#[\w-]{43}$/.test(url.hash)
+          )
+            throw Error("Invalid chat link");
+          if (customer && !customer.closed) customer.location.replace(url.href);
+          else show(url.href);
+          return;
+        }
         try {
           await navigator.clipboard.writeText(result.link);
           set("Private link copied. Share only with the intended recipient.");
@@ -249,47 +268,52 @@ function Invitation({ record: r }: { record: Data["detail"] }) {
             : "Manual distribution recorded.",
         );
     } catch {
-      set("Unavailable or expired. Refresh the case or generate a new link.");
+      customer?.close();
+      set(
+        mode === "open"
+          ? "Chat unavailable. Check that the first message is published and the conversation is active."
+          : "Unavailable or expired. Refresh the case or generate a new link.",
+      );
     } finally {
       wait(false);
     }
   }
   return (
-    <details
-      onToggle={(e) => {
-        if (!e.currentTarget.open) {
-          show("");
-          set("");
-        }
-      }}
-    >
-      <summary>Customer chat invitation</summary>
-      <p>
-        Single use. Copying does not send a message. Replacing a link signs out
-        existing sessions.
-      </p>
-      <div className="actions">
-        {[
-          ["issue", "Copy link"],
-          ["rotate", "Replace and copy"],
-          ["distributed", "Record manual sharing"],
-          ["revoke", "Revoke access"],
-        ].map(([mode, label]) => (
-          <button key={mode} disabled={busy} onClick={() => void run(mode)}>
-            {label}
-          </button>
-        ))}
-      </div>
+    <>
+      <button className="outline" disabled={busy || !r.outreach_at} onClick={() => void run("open")}>
+        Open customer chat
+      </button>
+      {!r.outreach_at && <p>Waiting for the initial chat message.</p>}
+      {r.state === "ESCALATED" && r.owner === "automation" && (
+        <p>Take ownership and release the conversation to resume automated replies.</p>
+      )}
+      {manage && (
+        <details>
+          <summary>Customer chat invitation</summary>
+          <p>
+            Links are single use. Replacing a link signs out existing chat sessions.
+          </p>
+          <div className="actions">
+            {[
+              ["issue", "Copy link"],
+              ["rotate", "Replace and copy"],
+              ["distributed", "Record manual sharing"],
+              ["revoke", "Revoke access"],
+            ].map(([mode, label]) => (
+              <button key={mode} disabled={busy} onClick={() => void run(mode)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       <p role="status">{notice}</p>
       {link && (
-        <input
-          aria-label="Private invitation"
-          readOnly
-          value={link}
-          onFocus={(e) => e.currentTarget.select()}
-        />
+        <a href={link} target="_blank" rel="noopener noreferrer">
+          Continue to customer chat
+        </a>
       )}
-    </details>
+    </>
   );
 }
 export function RecordView({
@@ -309,6 +333,7 @@ export function RecordView({
     [value, write] = useState("");
   const done = ["CLOSED", "RESOLVED", "OPTED_OUT"].includes(r.state),
     blocked = ["ACTION_UNCERTAIN", "EXECUTING_ACTION"].includes(r.state);
+  const manageInvitation = r.mine || d.role !== "operator";
   const action = (command: string, text?: string) =>
     send({
       command,
@@ -324,7 +349,11 @@ export function RecordView({
         <h2>{r.awb}</h2>
         {r.execution === "SUCCEEDED" && r.action !== "opt-out" && (
           <p>
-            {r.action === "rto" ? "RTO initiated" : "Rescue action completed"} ·{" "}
+            {r.action === "rto"
+              ? "RTO initiated"
+              : r.action === "payment-mode"
+                ? "Payment mode updated"
+                : "Rescue action completed"} ·{" "}
             {r.terminal
               ? pretty(r.terminal)
               : r.last_check === "outcome_read_failed"
@@ -334,9 +363,11 @@ export function RecordView({
                   : "Awaiting delivery outcome"}
           </p>
         )}
-        {r.conversation && !done && (r.mine || d.role !== "operator") && (
-          <Invitation key={r.conversation} record={r} />
+        {r.conversation && !done &&
+          (manageInvitation || (d.sandbox && r.owner === "automation")) && (
+          <Invitation key={r.conversation} record={r} manage={manageInvitation} />
         )}
+        {!r.conversation && <p>The worker has not initialized this conversation.</p>}
         <p>
           {r.brand} · {pretty(r.reason)} · {date(r.origin)} IST
         </p>
@@ -411,10 +442,7 @@ export function RecordView({
             Resolution: r.resolution,
             Review: r.issue,
             Serviceability: r.checks?.map(pretty).join(", "),
-            Payment:
-              r.action === "payment-mode" && r.execution === "SUCCEEDED"
-                ? "Prepaid"
-                : null,
+            Payment: r.payment_status,
             "Next step":
               r.execution === "UNCERTAIN"
                 ? "Check evidence before another booking"
@@ -433,20 +461,20 @@ export function RecordView({
       </section>
       <section className="panel">
         <h2>Conversation</h2>
-        {r.conversation && (r.mine || d.role !== "operator") ? (
+        {r.conversation && (r.mine || d.role !== "operator" || (d.sandbox && r.owner === "automation")) ? (
           <button
             className="outline"
             onClick={() => {
               if (
-                q.reveal ||
+                r.transcriptVisible ||
                 confirm(
                   "View private messages for delivery support? Access is logged.",
                 )
               )
-                update({ ...q, reveal: !q.reveal });
+                update({ ...q, reveal: !r.transcriptVisible });
             }}
           >
-            {q.reveal ? "Hide messages" : "Review messages"}
+            {r.transcriptVisible ? "Hide messages" : "Review messages"}
           </button>
         ) : (
           <p>

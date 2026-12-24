@@ -1,5 +1,17 @@
 # Foundation decisions
 
+## Production Compose
+
+Use the same image for separate supervised web and worker services and one-off jobs. Keep production PostgreSQL managed independently of the Compose lifecycle so stopping or replacing the app containers preserves state. Retain isolated local Compose for validation.
+
+## Evaluation history access
+
+Use a SELECT-only aggregate view for local reporting in `rf_eval`, via the existing application role and loopback sandbox scope. Keep the evaluator writer and conversation tables isolated. Managed reporting keeps the existing tenant binding and administrator authorization.
+
+## Final release cohort
+
+Use journaled external event IDs to distinguish validation history, with a tenant-key match before local development loads private journals. Keep the hosted override in server-side configuration. Distinguish event counts from shipment counts and report the resolution sample size alongside elapsed time. Let existing Ops reads finish before issuing replacements, with the existing timeout as a bound.
+
 ## Milestone 7
 
 Use a single protected POST boundary to avoid search details in URLs. Reference an NDR by UUID, preserve brand identity, use native HTML meters and CSS bars, poll with bounds, separate operator and customer cookies, and label unknown shipment fields explicitly. Use separate test ports and a new disposable browser tenant so verification cannot spend participant invitations. See [operations](operations.md).
@@ -76,3 +88,27 @@ Reused customer_tokens, action_ledger and shipment_events to avoid a migration o
 Use an original CPU-only sparse classifier behind the common provider boundary. Fit once per process and avoid a customer text cache. The privacy vocabulary sacrifices some recall. Keep commands and confirmation in deterministic code. Use a single atomic usage insert and map driver errors to storage. A POST snapshot must match the requested change. The live repeated synthetic contact demonstrated why consent must remain broader than a shipment. Preserve suppression across cases.
 
 Voice remains unavailable. A genuine outbound browser call requires an active consented browser, private signaling, microphone permission and a reachable media path. A no-reply customer may never have opened the invitation. Direct connectivity cannot be assumed across NAT and no authorized TURN service exists. Avoid exposing SDP, ICE candidates or customer media. See [WebRTC relay guidance](https://webrtc.org/getting-started/turn-server) and [microphone permission requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). No PSTN service, call or TTS substitute was added.
+## Evaluation readiness follow-up
+
+The benchmark's Git trust override applies only to its own checkout and two read-only metadata calls. It does not configure Git globally. Browser fixtures override application flags in their own subprocesses. PostgreSQL supplies the heartbeat timestamp and the observation clock so web-host skew cannot misclassify a current heartbeat.
+
+Provenance audit categories are evidence labels only. Matching an AWB, reason and exact attempt time once on both sides is stronger than matching the AWB alone. Neither changes the event ID or database cohort. Transcript masking normalizes known terms consistently with the displayed text and escapes them before constructing a regex.
+
+The scoped prepaid receipt and a later observed pending mode can establish awaiting payment. The ledger never infers collection from a mode switch, link, or ordinary timeline entry. TMS owns the payment channel and the app discards its raw link.
+
+A no-reply escalation represents a missed response rather than operator ownership. A subsequent customer reply can resume it only under the existing conversation lock, while a real takeover or review for another reason keeps its existing protections. The customer snapshot applies reason and brand policy before exposing structured controls.
+
+Hosted operations trust an existing gateway to authenticate a provisioned operator. The web server validates a server-to-server proof on every request and reuses the tenant's stored role. The runtime does not provision accounts from headers. The customer and evaluator paths keep their existing scoped authorization. The desk sends masked transcript text and audits reads. Exact hour preferences become a broad slot proposal with a localized explanation and explicit confirmation.
+
+The local sandbox can mint a scoped customer chat invitation for an automation-owned conversation after initial publication. This uses the existing tenant, state, STOP, and evaluator guards. It neither assigns the conversation nor revokes other chat sessions. Manually rotating links remains a separate action. The Ops cohort uses a participant-provided list of recorded synthetic NDR IDs for the selected sandbox and keeps every event searchable.
+
+The later login-free sandbox path uses a normal operator role with a random one-hour database session kept on the server. Its reserved identity is tenant-scoped and cannot sign in through the staff login command. The route requires an explicit flag, the loopback Next.js development origin and the local rf_app database. Managed runtime rejects the flag. Brand editing remains administrator-only.
+
+The root renders the Ops Console. Operator sign-in sits inside the console because shipment content and takeover commands require a tenant-bound session. Both capability-based customer access and evaluator access continue through their own server boundaries. The local operator CLI uses an explicit local mode against a loopback app and database. Managed provisioning continues to require managed schema checks.
+
+Average resolution time uses the arithmetic mean of the same per-shipment intervals as the pilot median. Physical outcomes still depend on verified downstream evidence. The TMS status filter uses the stored feed status independently of conversation state.
+## Use one workstation database across launch methods
+
+Keep `rf_app` and the read-only reporting view in `rf_eval` on the existing Windows PostgreSQL listener. Docker Desktop translates only the host through `host.docker.internal`. Use the existing sandbox permission checks for login-free local access, bind web to loopback, and use a PostgreSQL session lock to prevent two workers from processing the local queue. Existing validation and hosted deployments retain their separate security and storage roles. Fresh installations can seed known synthetic scenarios in the same application schema without importing participant data.
+
+The workstation audit outputs a tenant-bound pilot import cutoff and exact sandbox check IDs into an ignored env file shared by both web start commands. Match the original brand, reason, and language distribution before approving the cutoff. Use the existing `discovered_at` timestamp to exclude subsequent imports from pilot metrics and keep the existing check selection in Shipments and Inbox. A rekeyed event has no individual source match merely because its cohort distribution matches.

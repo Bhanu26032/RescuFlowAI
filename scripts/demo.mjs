@@ -191,7 +191,7 @@ async function main() {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>RescueFlow AI · Private simulation</title>
 <style>body{font:16px/1.6 system-ui;background:#eff7f2;color:#123831;margin:5vh auto;max-width:850px;padding:20px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}a{color:#006550;background:white;border:1px solid #99caba;display:block;padding:15px;border-radius:14px;text-decoration:none}a:hover,a:focus{background:#d5f7ea}strong{display:block;text-transform:capitalize}small{color:#415e55}</style></head>
-<body><b>RescueFlow AI · Local simulation</b><h1>Choose a delivery conversation</h1><p>Private, single-use links. Local multilingual classifier and simulated TMS. Use one customer at a time per browser profile. To renew all links, run <code>npm run demo:refresh</code> and reload this file.</p><p><a href="${origin}/login" target="_blank" rel="noreferrer">Operations login · See private desk.json</a></p><main>` +
+<body><b>RescueFlow AI · Local simulation</b><h1>Choose a delivery conversation</h1><p>Private, single-use links. Local multilingual classifier and simulated TMS. Use one customer at a time per browser profile. To renew all links, run <code>npm run demo:refresh</code> and reload this file.</p><p><a href="${origin}/" target="_blank" rel="noreferrer">Ops Console · See private desk.json</a></p><main>` +
         Object.entries(links)
           .map(
             ([key, url]) =>
@@ -292,7 +292,7 @@ async function main() {
       await agent.respond(
         id,
         token,
-        type === "closed" ? "idiot" : type === "stopped" ? "STOP" : "human",
+        type === "closed" ? "idiot" : type === "stopped" ? "STOP" : "Talk to a person",
       );
     await a.revoke({ customer: token });
   }
@@ -313,7 +313,9 @@ async function main() {
       env: {
         ...process.env,
         NODE_ENV: "production",
+        ENABLE_SANDBOX_DESK: "false",
         ENABLE_EVAL_API: "false",
+        WORKER_POLLING: "false",
         OPENAI_API_KEY: "",
         DATABASE_URL: "",
         TMS_API_KEY: "",
@@ -321,13 +323,22 @@ async function main() {
     },
   );
   process.on("exit", () => next.kill());
+  let ready = false;
   for (let i = 0; i < 60; i++) {
     if (next.exitCode !== null) throw Error("Next startup failed");
     try {
-      if ((await fetch("http://127.0.0.1:" + (port + 1) + "/api/health")).ok)
+      if ((await fetch("http://127.0.0.1:" + (port + 1) + "/api/health", {
+        signal: AbortSignal.timeout(1000),
+      })).ok) {
+        ready = true;
         break;
+      }
     } catch {}
     await delay(250);
+  }
+  if (!ready) {
+    next.kill();
+    throw Error("Next startup timed out");
   }
   const server = createServer(async (req, res) => {
     try {
@@ -349,7 +360,7 @@ async function main() {
         });
         const response =
           url.pathname === "/api/ops"
-            ? await desk(webRequest, store, origin, true, reports)
+            ? await desk(webRequest, store, origin, true, { pool: reports })
             : await customer(webRequest, agent, origin, true);
         res.writeHead(response.status, Object.fromEntries(response.headers));
         res.end(await response.text());

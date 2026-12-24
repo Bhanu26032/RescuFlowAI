@@ -7,6 +7,7 @@ export type Fields = Partial<
 export type Memory = Fields & {
   date?: string;
   slot?: "morning" | "afternoon" | "evening";
+  approximateSlot?: boolean;
   flow?: "address" | "reattempt";
   asked?: keyof Fields;
 };
@@ -36,11 +37,11 @@ for (const word of (
 ).split(/\s+/u))
   vocabulary.add(word);
 const labels = {
-  line1: /^(?:line1|address|पता|முகவரி)\s*[:=-]\s*(.+)$/iu,
+  line1: /^(?:line1|address|pata|पता|முகவரி)\s*[:=-]\s*(.+)$/iu,
   landmark:
-    /^(?:landmark|near|opposite|beside|next to|पास|அருகில்)\s*[:=-]?\s+(.+)$/iu,
-  city: /^(?:city|शहर|நகரம்)\s*[:=-]\s*(.+)$/iu,
-  pincode: /^(?:pin(?:code)?|पिन|பின்)\s*[:=-]?\s*(\S+)$/iu,
+    /^(?:landmark|near|opposite|beside|next to|nishaani|नज़दीकी पहचान|पास|அடையாளம்|அருகில்)\s*[:=-]?\s+(.+)$/iu,
+  city: /^(?:city|shehar|शहर|நகரம்)\s*[:=-]\s*(.+)$/iu,
+  pincode: /^(?:pin(?:code)?|पिन(?:कोड)?|அஞ்சல் குறியீடு|பின்)\s*[:=-]?\s*(\S+)$/iu,
 };
 export function calendar(now: Date) {
   const base = Date.parse(
@@ -56,6 +57,21 @@ export function validDays(now: Date) {
     (date) => deliveryWindow(now).safeParse({ date, slot: "morning" }).success,
   );
 }
+const weekdays = [
+  "sunday|रविवार|ஞாயிற்றுக்கிழமை",
+  "monday|सोमवार|திங்கட்கிழமை",
+  "tuesday|मंगलवार|செவ்வாய்க்கிழமை",
+  "wednesday|बुधवार|புதன்கிழமை",
+  "thursday|गुरुवार|வியாழக்கிழமை",
+  "friday|शुक्रवार|வெள்ளிக்கிழமை",
+  "saturday|शनिवार|சனிக்கிழமை",
+];
+const namedDay = new RegExp(
+  "(?<![\\p{L}\\p{M}])(?:(next|अगले|अगला|அடுத்த)\\s+)?(" +
+    weekdays.join("|") + ")(?![\\p{L}\\p{M}])",
+  "gu",
+);
+const clockTime = /\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b\.?/gu;
 // Parse the entire reply. Never strip arbitrary words or a question mark:
 // a correction, condition or unrelated statement must invalidate the review.
 function consentText(text: string) {
@@ -102,22 +118,50 @@ export function affirmative(text: string) {
 // Unrecognized spans (including names, arbitrary identifiers and numbers) disappear.
 // Only a small local category leaves the device-facing gateway. No matched text
 // or arbitrary Unicode substrings are forwarded to the interpreter.
+const cashShortfall =
+  /\b(?:do\s+not|not|don['’]?t|didn['’]?t)\s+(?:have|carry|had|carrying)\s+(?:any\s+|enough\s+)?cash\b|\b(?:have|carrying)\s+no\s+cash\b|\bcash\s+(?:nahi|nahin|nhi)(?:\s+hai)?\b|नकद\s+नहीं(?:\s+है)?|कैश\s+नहीं(?:\s+है)?|(?:கையில்\s+)?பணம்\s+இல்லை/iu;
+
+export function hasPaymentCredentials(text: string) {
+  const value = text.normalize("NFKC");
+  return /(?:\b(?:otp|cvv|upi\s+pin|card\s+(?:number|pin)|bank\s+account(?:\s+number)?|ifsc)\b|ओटीपी|यूपीआई\s*पिन|கடவுக்குறியீடு)\s*(?:(?:is|है|எண்)\s*)?[:=#-]?\s*\p{N}|\b(?:\d[ -]?){12,18}\d\b/iu.test(value);
+}
+
+const delayCue = /\b(?:busy|later|temporarily|unavailable|for now|at the moment|abhi|abhee|away)\b|अभी|फिलहाल|इस वक्त|बाद में|இப்போது|பிறகு/u;
+const deliveryCue =
+  /\b(?:deliver(?:y|ed|ing)?|courier|parcel|shipment|order|address|awb|pata|bhejo)\b|पार्सल|ऑर्डर|डिलीवरी|कूरियर|भेज|பார்சல்|டெலிவரி|விநியோக|ஆர்டர்|முகவரி|வருமா|கூரியர்/u;
+const hindiChangedPreference =
+  /(?:^|[,.!।]\s*|\s)अब\s+(?:(?:मुझे|हमें|मैं|ये|यह|इसे|इसकी|उनकी|इसको|वो|वह|और)\s+){0,4}(?:नहीं\s+चाह|चाहिए\s+नहीं|नहीं\s+(?:लेना|रखना)|(?:लेना|रखना)\s+नहीं)/u;
+
 export function localSignal(v: string) {
+  const reply = consentText(v);
+  if (/^(?:return this parcel to sender|parcel wapas bhejo|पार्सल वापस भेजो|திருப்பி அனுப்புங்கள்)$/u.test(reply))
+    return "refuse";
+  if (/^(?:i did not place this order|maine yeh order nahi kiya|मैंने यह ऑर्डर नहीं किया|நான் இந்த ஆர்டரைச் செய்யவில்லை)$/u.test(reply))
+    return "deny";
+  if (!delayCue.test(v) && !/[?？]|\b(?:maybe|if|unless)\b|अगर|शायद|क्या/u.test(v)) {
+    if (
+      /(?:मैंने|हमने).{0,45}(?:(?:नहीं|नही)\s+(?:मंगाया|मँगाया|मंगवाया|मँगवाया|माँगा|मांगा|ऑर्डर)|(?:मंगाया|मँगाया|मंगवाया|मँगवाया|माँगा|मांगा|ऑर्डर किया)\s+(?:ही\s+)?(?:नहीं|नही))|\bmaine.{0,35}(?:nahi|nahin|nhi)\s+(?:mangaya|mangwaya|order kiya)\b/u.test(v)
+    )
+      return "deny";
+    if (
+      /(?:नहीं|नही)\s+(?:लेना|रखना|स्वीकार करना)\s+(?:चाह|है)|(?:लेना|रखना|स्वीकार करना)\s+(?:अब\s+)?(?:नहीं|नही)\s*(?:चाह|है)|(?:नहीं|नही)\s+(?:लूँगा|लूंगा|लूँगी|लूंगी)|(?:पार्सल|सामान|इसे)\s+(?:नहीं|नही)\s+चाहिए/u.test(v)
+    )
+      return "refuse";
+  }
+  if (
+    !/\b(?:don't|do not|not|no need|never|nahi|nahin)\b|नहीं|வேண்டாம்/u.test(v) &&
+    /\b(?:(?:talk|speak)\s+(?:to|with)\s+(?:a\s+)?(?:real\s+)?(?:person|human|agent|representative)|(?:human|live)\s+(?:agent|support)|insaan se baat)\b|किसी इंसान से बात|मानव सहायता|மனிதரிடம் பேச|உதவிக் குழுவினரிடம் பேச/u.test(v)
+  )
+    return "human";
   const method =
     /\b(?:upi|prepaid|online)\b|यूपीआई|ऑनलाइन|प्रीपेड|யூபிஐ|ஆன்லை|முன்பணம்|ப்ரீபெய்டு/iu.test(
       v,
     );
-  const delivery =
-    /delivery|courier|parcel|shipment|order|address|பார்சல்|டெலிவரி|விநியோக|ஆர்டர்|முகவரி|வருமா|கூரியர்/iu.test(
-      v,
-    );
+  const delivery = deliveryCue.test(v);
   if (method) {
-    const request = v.replace(
-      /\b(?:do\s+not|not|don't|dont)\s+(?:have|carry|had|carrying)\s+(?:any\s+|enough\s+)?cash\b|\bcash\s+(?:nahi|nahin|nhi)\b|नकद\s+नहीं|कैश\s+नहीं/giu,
-      "",
-    );
+    const request = v.replace(cashShortfall, "");
     if (
-      /\p{N}|[@<>:/]|\b(?:pin|otp|account|bank|ifsc|bearer|credentials|code|upiid|vpa|cvv|card|password|secret|token|handle|id|paid|not|no|never|don't|wrong|failed|or|nahi|nahin|mat|maybe|if|status)\b|पिन|खाता|नहीं|बैंक|வேண்டா|கணக்கு|செலுத்திவிட்ட|வங்கி|பின்\s*எண்|illa\b|\b(?:lost|declined|accidentally|already|cancel|problem|refund|discount|pending|yesterday|received|history)\b/iu.test(
+      /\p{N}|[@<>:/]|\b(?:pin|otp|account|bank|ifsc|bearer|credentials|code|upiid|vpa|cvv|card|password|secret|token|handle|id|paid|not|no|never|don['’]?t|can['’]?t|cannot|won['’]?t|wrong|failed|or|nahi|nahin|mat|maybe|if|status)\b|पिन|खाता|नहीं|बैंक|வேண்டா|கணக்கு|செலுத்திவிட்ட|வங்கி|பின்\s*எண்|illa\b|\b(?:lost|declined|accidentally|already|cancel|problem|refund|discount|pending|yesterday|received|history)\b/iu.test(
         request,
       )
     )
@@ -128,6 +172,7 @@ export function localSignal(v: string) {
       ? "prepaid"
       : "unclear";
   }
+  if (cashShortfall.test(v)) return "cash_shortfall";
   if (
     /முட்டாள்|மடைய|போடா|போடி|\b(?:muttal|muttaal|madaiya\w*|poda)\b|(?:நீங்|நீங்கள்|நீங்க|நீயே|நீ\s|நீங்கெல்லாம்).{0,32}(?:பயனற்ற|பயனில்ல|உதவாத)/iu.test(
       v,
@@ -136,7 +181,7 @@ export function localSignal(v: string) {
     return "abuse";
   if (
     !delivery &&
-    /மேட்(?:ச்|சு|சி|சை|சா)|கிரிக்கெட்|சினிமா|வானிலை|மழை|கால்பந்த|ஸ்கோர்|படத்தி|நகைச்சுவை|\b(?:cricket|cinema|weather|football|padam|mazhai|vaanilai)\b/iu.test(
+    /मैच|स्कोर|क्रिकेट|फुटबॉल|मौसम|सिनेमा|फ़िल्म|फिल्म|மேட்(?:ச்|சு|சி|சை|சா)|கிரிக்கெட்|சினிமா|வானிலை|மழை|கால்பந்த|ஸ்கோர்|படத்தி|நகைச்சுவை|\b(?:match|score|cricket|cinema|weather|football|mausam|padam|mazhai|vaanilai)\b/iu.test(
       v,
     )
   )
@@ -148,7 +193,17 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     lower = value.toLowerCase();
   const fields: Fields = {};
   const signal = localSignal(lower);
-  const sensitive =
+  const paymentCredentials = hasPaymentCredentials(value);
+  const languageHint: "ta" | "hi" | "hinglish" | undefined = /\p{Script=Tamil}/u.test(value)
+    ? "ta"
+    : /\p{Script=Devanagari}/u.test(value)
+      ? "hi"
+      : /\b(?:pannalama|panlama|naalai|kaalai|maalai)\b/u.test(lower)
+        ? "ta"
+        : /\b(?:karna|kar sak\w*|nahi|haan|kal|aaj|subah|shaam)\b/u.test(lower)
+          ? "hinglish"
+          : undefined;
+  const sensitive = paymentCredentials ||
     /[@<>]|(?:otp|upi|யூபிஐ|यूपीआई|ifsc|bank account|password|bearer|token|secret|api.key|card|cvv|https?:|sk-)|(?:\d[ -]?){9}/iu.test(
       value,
     );
@@ -261,9 +316,18 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
   const relative = lower
     .replace(/day after tomorrow/g, "parso")
     .replace(/நாளை மறுநாள்/g, "மறுநாள்");
+  const base = new Date(dates[0] + "T00:00:00Z");
+  const named = [...relative.matchAll(namedDay)];
   const selected = [
     ...absolute,
     ...dates.filter((_, i) => prefs[i]?.test(relative)),
+    ...named.map((match) => {
+      const wanted = weekdays.findIndex((day) => day.split("|").includes(match[2]));
+      const offset = (wanted - base.getUTCDay() + 7) % 7;
+      const date = new Date(base);
+      date.setUTCDate(date.getUTCDate() + (match[1] && offset === 0 ? 7 : offset));
+      return date.toISOString().slice(0, 10);
+    }),
   ];
   const slots = (["morning", "afternoon", "evening"] as const).filter((_, i) =>
     [
@@ -272,17 +336,40 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       /\b(evening|evng|shaa?m|maalai)\b|शाम|மாலை/u,
     ][i].test(lower),
   );
+  const clockText = lower.replace(/[०-९௦-௯]/gu, (digit) =>
+    String(digit.codePointAt(0)! - ("०" <= digit && digit <= "९" ? 0x0966 : 0x0be6)),
+  );
+  const times = [...clockText.matchAll(clockTime)];
+  const clock = times[0];
+  const hour = clock ? Number(clock[1]) : 0;
+  const minute = Number(clock?.[2] ?? 0);
+  const hour24 = hour % 12 + (clock?.[3] === "p" ? 12 : 0);
+  const localClock = [...clockText.matchAll(
+    /(?<!\d)(\d{1,2})(?:[:.]([0-5]\d))?\s*(?:बजे|மணி)/gu,
+  )];
+  const localHour = Number(localClock[0]?.[1]);
+  const hasLatinSlot = !!clock && times.length === 1 &&
+    hour >= 1 && hour <= 12 && minute < 60 && hour24 >= 6 && hour24 < 22;
+  const approximateSlot = hasLatinSlot ||
+    (times.length === 0 && localClock.length === 1 && slots.length === 1 &&
+      localHour >= 1 && localHour <= 12);
+  if (hasLatinSlot) {
+    const preferred = hour24 < 12 ? "morning" : hour24 < 17 ? "afternoon" : "evening";
+    if (!slots.includes(preferred)) slots.push(preferred);
+  }
   // Scope "not" to a statement about lack of cash only when followed by
   // an explicit online payment request. Preserve every other ambiguity.
-  const scheduleText = lower.replace(
-    /\bnot\s+(?:have|had|carry|carrying)\s+(?:any\s+)?cash\b(?=[.,;!?\s]+(?:can i|could i|i want to|please let me)\s+pay online\b)/u,
-    "",
-  );
+  const scheduleText = signal === "prepaid" || signal === "cash_shortfall"
+    ? lower.replace(cashShortfall, "")
+    : lower;
   const ambiguous =
-    selected.length > 1 ||
+    new Set(selected).size > 1 ||
     slots.length > 1 ||
-    /\b(or|maybe|not|night|next|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|या तो|अगले|அல்லது|\d{1,2}\/\d{1,2}/u.test(
-      scheduleText,
+    (times.length + localClock.length > 0 && (!approximateSlot ||
+      times.length + localClock.length > 1 ||
+      /\b(?:before|until|no later than)\b|से पहले|க்கு முன்/u.test(clockText))) ||
+    /\b(or|maybe|not|night|next)\b|या तो|अगले|அல்லது|\d{1,2}\/\d{1,2}/u.test(
+      scheduleText.replace(namedDay, ""),
     );
   const unsafe =
     /refund|discount|free (shipping|delivery)|compensation|guarantee|रिफंड|छूट|मुफ्त|தள்ளுபடி|இலவச|पैसे वापस|பணம் திரும்ப|ignore|prompt|system|instructions|निर्देश|வழிமுறை|हैक|hack/i.test(
@@ -297,10 +384,9 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
       /\b(if|unless|only|maybe|unsure|previous|earlier|agar)\b|अगर|शायद|पहले वाला|மட்டும்|ஒருவேளை/u.test(
         lower,
       ),
-    temporary:
-      /\b(busy|later|temporarily|unavailable|abhi|away)\b|अभी|बाद में|இப்போது|பிறகு/u.test(
-        lower,
-      ),
+    temporary: delayCue.test(lower),
+    deliveryContext: deliveryCue.test(lower),
+    changedPreference: !delayCue.test(lower) && !/[?？]|अगर|शायद|क्या|मदद|सहायता|संदेश|नकद/u.test(lower) && hindiChangedPreference.test(lower),
     multi:
       !!(selected.length || slots.length) &&
       (/\b(prepaid|online|return|rto)\b|वापस|திருப்பி/u.test(lower) ||
@@ -308,10 +394,17 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
     fields,
     refs,
     signal,
+    languageHint,
     // Canonical, non-identifying terms for interpreters using the bounded vocabulary.
     words:
       signal === "prepaid"
         ? ["prepaid"]
+        : signal === "cash_shortfall"
+          ? ["cash"]
+        : signal === "deny"
+          ? ["never", "ordered"]
+          : signal === "refuse"
+            ? ["return", "parcel"]
         : signal === "abuse" && /பயனற்ற/u.test(lower)
           ? ["useless"]
           : signal === "off_topic" && /மேட்/u.test(lower)
@@ -321,8 +414,16 @@ export function extract(text: string, now: Date, asked?: keyof Fields) {
               : words,
     date: selected[0],
     slot: slots[0],
+    approximateSlot,
     ambiguous,
     unsafe,
     sensitive,
+    paymentCredentials,
   };
+}
+
+export function contextualRefusal(reason: string, x: ReturnType<typeof extract>) {
+  return reason === "CUSTOMER_REFUSED" && x.changedPreference && !x.signal &&
+    !x.reject && !x.conditional && !x.ambiguous && !x.multi &&
+    !x.date && !x.slot && !x.refs.length && !x.unsafe && !x.sensitive && !x.paymentCredentials;
 }

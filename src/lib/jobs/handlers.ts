@@ -218,7 +218,11 @@ export class Handlers {
  AND a.conversation_id=p.conversation_id AND p.version+1=$4`,
         [s.tenant, c.id, confirmation, c.version],
       );
-      if (!proof.rowCount || !brand.actions.includes(proof.rows[0].kind))
+      if (
+        !proof.rowCount ||
+        !brand.actions.includes(proof.rows[0].kind) ||
+        (proof.rows[0].kind === "payment-mode" && c.reason !== "COD_NOT_READY")
+      )
         throw new Fault("conflict");
     });
     const state = await executor.resume(ref, j.kind === "action");

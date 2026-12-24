@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { affirmative, timeAcceptance } from "../security/gateway";
+import { affirmative, hasPaymentCredentials, timeAcceptance } from "../security/gateway";
 import { say } from "../ai/copy";
 import { z } from "zod";
 import { Store, transaction, event } from "../db/store";
@@ -10,6 +10,7 @@ import { type Action, checked, Fault, validate } from "../tms/schemas";
 import { enqueue } from "../jobs/queue";
 import { Accounts } from "./access";
 import {
+  canResumeAfterSilence,
   content,
   explicitStop,
   language,
@@ -31,6 +32,7 @@ export type CustomerView = {
   version: number;
   proposal: string | null;
   command?: "help" | "change" | "confirm";
+  language?: z.infer<typeof language>;
 };
 
 // The dispatch gate holds the same conversation lock when recording attempts.
@@ -79,11 +81,13 @@ export class Conversations {
     view?: CustomerView,
   ) {
     const s = this.store,
-      text = checked(content, input);
+      text = checked(content, input),
+      recorded = hasPaymentCredentials(text) ? "[Payment credentials removed]" : text;
     return transaction(s.pool, async (db) => {
       await this.accounts.customer(db, id, token);
       const c = await lock(db, s, id);
-      if (await duplicate(db, s, c, "customer", request, text)) return;
+      const lateReply = dialogue && canResumeAfterSilence(c);
+      if (await duplicate(db, s, c, "customer", request, recorded)) return;
       const now = this.clock();
       if (explicitStop(text)) {
         if (c.state === "OPTED_OUT") return;
@@ -93,7 +97,7 @@ export class Conversations {
           c.owner === "automation" &&
           c.open &&
           !(await suppressed(db, s, c.shipment_id, c.contact));
-        await append(db, s, c, "customer", request, text, now);
+        await append(db, s, c, "customer", request, recorded, now);
         const correlation = randomUUID();
         await new Executor(s).prepare(db, c.awb, correlation, {
           kind: "opt-out",
@@ -114,7 +118,7 @@ export class Conversations {
         }
         if (receipt) {
           const b = await policyFor(db, s, c.brand_id);
-          const lang = c.language ?? c.preferred ?? "en";
+          const lang = view?.language ?? c.language ?? c.preferred ?? "en";
           if (b.active)
             await append(
               db,
@@ -140,8 +144,10 @@ export class Conversations {
         )
           throw new Fault("conflict");
         if (view.command === "help" || view.command === "change") {
-          await allowed(db, s, c);
+          const silenceHelp = view.command === "help" && lateReply;
+          const brand = await allowed(db, s, c, !silenceHelp);
           if (
+            !silenceHelp &&
             ![
               "NEW",
               "AWAITING_REPLY",
@@ -150,11 +156,13 @@ export class Conversations {
             ].includes(c.state)
           )
             throw new Fault("conflict");
-          await append(db, s, c, "customer", request, text, now);
+          await append(db, s, c, "customer", request, recorded, now);
           c.replied_at = now;
+          if (view.language && brand.languages.includes(view.language))
+            c.language = view.language;
           if (view.command === "help") {
             c.escalation = "customer_request";
-            await change(db, s, c, "human_escalation", now, "ESCALATED");
+            await change(db, s, c, "human_escalation", now, silenceHelp ? undefined : "ESCALATED");
           } else
             await change(
               db,
@@ -184,9 +192,11 @@ export class Conversations {
         ["EXECUTING_ACTION", "ACTION_UNCERTAIN", "RESOLVED"].includes(c.state)
       )
         return { kind: "action" as const, ref: c.confirmation };
-      await allowed(db, s, c, false);
-      await append(db, s, c, "customer", request, text, now);
+      const brand = await allowed(db, s, c, false);
+      await append(db, s, c, "customer", request, recorded, now);
       c.replied_at = now;
+      if (view?.language && brand.languages.includes(view.language))
+        c.language = view.language;
       if (
         dialogue &&
         c.owner === "automation" &&
@@ -211,10 +221,12 @@ export class Conversations {
         );
       const next =
         (await withdrawUnsent(db, s, c, now)) ||
+        lateReply ||
         ["NEW", "AWAITING_REPLY", "AWAITING_CONFIRMATION"].includes(c.state)
           ? "COLLECTING_DETAILS"
           : undefined;
-      await change(db, s, c, "reply", now, next);
+      if (lateReply) c.escalation = null;
+      await change(db, s, c, lateReply ? "resumed_after_reply" : "reply", now, next);
       if (
         dialogue &&
         c.owner === "automation" &&
@@ -240,7 +252,11 @@ export class Conversations {
     const policy = await allowed(db, s, c);
     const now = this.clock();
     const parsed = validate(action, now.getTime());
-    if (parsed.kind === "opt-out" || !policy.actions.includes(parsed.kind))
+    if (
+      parsed.kind === "opt-out" ||
+      !policy.actions.includes(parsed.kind) ||
+      (parsed.kind === "payment-mode" && c.reason !== "COD_NOT_READY")
+    )
       throw new Fault("invalid");
     if (c.state === "AWAITING_CONFIRMATION")
       await change(db, s, c, "proposal_replaced", now, "COLLECTING_DETAILS");
@@ -300,6 +316,7 @@ export class Conversations {
     if (
       action.kind === "opt-out" ||
       !policy.actions.includes(action.kind) ||
+      (action.kind === "payment-mode" && c.reason !== "COD_NOT_READY") ||
       s.digest(c.awb + ":" + JSON.stringify(action)) !== p.digest
     )
       throw new Fault("conflict");

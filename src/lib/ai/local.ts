@@ -107,6 +107,8 @@ export const localProvider: Provider = {
       if (x.references?.length) intent = "address";
       else if (x.datePresent || x.requestedSlot || x.temporary)
         intent = "reschedule";
+      else if ((predicted === "clarify" || predicted === "reject") && x.contextualRefusal === true)
+        intent = "refuse";
     }
     const data: Decision = {
       language,

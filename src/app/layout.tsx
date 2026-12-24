@@ -1,8 +1,8 @@
 import "./globals.css";
 export const metadata = {
-  title: "RescueFlow AI · Delivery assistance",
+  title: "RescueFlow AI · Operations",
   referrer: "no-referrer" as const,
-  description: "Every failed delivery deserves a second chance.",
+  description: "Review failed deliveries, customer conversations and shipment outcomes.",
 };
 export const viewport = {
   width: "device-width",

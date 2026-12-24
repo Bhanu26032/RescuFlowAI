@@ -8,6 +8,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { resolve, join } from "node:path";
+import { parseEnv } from "node:util";
 import { Client } from "pg";
 const base = resolve("private/local-rescue-v1"),
   dir = join(base, "cluster"),
@@ -26,6 +27,65 @@ function run(tool, ...args) {
 }
 const secret = () => randomBytes(36).toString("hex");
 const path = join(base, "owner.json");
+const appEnv = resolve(".env.local");
+
+function configureApp() {
+  if (existsSync(appEnv)) {
+    console.info(".env.local already exists. Existing settings were preserved.");
+    return;
+  }
+
+  const generated = parseEnv(readFileSync(join(base, "app.env"), "utf8"));
+  const sandbox = join(base, "sandbox.env");
+  const key = existsSync(sandbox)
+    ? parseEnv(readFileSync(sandbox, "utf8")).TMS_API_KEY
+    : undefined;
+  const settings = {
+    DATABASE_URL: generated.DATABASE_URL,
+    APP_ENCRYPTION_KEY: generated.APP_ENCRYPTION_KEY,
+    SESSION_SECRET: generated.SESSION_SECRET,
+    APP_BASE_URL: "http://localhost:3000",
+    TMS_BASE_URL: generated.TMS_BASE_URL,
+    AI_PROVIDER: "local",
+    AI_MODEL: "rescue-tfidf-knn-v1",
+    ENABLE_SANDBOX_DESK: "true",
+    ENABLE_EVAL_API: "true",
+    WORKER_POLLING: "false",
+  };
+  // These files contain generated single-line values. Reject any value that
+  // Node and Next.js could interpret differently when loading .env.local.
+  if (
+    Object.values(settings).some((value) => !value || !/^[\w.:@/%-]+$/.test(value)) ||
+    (key && !/^[-.A-Za-z0-9_]{8,512}$/.test(key))
+  ) {
+    console.error("Generated settings or private sandbox credential have an unexpected format.");
+    process.exitCode = 1;
+    return;
+  }
+  const database = new URL(settings.DATABASE_URL);
+  if (
+    database.protocol !== "postgresql:" ||
+    database.hostname !== "127.0.0.1" ||
+    database.port !== String(port) ||
+    database.pathname !== "/rf_app" ||
+    database.search ||
+    database.hash
+  ) {
+    console.error("The generated database URL does not identify the local rf_app database.");
+    process.exitCode = 1;
+    return;
+  }
+  writeFileSync(
+    appEnv,
+    [...Object.entries(settings), ["TMS_API_KEY", key ?? ""]]
+      .map(([name, value]) => name + "=" + value)
+      .join("\n") + "\n",
+    { flag: "wx", mode: 0o600 },
+  );
+  console.info(".env.local created from the existing local application settings.");
+  if (!key) console.info("Set TMS_API_KEY privately before starting the app.");
+}
+
 export async function localDatabase() {
   if (!existsSync(base)) {
     mkdirSync(base, { recursive: true });
@@ -89,7 +149,8 @@ export async function localDatabase() {
   if (!existsSync(evalPassword))
     writeFileSync(evalPassword, secret(), { flag: "wx", mode: 0o600 });
   creds.eval = readFileSync(evalPassword, "utf8");
-  for (const kind of ["app", "demo", "eval"]) {
+  const workstation = process.argv[2] === "--workstation";
+  for (const kind of workstation ? ["app", "eval"] : ["app", "demo", "eval"]) {
     const database = "rf_" + kind;
     const admin = new Client({ ...config, database: "postgres" });
     await admin.connect();
@@ -151,6 +212,24 @@ export async function localDatabase() {
           database,
       );
       await db.query("REVOKE UPDATE ON rescue.desk_audit FROM " + database);
+      if (kind === "eval") {
+        await db.query(`
+          CREATE OR REPLACE VIEW rescue.evaluation_history AS
+          SELECT id, started, status, mode,
+            CASE WHEN summary IS NOT NULL THEN jsonb_build_object(
+              'model', summary->'model', 'split', summary->'split',
+              'stats', summary->'stats',
+              'reserved', jsonb_build_object('total', summary#>'{reserved,total}',
+                'passed', summary#>'{reserved,passed}'),
+              'usage', CASE WHEN jsonb_typeof(summary->'usage')='object'
+                THEN (summary->'usage')-'calls' END
+            ) END AS summary
+          FROM rescue.evaluation_runs;
+          GRANT CONNECT ON DATABASE rf_eval TO rf_app;
+          GRANT USAGE ON SCHEMA rescue TO rf_app;
+          GRANT SELECT ON rescue.evaluation_history TO rf_app;
+        `);
+      }
       const file = join(base, kind + ".env");
       if (!existsSync(file))
         writeFileSync(
@@ -190,6 +269,7 @@ export async function localDatabase() {
       await db.end();
     }
   }
+  if (workstation || process.argv[2] === "--configure-app") configureApp();
 }
 await localDatabase().catch(() => {
   console.error(

@@ -10,6 +10,7 @@ next-env.d.ts
 !.env.example
 *.pem
 *.p12
+*.pfx
 *.key
 *.crt
 id_rsa*
@@ -37,7 +38,17 @@ supabase/.temp/
 *.secret
 tenant-attempt.json
 *.dump
+*.dump.gz
 *.backup
+pgdata/
+*.sql
+!supabase/migrations/*.sql
+*.sql.gz
+.pgpass
+pgpass.conf
+.npmrc
+.cache/
+*.tmp
 
 # Local competition materials and private walkthrough notes
 /1797832543967-dellivery_pack_v1/

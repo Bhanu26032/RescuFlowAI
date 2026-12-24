@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { opening, say } from "../../src/lib/ai/copy";
-import { configured, decision, type Brand } from "../../src/lib/ai/provider";
+import { configured, context, decision, type Brand } from "../../src/lib/ai/provider";
+import { localProvider } from "../../src/lib/ai/local";
 import {
   affirmative,
   extract,
@@ -9,6 +10,7 @@ import {
 import { reason } from "../../src/lib/tms/schemas";
 import { sample } from "../decisions";
 import { plan } from "../../src/lib/ai/agent";
+import { maskTranscript } from "../../src/lib/ops/transcript";
 import type { Store } from "../../src/lib/db/store";
 vi.mock("server-only", () => ({}));
 const b: Brand = {
@@ -20,6 +22,103 @@ const b: Brand = {
   opening: "standard",
 };
 const now = new Date("2026-01-02T03:00Z");
+async function interpretHindi(text: string, reason = "CUSTOMER_REFUSED") {
+  const local = extract(text, now);
+  const input = context({
+    kind: "reply", language: "hi", reason, state: "AWAITING_REPLY", brand: b, now, local,
+  }, localProvider.limit);
+  const prediction = decision.parse((await localProvider.call(input)).data);
+  const proposal = await plan({} as Store, b, "hi", reason, {}, local, prediction, now);
+  return { prediction, proposal, refusalCue: JSON.parse(input).contextualRefusal };
+}
+
+it.each(["अब मुझे नहीं चाहिए।", "अब हमें चाहिए नहीं।", "अब मैं इसे नहीं चाहती।"])(
+  "classifies a contextual Hindi refusal and presents it for confirmation: %s",
+  async (text) => {
+    const { prediction, proposal, refusalCue } = await interpretHindi(text);
+    expect(refusalCue).toBe(true);
+    expect(prediction).toMatchObject({ intent: "refuse", refusal: "refused", confirmation: "none" });
+    expect(proposal).toMatchObject({ text: say("hi", "rto"), action: { kind: "rto" } });
+  },
+);
+
+it.each([
+  ["शायद अब हमें नहीं चाहिए।", "CUSTOMER_REFUSED"],
+  ["अभी नहीं, कल सुबह भेज दीजिए।", "CUSTOMER_REFUSED"],
+  ["अब मुझे नहीं चाहिए।", "CUSTOMER_NOT_REACHABLE"],
+])("does not treat an uncertain or non-contextual statement as a refusal cue: %s", async (text, reason) => {
+  const { proposal, refusalCue } = await interpretHindi(text, reason);
+  expect(refusalCue).toBeUndefined();
+  expect(proposal.action?.kind).not.toBe("rto");
+});
+
+it("turns a clear changed delivery preference into a proposal in a refusal case", async () => {
+  const evaluate = (text: string, reason = "CUSTOMER_REFUSED") =>
+    plan({} as Store, b, "hi", reason, {}, extract(text, now), sample({ intent: "clarify" }), now);
+  expect((await evaluate("अब हमें नहीं चाहिए।")).action).toEqual({
+    kind: "rto", body: { reason: "Customer declined delivery" },
+  });
+  expect((await evaluate("अब हमें नहीं चाहिए।", "CUSTOMER_NOT_REACHABLE")).action).toBeUndefined();
+  expect((await evaluate("शायद अब हमें नहीं चाहिए।")).action).toBeUndefined();
+  expect((await evaluate("अभी नहीं, बाद में ले लूँगी।")).action).toBeUndefined();
+  expect((await evaluate("हमने ऐसा सामान कभी नहीं मँगवाया।")).action).toEqual({
+    kind: "rto", body: { reason: "Customer denies ordering" },
+  });
+});
+
+it.each([
+  ["hi", "कल क्रिकेट का स्कोर कितना था?"],
+  ["hinglish", "Parso shaam football match hai kya?"],
+  ["hi", "कल का कार्यक्रम बता सकते हैं?"],
+] as const)("redirects unrelated %s messages even when a date was extracted", async (lang, text) => {
+  const result = await plan({} as Store, b, lang, "CUSTOMER_NOT_REACHABLE", {},
+    extract(text, now), sample({ intent: "off_topic" }), now);
+  expect(result).toMatchObject({ text: say(lang, "redirect") });
+  expect(result.action).toBeUndefined();
+});
+it("recognizes weekdays and offers only a broad slot for clock preferences", async () => {
+  const tuesday = new Date("2026-01-06T06:00Z");
+  expect(extract("Next Friday after 6 PM", tuesday)).toMatchObject({
+    date: "2026-01-09", slot: "evening", approximateSlot: true, ambiguous: false,
+  });
+  expect(extract("மாலை ௬ மணிக்குப் பிறகு", tuesday)).toMatchObject({
+    slot: "evening", approximateSlot: true,
+  });
+  expect(extract("Tomorrow before 6 PM", tuesday).ambiguous).toBe(true);
+  const result = await plan({} as Store, b, "en", "CUSTOMER_NOT_REACHABLE", {},
+    extract("Next Friday after 6 PM", tuesday), sample({ intent: "reschedule" }), tuesday);
+  expect(result.action).toMatchObject({
+    kind: "reattempt", body: { date: "2026-01-09", slot: "evening" },
+  });
+  expect(result.text).toContain("The exact time is unavailable.");
+  const outOfWindow = await plan({} as Store, b, "en", "CUSTOMER_NOT_REACHABLE", {},
+    extract("Next Friday morning", now), sample({ intent: "reschedule" }), now);
+  expect(outOfWindow.action).toBeUndefined();
+});
+it("masks transcript contact and address details while retaining the message", () => {
+  const masked = maskTranscript(
+    "Tomorrow morning please. Address: 17 Sample Road; reach me at staff@example.invalid or +91 90000 00000.",
+    { line1: "17 Sample Road" }, now,
+  );
+  expect(masked).toContain("Tomorrow morning please.");
+  for (const value of ["17 Sample Road", "example.invalid", "90000"])
+    expect(masked.includes(value)).toBe(false);
+});
+it.each([
+  "Lane [A]. (East) + ? ^ $ {B} | *",
+  String.raw`Block\North\$3`,
+  "Ｍａｉｎ சாலை ถนน",
+  "Garden Lane",
+])("masks %s literally without changing surrounding text", (line1) => {
+  const value = line1.normalize("NFKC");
+  expect(maskTranscript("Keep this. " + value + " End.", { line1 }, now))
+    .toBe("Keep this. [private detail] End.");
+});
+it("keeps near-matches and empty known values intact", () => {
+  expect(maskTranscript("Meet at EastXGate.", { line1: "East.Gate", city: "" }, now))
+    .toBe("Meet at EastXGate.");
+  expect(maskTranscript("", { line1: "" }, now)).toBe("");
+});
 it.each(reason.options)(
   "opens %s with its own question in each language",
   (reason) => {

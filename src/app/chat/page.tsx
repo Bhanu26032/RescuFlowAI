@@ -16,37 +16,25 @@ import {
 } from "lucide-react";
 import { Brand, Mark } from "../brand";
 import { Delivery } from "../delivery";
-import { useChat, type View } from "./session";
+import { useChat, type Command, type View } from "./session";
 import { Details, Panel, Review } from "./details";
-import { names, translate } from "./labels";
+import { names, translate, type T } from "./labels";
 import "./chat.css";
 
-const states: Record<string, string> = {
-  NEW: "Preparing assistance",
-  AWAITING_REPLY: "Awaiting your reply",
-  COLLECTING_DETAILS: "More details needed",
-  AWAITING_CONFIRMATION: "Review before confirming",
-  EXECUTING_ACTION: "Processing shipment change…",
-  ACTION_UNCERTAIN:
-    "Outcome unknown. Awaiting review. Please don’t repeat this request.",
-  ESCALATED: "Human assistance requested",
-  RESOLVED: "Change verified",
-  CLOSED: "Conversation closed",
-  OPTED_OUT: "Messages stopped",
-};
 const outcomes: Record<string, string> = {
-  reattempt: "Delivery reattempt booked",
-  address: "Address updated",
-  "payment-mode": "Payment mode changed to prepaid. Payment is separate.",
-  rto: "Return request accepted. Return delivery is still pending.",
+  reattempt: "outcomeReattempt",
+  address: "outcomeAddress",
+  "payment-mode": "outcomePrepaid",
+  rto: "outcomeReturn",
 };
 const icons = {
   reattempt: CalendarDays,
   address: MapPin,
   rto: Undo2,
+  deny: Undo2,
   "payment-mode": Wallet,
 };
-function History({ view: v, locale }: { view: View; locale: string }) {
+function History({ view: v, locale, t }: { view: View; locale: string; t: T }) {
   const log = useRef<HTMLDivElement>(null);
   const last = v.messages.at(-1)?.seq;
   useEffect(() => {
@@ -64,7 +52,7 @@ function History({ view: v, locale }: { view: View; locale: string }) {
     <div
       className="history"
       role="log"
-      aria-label="Conversation"
+      aria-label={t("conversation")}
       tabIndex={0}
       ref={log}
     >
@@ -78,10 +66,10 @@ function History({ view: v, locale }: { view: View; locale: string }) {
               {sender === "agent"
                 ? "RescueFlow AI"
                 : sender === "customer"
-                  ? "You"
+                  ? t("you")
                   : sender === "operator"
-                    ? "Support team"
-                    : "Delivery update"}
+                    ? t("supportTeam")
+                    : t("deliveryUpdate")}
             </b>
             <p dir="auto">{text}</p>
             <time dateTime={at}>
@@ -98,7 +86,7 @@ function History({ view: v, locale }: { view: View; locale: string }) {
   );
 }
 export default function Chat() {
-  const { view: v, busy, warning, locked, paused, resume, submit } = useChat();
+  const { view: v, busy, warning, locked, paused, resume, submit: sendTurn } = useChat();
   const [draft, write] = useState(""),
     [panel, open] = useState(""),
     [choice, choose] = useState<keyof typeof names>();
@@ -107,7 +95,7 @@ export default function Chat() {
       <main className="gate">
         <Brand />
         <h1>
-          {locked ? "Private delivery chat" : warning || "Opening your chat…"}
+          {locked ? "Private delivery chat" : warning ? translate("en")(warning) : "Opening your chat…"}
         </h1>
         {locked && (
           <p>
@@ -121,38 +109,36 @@ export default function Chat() {
         </Link>
       </main>
     );
-  const lang = choice ?? v.language,
+  const lang = choice && v.languages.includes(choice) ? choice : v.language,
     t = translate(lang),
     locale = lang === "hinglish" ? "en-IN" : lang + "-IN";
+  const submit = (command: Command, text?: string, status?: string) =>
+    sendTurn(command, text, status, choice === lang ? choice : undefined);
   const terminal = ["OPTED_OUT", "CLOSED", "RESOLVED"].includes(v.state);
   const pending = ["ACTION_UNCERTAIN", "EXECUTING_ACTION"].includes(v.state);
   const status = v.outcome
-    ? outcomes[v.outcome]
+    ? v.outcome === "payment-mode" && v.awaitingPayment
+      ? "outcomeAwaitingPayment"
+      : outcomes[v.outcome] ?? v.state
     : terminal || pending
-      ? states[v.state]
+      ? v.state
       : v.operator
-        ? "Support team connected"
-        : states[v.state];
+        ? "supportConnected"
+        : v.review ?? v.state;
   const summary = (
     <>
       <h2>
         <Package size={20} /> {v.brand} {v.reference}
       </h2>
-      <p>Unsuccessful delivery</p>
+      <p>{t("unsuccessful")}</p>
       <strong>{t(v.reason)}</strong>
-      {v.outcome === "payment-mode" && <p>Prepaid</p>}
-      <p>{status}</p>
+      {v.outcome === "payment-mode" && <p>{t("prepaidLabel")}</p>}
+      <p>{t(status)}</p>
     </>
   );
-  const help = !terminal && !pending && !v.operator && v.state !== "ESCALATED";
-  const quick = v.actions.filter(
-    (k) =>
-      v.actions.length === 1 ||
-      k === "reattempt" ||
-      (k === "address" && v.reason === "ADDRESS_ISSUE") ||
-      (k === "rto" && v.reason === "CUSTOMER_REFUSED") ||
-      k === "payment-mode",
-  );
+  const help = v.canAskForHelp;
+  const quick: (keyof typeof icons)[] = [...v.actions];
+  if (v.actions.includes("rto")) quick.push("deny");
   const close = () => open("");
   async function send() {
     if (draft.trim() && (await submit("text", draft.trim()))) write("");
@@ -163,7 +149,7 @@ export default function Chat() {
         <Brand />
         {v.simulation && <strong>Simulation</strong>}
         <select
-          aria-label="Interface language"
+          aria-label={t("interfaceLanguage")}
           value={lang}
           onChange={(e) => choose(e.target.value as keyof typeof names)}
         >
@@ -191,13 +177,13 @@ export default function Chat() {
                 disabled={!!busy}
                 aria-label={t("help")}
                 title={t("help")}
-                onClick={() => submit("help")}
+                onClick={() => submit("help", t("help"))}
               >
                 <Headset />
               </button>
             )}
             <button
-              aria-label="Conversation options"
+              aria-label={t("options")}
               onClick={() => open("options")}
             >
               <EllipsisVertical />
@@ -212,13 +198,13 @@ export default function Chat() {
             className={"notice " + (pending ? "attention" : "")}
             role="status"
           >
-            {busy || status}
+            {t(busy || status)}
           </div>
-          <History view={v} locale={locale} />
+          <History view={v} locale={locale} t={t} />
           <div className="tray">
-            {warning && <p role="alert">{warning}</p>}
+            {warning && <p role="alert">{t(warning)}</p>}
             {paused && (
-              <button onClick={resume}>Updates paused · Resume</button>
+              <button onClick={resume}>{t("resume")}</button>
             )}
             {v.proposal ? (
               <div className="review">
@@ -226,7 +212,7 @@ export default function Chat() {
                 <button
                   disabled={!!busy}
                   className="primary"
-                  onClick={() => submit("confirm")}
+                  onClick={() => submit("confirm", t("confirmMessage"))}
                 >
                   {t("confirm")}
                 </button>{" "}
@@ -236,7 +222,7 @@ export default function Chat() {
                   onClick={async () => {
                     const k = v.proposal!.action.kind;
                     if (
-                      (await submit("change")) &&
+                      (await submit("change", t("change"))) &&
                       ["address", "reattempt"].includes(k)
                     )
                       open(k);
@@ -301,16 +287,15 @@ export default function Chat() {
         </section>
       </div>
       <footer>
-        <ShieldCheck size={15} /> Private AI chat · Never share OTPs, PINs or
-        card details
+        <ShieldCheck size={15} /> {t("privacy")}
       </footer>
       {panel === "options" ? (
-        <Panel title="Conversation options" close={close}>
+        <Panel title={t("options")} closeLabel={t("close")} close={close}>
           {help && (
             <button
               onClick={() => {
                 close();
-                void submit("help");
+                void submit("help", t("help"));
               }}
             >
               <Headset />
@@ -322,23 +307,21 @@ export default function Chat() {
               className="danger"
               onClick={() => {
                 close();
-                void submit("stop");
+                void submit("stop", t("stopMessage"));
               }}
             >
               <Ban />
               {t("stop")}
             </button>
           )}
-          <p>
-            Only use this link on a trusted device. Close this tab when done.
-          </p>
+          <p>{t("trustedDevice")}</p>
         </Panel>
       ) : panel === "shipment" ? (
-        <Panel title={t("delivery")} close={close}>
+        <Panel title={t("delivery")} closeLabel={t("close")} close={close}>
           {summary}
         </Panel>
       ) : panel && quick.some((k) => k === panel) && !v.proposal ? (
-        <Panel title={t(panel)} close={close}>
+        <Panel title={t(panel)} closeLabel={t("close")} close={close}>
           <Details
             kind={panel}
             t={t}
@@ -349,7 +332,7 @@ export default function Chat() {
               void submit(
                 "text",
                 text,
-                panel === "address" ? t("check") : undefined,
+                panel === "address" ? "check" : undefined,
               );
             }}
           />

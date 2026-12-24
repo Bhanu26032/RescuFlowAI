@@ -27,9 +27,52 @@ Wait for migration exit 0 and both services healthy. Recheck after restart befor
 2. Follow the [configuration matrix](environment.md). Use RF_RUNTIME=hosted and separate empty databases for application and evaluation, separate from all local environments. Never import a demo cluster. Supply percent-encoded credentials with a named DB and verified server hostname in a postgres or postgresql URL. Omit query options except sslmode=verify-full. Private CA certificates may contain real or escaped newlines. Use direct or session-compatible connections for transaction and lock semantics. Check the connection budget across replicas, overlapping releases, two optional reporting connections per web instance, readiness tools and maintenance headroom. Defaults per application pool are eight connections, 3s connection wait, 30s idle, 5s SQL statement and 6s query timeout.
 3. Create an owner with schema creation privileges and a distinct login with CONNECT only, no inherited owner privileges, no superuser, role creation or DB creation. Deny unrelated users access. Inject MIGRATION_DATABASE_URL and DB_RUNTIME_ROLE only in the release job with RF_RUNTIME and CA if needed. Run `node scripts/migrate.mjs` (npm run db:migrate). Require exit zero. The job serializes via a transaction advisory lock, checks ordered SHA-256 history and executes pending SQL atomically, grants runtime DML and limits deletes to evaluator cleanup. Audit updates and migration metadata writes are withheld. Check grants on the actual host. Tenant scoping is application-enforced. No row-level security claim.
 4. A database with an untracked rescue schema, mismatched history or SQL failure must be investigated offline. Never delete the schema or mark migrations applied by guesswork. The managed database adds deployment_migrations alongside 23 application tables. Only the migration job checks file hashes. Service startup checks migration names and visible tables. No service startup migration, truncate, demo import or operator seed.
-5. Inject service settings without owner secrets. When authorized, bootstrap each staff login once with `node --conditions=react-server scripts/create-operator.mjs` (npm run operator:create) in a private one-off job with the runtime configuration and three OPERATOR_ variables. Duplicate logins fail. Remove bootstrap secrets and deliver access privately. Use the least privileged role. Verify login, secure cookies, permissions and revocation on HTTPS. Customer invitations must be generated and delivered privately. No outbound messaging integration is implied.
-6. Run `node scripts/start-web.mjs` (npm run start:web) behind a trusted HTTPS proxy. Forward the original origin. Disable body, authorization, cookie, invitation and evaluator capability path logging at all layers. Cap login traffic and body size, disable authenticated caching and set upstream timeout above EVAL_HTTP_MS. Never expose the DB port. Check the exact public origin, CSRF protection and session expiry.
+5. Bootstrap each authorized operator once through `npm run operator:create` in a private one-off job with the runtime settings and three OPERATOR_ variables. Give each gateway identity its own mapped login and least-privileged role. The existing bootstrap requires an independent random password. In hosted Ops the gateway supplies identity, and password login and logout commands are disabled. Remove bootstrap secrets after provisioning. A disabled or missing operator cannot use the desk.
+6. Run `npm run start:web` on a private origin behind the trusted HTTPS gateway. Use your existing identity provider or private access service for `/`, `/ops` and `/api/ops`. Strip incoming `x-rescue-operator` and `x-rescue-proxy-key` headers. After successful staff authentication, insert a provisioned lowercase operator login as `x-rescue-operator` and the 64-hex `OPS_PROXY_SECRET` as `x-rescue-proxy-key` on the upstream server request to `/api/ops`. Inject the same secret into the web runtime only. The worker does not need it. The public client must never receive it. Restrict inbound access to the web origin to the gateway. Preserve the browser Origin and same-origin custom header. Leave scoped `/chat` and `/api/customer` independent of staff authorization. Apply the evaluation flag to `/api/eval` without a staff-login redirect. Disable body, authorization, proxy proof, cookie, invitation and evaluator capability path logging. Disable authenticated caching and set the upstream timeout above EVAL_HTTP_MS. Verify unsigned and spoofed Desk requests are rejected before exposure.
 7. Before starting a worker review pending actions and billing authorization. Run `node --conditions=react-server scripts/start-worker.mjs` (npm run start:worker) with no public port. Supervise continuously. WORKER_POLLING=false prevents feed scheduling only. Existing jobs can still incur writes and costs. To enable later, authorize the target tenant and backlog, configure the provider, set WORKER_POLLING=true on the worker and restart. Monitor feed lag, quota and failed jobs. See [worker](worker.md) and [external gates](external-verification.md).
+
+### Manual production Compose release
+
+After hosting approval, use a supervised Docker host with an HTTPS staff gateway and externally managed persistent PostgreSQL. [Production Compose](../compose.production.yaml) uses an egress-capable network for the official TMS and database. Keep the database private and require verified TLS. The local `compose.yaml` remains an isolated validation stack. Follow the [configuration matrix](environment.md) when preparing these ignored runtime files:
+
+- `.env.release-runtime` supplies the public HTTPS `APP_BASE_URL`, runtime `DATABASE_URL`, `DB_CA_PEM` if required, the existing sandbox `TMS_API_KEY`, official `TMS_BASE_URL`, `APP_ENCRYPTION_KEY`, `SESSION_SECRET`, `AI_PROVIDER=local` and `AI_MODEL=rescue-tfidf-knn-v1`.
+- `.env.release-migrate` supplies `MIGRATION_DATABASE_URL` for the authorized schema owner, `DB_RUNTIME_ROLE` and `DB_CA_PEM` if required. Keep the migration connection separate from the app role.
+- `.env.release-web` supplies `OPS_PROXY_SECRET` shared privately with the trusted gateway. Use `OPS_SANDBOX_CHECK_IDS` for the existing sandbox cohort and the optional reporting URL and matching tenant only for an authorized reporting database.
+- `.env.release-operator` supplies `OPERATOR_LOGIN`, `OPERATOR_PASSWORD` and `OPERATOR_ROLE` for each approved staff identity. This job also reads the shared runtime file.
+
+Run in PowerShell from the reviewed checkout against the approved Docker host. Compose enables the evaluator on `web` and disables the local sandbox desk. Set `$env:RESCUE_WORKER_POLLING = 'true'` before starting or recreating `worker` only after approving the tenant and backlog. With polling paused, workers still process eligible queued jobs. Both long-lived services check schema at startup, restart after process failures, and use readiness probes. Monitor unhealthy states separately.
+
+```powershell
+docker version
+docker compose version
+$release = @('compose', '-f', 'compose.production.yaml')
+docker @release --profile migration config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Production Compose configuration is invalid' }
+docker @release build web
+if ($LASTEXITCODE -ne 0) { throw 'Production image build failed' }
+docker @release run --rm --no-deps migrate
+if ($LASTEXITCODE -ne 0) { throw 'Migration failed. Review the migration before starting services.' }
+# Run only when provisioning an approved staff mapping with its operator env file.
+# docker @release run --rm --no-deps operator
+docker @release up -d --no-build --wait --wait-timeout 120 web worker
+docker @release ps
+docker @release exec -T web node scripts/check-service.mjs web
+docker @release exec -T worker node scripts/check-service.mjs worker
+# After the HTTPS gateway and staff controls are configured:
+# docker @release exec -T web node scripts/check-judging.mjs
+# To stop services without changing the persistent database:
+# docker @release stop web worker
+```
+
+Configure the trusted gateway on the Docker host to proxy to `127.0.0.1:3000` as described in step 6. With a clean incognito session, open `https://<approved-host>/api/health/ready`, verify a fresh privately supplied `/chat` invitation loads without staff credentials, and confirm Ops requires an authorized gateway session. Test a provisioned staff identity separately and confirm both evaluator routes are available without staff login. The judging command checks the route gates with empty requests. Use the [controlled walkthrough](manual-evaluation.md) for any separately approved synthetic evaluator write test.
+
+Assign an availability owner and monitor HTTPS, readiness, worker heartbeat, storage and backup recovery through 31 January 2027. Keep the worker, database and web host on an always-on plan. Confirm recurring compute, database, storage, backup and network costs with the approved host before provisioning. Zero local inference spend does not pay for this infrastructure. No live hostname or hosting costs were verified during this review.
+
+To generate the gateway proof locally without printing it, run this once in the checkout and transfer it directly into the approved secret store. The file is ignored. Rotate the web and gateway values together.
+
+```powershell
+node -e "require('node:fs').writeFileSync('.env.ops-proxy','OPS_PROXY_SECRET='+require('node:crypto').randomBytes(32).toString('hex')+'\n',{flag:'wx',mode:384})"
+```
 
 ## Health and incidents
 

@@ -3,7 +3,7 @@ import type { Store } from "../db/store";
 
 export async function beat(s: Store) {
   await s.pool.query(
-    "INSERT INTO rescue.worker_heartbeats(tenant_id) VALUES($1) ON CONFLICT(tenant_id) DO UPDATE SET seen_at=clock_timestamp()",
+    "INSERT INTO rescue.worker_heartbeats(tenant_id,seen_at) VALUES($1,clock_timestamp()) ON CONFLICT(tenant_id) DO UPDATE SET seen_at=excluded.seen_at",
     [s.tenant],
   );
 }

@@ -4,6 +4,8 @@ import { operatingCosts } from "../../src/lib/ops/costs";
 vi.mock("server-only", () => ({}));
 const parse = (text: string) => extract(text, new Date("2026-12-22T06:00:00Z"));
 it.each([
+  "Can I pay online?",
+  "Switch my order to prepaid.",
   "Could I switch from COD to prepaid now?",
   "UPI se payment kar sakta hu please?",
   "Online payment karna hai ji",
@@ -30,6 +32,7 @@ it.each([
   "यूपीआई से भुगतान नहीं करना",
   "I paid online yesterday",
   "maybe I will pay online",
+  "I can’t pay online",
 ])(
   "does not propose a payment for negative, ambiguous or sensitive input %s",
   (text) => {
@@ -38,6 +41,14 @@ it.each([
     expect(r.words).toEqual([]);
   },
 );
+it.each([
+  ["I don't have cash.", undefined],
+  ["Cash nahi hai.", "hinglish"],
+  ["मेरे पास नकद नहीं है।", "hi"],
+  ["என்னிடம் பணம் இல்லை.", "ta"],
+] as const)("recognizes a cash shortfall without permission to switch", (text, languageHint) => {
+  expect(parse(text)).toMatchObject({ signal: "cash_shortfall", languageHint });
+});
 it.each([
   ["ஐபிஎல் மேட்சில் யார் ஜெயித்தது?", "off_topic"],
   ["நீங்கள் ஒரு முட்டாள்", "abuse"],

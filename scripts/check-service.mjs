@@ -3,6 +3,7 @@ import {
   runtimeConfig,
   schemaReady,
   workerReady,
+  workstation,
 } from "../dist/config/runtime.js";
 const service = process.argv[2];
 try {
@@ -18,7 +19,7 @@ try {
     const { database } = runtimeConfig(process.env);
     const pool = new Pool({ ...database, max: 1 });
     try {
-      await schemaReady(pool);
+      await schemaReady(pool, workstation(process.env));
       if (!(await workerReady(pool, process.env.TMS_API_KEY))) throw Error();
     } finally {
       await pool.end();

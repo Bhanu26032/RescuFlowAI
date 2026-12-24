@@ -2,6 +2,7 @@ import "server-only";
 import {
   createCipheriv,
   createDecipheriv,
+  createHash,
   createHmac,
   randomBytes,
   randomUUID,
@@ -12,7 +13,8 @@ import { type Budget, Tms } from "../tms/client";
 import { Fault, type Ndr, checked, id } from "../tms/schemas";
 import { z } from "zod";
 
-import { databaseOptions, logEvent, runtimeConfig } from "../config/runtime";
+import { databaseOptions, logEvent, runtimeConfig, workstationSimulation, workstationFixtureKey } from "../config/runtime";
+import { workstationTransport } from "../tms/synthetic";
 const shared = globalThis as typeof globalThis & { rescuePool?: Pool };
 export function openDatabase() {
   if (shared.rescuePool) return shared.rescuePool;
@@ -29,8 +31,8 @@ export async function transaction<T>(
   pool: Pool,
   work: (db: PoolClient) => Promise<T>,
 ) {
-  const db = await pool.connect().catch(() => {
-    throw new Fault("storage");
+  const db = await pool.connect().catch((cause) => {
+    throw new Fault("storage", undefined, { cause });
   });
   try {
     await db.query("BEGIN");
@@ -42,6 +44,8 @@ export async function transaction<T>(
     if (error instanceof Fault) throw error;
     throw new Fault(
       (error as { code?: string })?.code === "23505" ? "conflict" : "storage",
+      undefined,
+      { cause: error },
     );
   } finally {
     db.release();
@@ -121,11 +125,20 @@ export async function event(
 }
 export async function connectTenant(pool: Pool) {
   const { TMS_API_KEY } = getFeature("tms");
+  const simulation = workstationSimulation(process.env);
+  if (TMS_API_KEY === workstationFixtureKey && !simulation) throw new Fault("invalid");
+  if (simulation && (await pool.query(
+    `SELECT 1 FROM rescue.shipments JOIN rescue.tenants ON tenant_id=tenants.id
+     WHERE credential_hash<>$1 LIMIT 1`,
+    [createHash("sha256").update(TMS_API_KEY).digest("hex")],
+  )).rowCount) throw new Fault("invalid");
   const config = getFoundation();
   if (!config.success) throw new Fault("invalid");
   return Store.bind(
     pool,
-    new Tms(TMS_API_KEY, new SharedBudget(pool)),
+    simulation
+      ? new Tms(TMS_API_KEY, { reserve: async () => 0, pause: async () => {} }, workstationTransport)
+      : new Tms(TMS_API_KEY, new SharedBudget(pool)),
     getFeature("security").APP_ENCRYPTION_KEY,
     config.data.POLL_INTERVAL_SECONDS,
   );

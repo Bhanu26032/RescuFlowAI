@@ -23,6 +23,13 @@ const base = {
   TEMP: process.env.TEMP,
   TMP: process.env.TMP,
   RF_RUNTIME: "validation",
+  ENABLE_SANDBOX_DESK: "false",
+  ENABLE_EVAL_API: "false",
+  WORKER_POLLING: "false",
+  AI_PROVIDER: "",
+  AI_MODEL: "",
+  OPENAI_API_KEY: "",
+  OPENAI_MODEL: "",
   NEXT_TELEMETRY_DISABLED: "1",
 };
 const migrate = {

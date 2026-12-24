@@ -214,6 +214,13 @@ export class Executor {
           lease + ":" + state,
           aid,
         );
+        // The scoped payment-mode receipt proves PREPAID_PENDING. A timeline
+        // reconciliation alone proves acceptance, not the current payment state.
+        if (state === "SUCCEEDED" && kind === "payment-mode" && !reconciled) {
+          await event(
+            db, s.tenant, sid, "payment_awaiting", "payment-awaiting:" + aid, aid,
+          );
+        }
         if (state === "SUCCEEDED" && kind === "opt-out")
           await db.query(
             "UPDATE rescue.opt_outs SET synced=true WHERE tenant_id=$1 AND contact=$2",

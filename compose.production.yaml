@@ -1,0 +1,62 @@
+name: rescueflow-production
+
+x-image: &image
+  image: rescueflow:production
+  pull_policy: never
+
+x-service: &service
+  <<: *image
+  restart: unless-stopped
+  stop_grace_period: 200s
+
+services:
+  migrate:
+    <<: *image
+    profiles: [migration]
+    command: ["node", "scripts/migrate.mjs"]
+    env_file: .env.release-migrate
+    environment:
+      RF_RUNTIME: hosted
+
+  operator:
+    <<: *image
+    profiles: [operator]
+    command: ["node", "--conditions=react-server", "scripts/create-operator.mjs"]
+    env_file: [.env.release-runtime, .env.release-operator]
+    environment:
+      RF_RUNTIME: hosted
+
+  web:
+    <<: *service
+    build: .
+    command: ["node", "scripts/start-web.mjs"]
+    env_file: [.env.release-runtime, .env.release-web]
+    environment:
+      RF_RUNTIME: hosted
+      PORT: "3000"
+      ENABLE_SANDBOX_DESK: "false"
+      ENABLE_EVAL_API: "true"
+      WORKER_POLLING: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/check-service.mjs", "web"]
+      interval: 15s
+      timeout: 12s
+      start_period: 30s
+      retries: 4
+
+  worker:
+    <<: *service
+    command: ["node", "--conditions=react-server", "scripts/start-worker.mjs"]
+    env_file: .env.release-runtime
+    environment:
+      RF_RUNTIME: hosted
+      ENABLE_SANDBOX_DESK: "false"
+      ENABLE_EVAL_API: "false"
+      WORKER_POLLING: "${RESCUE_WORKER_POLLING:-false}"
+    healthcheck:
+      test: ["CMD", "node", "scripts/check-service.mjs", "worker"]
+      interval: 15s
+      timeout: 12s
+      start_period: 30s
+      retries: 4

@@ -13,6 +13,10 @@ export const foundation = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  ENABLE_SANDBOX_DESK: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   REMINDER_DELAY_MINUTES: interval.default(45),
   ESCALATION_DELAY_MINUTES: interval.default(30),
   POLL_INTERVAL_SECONDS: interval.default(300),
@@ -47,7 +51,9 @@ export const features = {
     AI_OUTPUT_USD_PER_M: z.coerce.number().positive().optional(),
     AI_PRICING_DATE: z.iso.date().optional(),
   }),
-  db: z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) }),
+  db: z.object({
+    DATABASE_URL: z.string().trim().pipe(z.url({ protocol: /^postgres(ql)?$/ })),
+  }),
   security: z
     .object({
       APP_ENCRYPTION_KEY: required.min(32),

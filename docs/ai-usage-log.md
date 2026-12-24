@@ -1,5 +1,19 @@
 # AI development record
 
+For production container preparation, Codex verified public-safe file references and pilot checksums, added the hosted Compose manifest and manual runbook, and removed the unused standalone Priority alias. No file relocation, container execution, credential change, benchmark or deployment was performed.
+
+For the pre-submission review, Codex traced configuration and source references, inspected stored evaluation aggregates, refreshed the root documentation and removed an unreferenced frontend renderer. No test rerun, credential rotation, database change, deployment or publication took place.
+
+For the Hindi refusal follow-up, Codex inspected aggregate benchmark diagnostics and connected the existing contextual refusal rule to the local classifier fallback. No new model, paid inference, or benchmark execution occurred.
+
+## Final presentation and history refinement
+
+Codex inspected the stored benchmark aggregate, updated the Ops duration and history display, and documented the release walkthrough. No paid inference, new evaluation, live write or publication was performed.
+
+## Final targeted release fixes
+
+Codex inspected aggregate benchmark diagnostics, generalized Hindi refusal and off-topic handling, and updated Ops selection, metrics, polling and regression coverage. No new provider or model, billable inference, or runtime benchmark was used for this patch.
+
 ## Milestone 7
 
 21 December 2026. Codex repaired the launcher, rotated customer invitations and verified browser navigation. Codex implemented database queries, audit migration, operator boundary, staff views, scenarios, tests and documentation. The controlled demo used isolated transports. No billable calls or external deployment. Participant review remains necessary.
@@ -53,3 +67,27 @@ Codex implemented private chat invitations, periodic outcome reconciliation, cor
 ## Milestone 9D
 
 Codex inspected the workspace, generated training fragments and independent test examples, implemented and exercised the sparse classifier, reviewed the privacy gateway, ran authorized dedicated synthetic TMS operations, diagnosed receipt mismatches and STOP suppression, revised adapters and tests, and prepared study and rehearsal material. The participant supplied the brief and constraints. The coding assistant authored examples and tests, so these are not independent human judgments. No paid inference or cloud resources were used. Review and rehearse before claiming personal understanding.
+## Evaluation readiness follow-up
+
+During the latest blocker review Codex used read-only inspection for the original and cached pilot packs, safe credential comparisons and release code. It corrected UUID typing, heartbeat timing, diagnostic retry wiring, benchmark metadata and isolated browser startup. No tests, build, authenticated request, tenant creation, rotation, deletion or publication was performed.
+
+For submission follow-up Codex replaced the unsupported regex method, added masking edge cases and extended the read-only provenance report and manual sandbox guards. It did not compile, run tests, query PostgreSQL or TMS, delete files, or publish.
+
+For the targeted payment follow-up Codex inspected the documented TMS contract and hashed or aggregate evidence, reviewed the local AI path, and updated payment intent, ledger observation, timeline and verification instructions. It did not run tests, the benchmark or TMS requests.
+
+For the customer chat follow-up Codex inspected the existing forms, session and state transitions, implemented contextual control eligibility and localization, and updated regression coverage. It did not query the live case, run tests, or contact TMS.
+
+In submission preparation Codex inspected the existing deployment boundary, message and time parsing paths, and private journal metadata. It prepared the trusted gateway integration, masked transcripts, scheduling changes, read-only ledger checks and verification instructions. It did not query or mutate the running database, contact the sandbox, build, test, delete, commit or publish.
+
+For the final workflow audit, Codex inspected aggregate pilot and journal counts, traced the existing shared agent and Ops metrics, and added scoped chat opening, a read-only provenance check, metrics separation, and focused regressions. It did not execute the application, tests, database queries, TMS calls, or outbound calls.
+
+For the database setup follow-up, Codex traced the Ops configuration check, inspected the local PostgreSQL listener and private file presence, and updated the opt-in configuration writer, API diagnostic and regression. It did not start the app or PostgreSQL, apply migrations, run tests or contact the TMS.
+
+In the later sandbox correction Codex inspected sanitized environment presence and port listeners, retained the existing agent and evaluator routes, added sanitized Ops failure responses and implemented the explicitly authorized loopback operator. It updated regression tests and run instructions without executing tests, builds, migrations or external requests.
+
+Codex inspected checked-in source, the installed Next.js page documentation, the local TMS reference, pilot documentation and existing evidence. It updated the console entry and access flow, operations queries, local operator bootstrap, regression cases and manual runbook. The participant authorized read-only terminal inspection. No dependencies, tests, application processes, migrations, tenant creation, deployment or paid inference were executed.
+## Workstation execution parity
+
+Codex inspected the existing Windows and Docker runtimes, removed its initial separate-demo draft after participant correction, and wired both launch methods to the existing local workspace and reporting view. It added configuration and browser checks, ran local verification, and reviewed current AWS documentation. It did not provision AWS infrastructure, publish the repository, or rerun or edit historical evaluation results.
+
+For the targeted corrections, Codex compared the private source copies and tenant records using aggregate output, generated ignored cohort settings from the verified audit, and checked the native and Docker dashboard with the same browser suite. It switched web processes sequentially while keeping the existing workstation worker running. It did not replay the original imports or send customer or evaluator messages to the shared tenant.

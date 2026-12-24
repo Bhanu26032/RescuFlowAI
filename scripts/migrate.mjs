@@ -9,6 +9,7 @@ import {
 } from "../dist/config/runtime.js";
 const correlation = randomUUID();
 async function migrate() {
+  if (process.env.RF_RUNTIME === "workstation") throw Error();
   const { MIGRATION_DATABASE_URL: url, DB_RUNTIME_ROLE: role } = process.env;
   if (
     !url ||

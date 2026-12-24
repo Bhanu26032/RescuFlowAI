@@ -365,3 +365,12 @@ it("checks the pincode echo and never accepts an invalid location as serviceable
   expect((await client.serviceability("110001")).serviceable).toBe(false);
   await expect(client.serviceability("110002")).rejects.toThrow("response");
 });
+it("treats a scoped prepaid-pending receipt as mode acceptance and discards any link", async () => {
+  const { shipmentReceipt } = await import("../../src/lib/tms/schemas");
+  const schema = shipmentReceipt("sandbox-test-awb", { kind: "payment-mode", body: { mode: "prepaid" } });
+  const response = { awb: "sandbox-test-awb", status: "OPEN", payment_mode: "PREPAID_PENDING" };
+  expect(schema.parse(response)).toEqual({ success: true });
+  expect(schema.parse({ ...response, payment_link: "https://example.invalid/private" }))
+    .toEqual({ success: true });
+  expect(schema.safeParse({ ...response, payment_mode: "PAID" }).success).toBe(false);
+});

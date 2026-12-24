@@ -12,15 +12,14 @@ export default async function Page({
       "overview",
       "shipments",
       "inbox",
-      "priority",
-      "analytics",
       "brands",
+      "analytics",
       "system",
       "evaluation",
     ].includes(screen) ||
     path.length > 2 ||
     (record &&
-      (!["shipments", "inbox", "priority"].includes(screen) ||
+      (!["shipments", "inbox"].includes(screen) ||
         !/^[-a-f0-9]{36}$/.test(record)))
   )
     notFound();

@@ -10,7 +10,7 @@ import { language, brandPolicy } from "../conversations/policy";
 import { reason, Fault, checked } from "../tms/schemas";
 import { retryAfter } from "../tms/client";
 import { Store } from "../db/store";
-import { extract, validDays, type Memory } from "../security/gateway";
+import { contextualRefusal, extract, validDays, type Memory } from "../security/gateway";
 import type { State } from "../conversations/policy";
 const field = z.enum(["line1", "landmark", "city", "pincode", "date", "slot"]);
 export const decision = z.strictObject({
@@ -106,6 +106,7 @@ export function context(i: Input, limit: number) {
     ),
     references: i.local?.refs,
     localIntent: i.local?.signal,
+    contextualRefusal: i.local && contextualRefusal(i.reason, i.local) ? true : undefined,
     words: i.local?.words.slice(-limit),
   });
 }

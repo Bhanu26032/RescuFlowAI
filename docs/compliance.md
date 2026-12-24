@@ -1,5 +1,9 @@
 # Submission checklist
 
+## Pre-submission gate
+
+Submission closes on 27 December 2026 at 23:59 IST. Create the public GitHub repository after the 21 December 2026 cutoff and verify its creation timestamp. The local history inspected for this review contained authored dates on 21 and 22 December only. Confirm how the organizer applies the five-day history requirement before submitting. Keep the actual dates and commit history intact. Confirm the live application in incognito and keep the approved deployment available through 31 January 2027. Follow the [publication and walkthrough checklist](manual-evaluation.md#review-the-submission-before-public-github-publishing) and [live release instructions](deployment.md#manual-production-compose-release).
+
 ## Milestone 7
 
 Keep desk.json, invitations, synthetic screenshots and logs private. Staff authorization is tenant-scoped. Message disclosure requires an authorized role or assignment and records an audit row. HTTPS, production provisioning, retention, proxy and permission reviews remain required for public operation. No live performance or savings claim.

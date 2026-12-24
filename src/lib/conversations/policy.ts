@@ -134,6 +134,17 @@ export type State = keyof typeof states;
 export function terminal(state: State) {
   return states[state].length === 0;
 }
+export function canResumeAfterSilence(conversation: {
+  state: State;
+  owner: string;
+  escalation: string | null;
+  confirmation: string | null;
+}) {
+  return conversation.state === "ESCALATED" &&
+    conversation.owner === "automation" &&
+    conversation.escalation === "no_reply" &&
+    !conversation.confirmation;
+}
 export function transition(from: State, to: State) {
   if (to === "OPTED_OUT" && from !== "OPTED_OUT") return;
   if (!(states[from] as readonly State[]).includes(to))

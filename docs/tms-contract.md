@@ -19,6 +19,8 @@ The replacement origin https://d2fx6o52qv8n2b.cloudfront.net resolved from Node.
 
 Sample NDRs included string ndr_id, awb, brand, reason_code, courier_remark, attempted_at and payment_mode, numeric attempt_no and cod_amount, customer and address objects, and an items array. Customer included string name and phone and a nullable language preference. The adapter retains only required fields. The outer data array is distinct from a shipment's product items. The client normalizes decoded pages to the existing internal items list. Metadata is checked when present. The live sample is evidence of observed types only.
 
+The authenticated diagnostics now use the same TMS client and PostgreSQL rate budget as the worker. Run them from a configured operational checkout with its prepared database. A read-only probe can retry transient GET failures with existing backoff and quota handling. Creation retains its one-attempt guard. The prior 201 provisioning evidence establishes creation. The attempt marker stores a request identifier and time, not the returned tenant identifier.
+
 ### Unverified operations
 
 Creation of a synthetic NDR, shipment mutations and webhook registration were outside this read-only verification. Their existing response validators remain provisional. A successful write receipt currently requires success true and an optional reference. HTTP 202 remains inconclusive. The previous per-key timeline proof shape is retained only as a separate reconciliation path. A timestamp, event or detail cannot prove that a particular logical write succeeded. Live retention of idempotency keys, retry behavior under faults, webhook delivery and downstream delivery outcomes still require separate verification.
@@ -80,6 +82,8 @@ When polling is authorized, jobs/handlers.ts invokes jobs/outcomes.ts reconcileO
 No official terminal status mapping has been established. officialOutcome therefore returns no physical proof. This prevents interpreting a receipt, closed NDR or ordinary timeline text as delivery or return. Require authenticated samples with authoritative completion times before implementing the production mapping. Ordinary web requests do not run this sweep.
 
 ## 9D official synthetic evidence
+
+Payment follow-up. A scoped POST response with the same AWB and `PREPAID_PENDING` is evidence of a mode switch with payment pending. The URL is stripped at the schema boundary and is never needed to recognize the receipt. The pilot assigns link delivery to TMS. The same pending value on a later read-only shipment GET is stored as a payment observation for the successful ledger action. Ordinary GET evidence does not resolve an uncertain write by itself. The supplied API reference and sandbox evidence do not establish a verified payment signal or a collection endpoint.
 
 The existing private credential passed the HTTPS documentation check (200, eleven markers), NDR authentication, two open pages, scoped lookup, shipment and timeline reads and pincode checks (200). Some 500s recovered. The sandbox accepted six synthetic NDR creations (201), including a single distinct-name contact separation check. No new tenant. No seeded shipment was changed. The lab ran the actual evaluator service behind a loopback HTTP wrapper with ENABLE_EVAL_API=true, the local provider, rf_eval, actual TMS and a scope guard. The wrapper is separate from Next hosting.
 

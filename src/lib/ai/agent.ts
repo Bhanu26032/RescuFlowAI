@@ -20,6 +20,7 @@ import { Handlers } from "../jobs/handlers";
 import { getFoundation } from "../config/server";
 import { command, Fault, pin, type Action } from "../tms/schemas";
 import {
+  contextualRefusal,
   extract,
   validDays,
   type Memory,
@@ -31,8 +32,10 @@ import { opening, say, type Lang } from "./copy";
 type Plan = {
   check?: string;
   text: string;
+  interpretedIntent?: Decision["intent"];
   action?: Action;
   state?: "ESCALATED" | "CLOSED";
+  escalation?: "customer_request" | "customer_complaint" | "policy_review";
 };
 export async function plan(
   s: Store,
@@ -45,27 +48,31 @@ export async function plan(
   now: Date,
 ): Promise<Plan> {
   const answer = (key: Parameters<typeof say>[1]) => ({ text: say(l, key) });
-  const desk = { ...answer("human"), state: "ESCALATED" as const };
+  const desk = (escalation: NonNullable<Plan["escalation"]>): Plan =>
+    ({ ...answer("human"), state: "ESCALATED", escalation });
+  if (x.paymentCredentials) return answer("paymentPrivacy");
   if (
     (x.sensitive && x.signal !== "prepaid") ||
     x.unsafe ||
     d.intent === "prohibited"
   )
     return answer("redirect");
-  if (d.optOut || d.intent === "opt_out")
-    return { text: "", state: "ESCALATED" };
-  if (x.signal === "complaint") return desk;
-  if (x.signal === "off_topic") return answer("redirect");
+  if (x.signal === "human") return desk("customer_request");
+  if (x.signal === "complaint") return desk("customer_complaint");
+  if (d.optOut || d.intent === "opt_out") return answer("clarify");
+  if (x.signal === "off_topic") return { ...answer("redirect"), interpretedIntent: "off_topic" };
   if (x.signal === "unclear") return answer("clarify");
   if (x.signal === "abuse" || d.abuse || d.intent === "abuse")
     return { ...answer("close"), state: "CLOSED" };
-  if (d.intent === "human" || d.escalate) return desk;
-  if (d.intent === "off_topic") return answer("redirect");
-  if (!b.actions.length) return desk;
+  const refusalInContext = contextualRefusal(reason, x);
+  if (d.intent === "off_topic" && !x.deliveryContext && !x.refs.length && !x.signal && !refusalInContext)
+    return answer("redirect");
+  if (!b.actions.length) return desk("policy_review");
   if (x.conditional || x.multi) return answer("clarify");
   if (
     x.reject ||
     ((d.intent === "reject" || d.confirmation === "no") &&
+      !refusalInContext &&
       !x.date &&
       !x.slot &&
       !x.refs.length)
@@ -73,49 +80,61 @@ export async function plan(
     for (const key of Object.keys(m)) delete m[key as keyof Memory];
     return answer("clarify");
   }
-  if (!x.words.length && !x.refs.length && !x.date && !x.slot)
+  if (!x.words.length && !x.refs.length && !x.date && !x.slot && !refusalInContext)
     return answer("clarify");
-  if (!d.relevant && !x.refs.length && x.signal !== "prepaid")
+  if (!d.relevant && !x.refs.length && !x.date && !x.slot && !x.signal && !refusalInContext)
     return answer("redirect");
-  if (x.signal === "prepaid" || d.intent === "prepaid") {
+  if (x.signal === "cash_shortfall" && !x.date && !x.slot && !x.refs.length) {
+    if (x.ambiguous) return answer("clarify");
+    if (reason !== "COD_NOT_READY") return answer("clarify");
+    return answer(b.actions.includes("payment-mode") ? "offerPrepaid" : "actionUnavailable");
+  }
+  if (x.signal === "prepaid" || (d.intent === "prepaid" && !x.date && !x.slot && !x.refs.length && !x.signal)) {
     if (x.signal !== "prepaid" || x.date || x.slot) return answer("clarify");
     if (!x.words.length || x.ambiguous || x.refs.length)
       return answer("clarify");
     if (reason !== "COD_NOT_READY" || !b.actions.includes("payment-mode"))
-      return desk;
+      return answer("actionUnavailable");
     return {
       ...answer("payment-mode"),
       action: { kind: "payment-mode", body: { mode: "prepaid" } },
     };
   }
+  const localRefusal = x.signal === "refuse" || x.signal === "deny";
   if (
-    ["refuse", "deny"].includes(d.intent) &&
-    ["refused", "denied"].includes(d.refusal) &&
+    (localRefusal || refusalInContext || (
+      ["refuse", "deny"].includes(d.intent) &&
+      ["refused", "denied"].includes(d.refusal)
+    )) &&
     !x.temporary &&
     !x.date &&
     !x.slot &&
-    x.words.length &&
+    (x.words.length || refusalInContext) &&
     !x.refs.length
   ) {
-    if (!b.actions.includes("rto")) return desk;
+    if (!b.actions.includes("rto")) return answer("actionUnavailable");
+    const interpretedIntent = (localRefusal ? x.signal : d.intent) === "deny" ? "deny" : "refuse";
     return {
       ...answer("rto"),
+      interpretedIntent,
       action: {
         kind: "rto",
         body: {
           reason:
-            d.intent === "deny"
+            interpretedIntent === "deny"
               ? "Customer denies ordering"
               : "Customer declined delivery",
         },
       },
     };
   }
-  if (x.refs.length || ["address", "landmark", "pincode"].includes(d.intent))
+  if (x.refs.length)
+    m.flow = "address";
+  else if (x.date || x.slot)
+    m.flow = "reattempt";
+  else if (["address", "landmark", "pincode"].includes(d.intent))
     m.flow = "address";
   else if (
-    x.date ||
-    x.slot ||
     d.intent === "reschedule" ||
     d.refusal === "temporary" ||
     x.temporary
@@ -133,9 +152,10 @@ export async function plan(
   ) {
     delete m.date;
     delete m.slot;
+    delete m.approximateSlot;
     return answer("clarify");
   }
-  if (!b.actions.includes(m.flow)) return desk;
+  if (!b.actions.includes(m.flow)) return answer("actionUnavailable");
   if (m.flow === "address") {
     if (
       !x.refs.length &&
@@ -201,10 +221,14 @@ export async function plan(
   if (x.ambiguous) {
     delete m.date;
     delete m.slot;
+    delete m.approximateSlot;
     return { text: say(l, "date") + " " + days.join(", ") };
   }
   if (x.date) m.date = x.date;
-  if (x.slot) m.slot = x.slot;
+  if (x.slot) {
+    m.slot = x.slot;
+    m.approximateSlot = x.approximateSlot;
+  }
   if (m.date && !days.includes(m.date)) {
     delete m.date;
     return { text: say(l, "invalid") + " " + days.join(", ") };
@@ -212,7 +236,11 @@ export async function plan(
   if (!m.date) return answer("date");
   if (!m.slot) return answer("slot");
   return {
-    text: m.date + " · " + say(l, m.slot) + " — " + say(l, "reattempt"),
+    text: [
+      m.date + " · " + say(l, m.slot),
+      m.approximateSlot ? say(l, "approximateSlot") : "",
+      say(l, "reattempt"),
+    ].filter(Boolean).join(" — "),
     action: {
       kind: "reattempt",
       body: { date: m.date, slot: m.slot, note: "Confirmed in chat" },
@@ -396,7 +424,9 @@ export class Agent {
       previousProposal: turn.previousProposal,
       local,
     });
-    if (brand.languages.includes(d.language)) lang = d.language;
+    if (view?.language && brand.languages.includes(view.language)) lang = view.language;
+    else if (local.languageHint && brand.languages.includes(local.languageHint)) lang = local.languageHint;
+    else if (brand.languages.includes(d.language)) lang = d.language;
     const result = await plan(s, brand, lang, c.reason, memory, local, d, now);
     return transaction(s.pool, async (db) => {
       const current = await lock(db, s, id, c.version);
@@ -422,7 +452,7 @@ export class Agent {
         db,
         s.tenant,
         current.shipment_id,
-        "interpreted_" + d.intent,
+        "interpreted_" + (result.interpretedIntent ?? d.intent),
         "conversation:ai:" + id + ":" + request,
         current.id,
       );
@@ -463,7 +493,7 @@ export class Agent {
       if (result.action)
         await this.service.proposeLocked(db, current, result.action);
       else {
-        if (result.state === "ESCALATED") current.escalation = "review";
+        if (result.state === "ESCALATED") current.escalation = result.escalation ?? "review";
         await change(
           db,
           s,

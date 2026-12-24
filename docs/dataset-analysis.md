@@ -1,5 +1,7 @@
 # Pilot v1 aggregate report
 
+The supplied extraction at `1797832543967-dellivery_pack_v1/` contains five files at its root: `README.md`, `client_brief.md`, `kickoff_transcript.md`, `ndr_events.jsonl` and `sample_conversations.jsonl`. The two JSONL files contain one event or conversation per row. The 300 conversations contain 499 customer turns. The extraction has 2,000 distinct event IDs and 2,000 distinct AWBs. Comparison against the cached official v1.1 ZIP found all files byte-identical except the README. The v1.1 README supplies the sandbox origin and tenant-specific seed behavior. The pack has no separate TMS reference file.
+
 Run `npm run dataset` with the original two JSONL files under ignored pilot/. The strict schemas in scripts/inspect.mjs check every line. Unknown categories fail closed. Counts describe structure, not validity of real contact details or delivery feasibility.
 
 | Category | NDR events | Gold conversations |

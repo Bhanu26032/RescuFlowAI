@@ -1,5 +1,7 @@
 # Run RescueFlow and test every application route
 
+For the real sandbox and evaluator, follow the [manual evaluation runbook](manual-evaluation.md).
+
 Use PowerShell in the existing checkout. These steps need Node 24, npm and the existing local PostgreSQL tools. For a fresh checkout install locked dependencies with npm ci, configure PG_BIN for PostgreSQL 17 and keep raw inputs private. Do not reinstall into a working project. Never place a real customer record, TMS key or OpenAI key in the demo.
 
 ## Local interactive demo
@@ -16,7 +18,7 @@ npm.cmd run demo
 Leave that window running. The demo runs the Next frontend with a local synthetic service on port 3211 and uses a private PostgreSQL tenant. It needs port 3212 for its internal Next server. Never expose either port to the Internet. In a second PowerShell window in the project directory run
 
 ```powershell
-Start-Process -FilePath 'http://127.0.0.1:3211/login'
+Start-Process -FilePath 'http://127.0.0.1:3211/'
 Start-Process -FilePath (Resolve-Path 'private/local-rescue-v1/open.html').Path
 ```
 
@@ -35,16 +37,14 @@ Open the page paths below on http://127.0.0.1:3211. The separate managed service
 
 Path | How to exercise it | Expected result
 ---|---|---
-/ | Visit the landing page | Public interface
+/ | Open the Ops Console and enter operator credentials if prompted | Staff session and overview on the same URL
 /chat | Use a fresh private link. Also try a fresh profile with no link | Scoped conversation or access denial
-/login | Enter local staff credentials | Staff session
 /ops | Review KPIs and expand the cost breakdown | Distinct shipments, contact and delivery evidence
 /ops/shipments and /ops/shipments/[record] | Filter by reason, select a row | Shipment, policy, action, outcome and timeline
 /ops/inbox and /ops/inbox/[record] | Select a live thread | Private link, takeover and reply controls subject to role
-/ops/priority | Select an uncertain or overdue record | Reason for intervention
-/ops/analytics | Apply dates and language | IST cohort breakdown
+/ops/shipments | Apply the priority filter | View escalated, overdue or uncertain cases
+/ops | Apply dates and language | IST cohort breakdown and resolution metrics
 /ops/brands | Compare administrator and operator | Admin edits only. Avoid changing shared demo policies during regression
-/ops/system | Review heartbeat, queues and provider | Simulation labels and health
 /ops/evaluation | Sign in as administrator | Read-only history when configured
 GET /api/health | Open on the demo origin | Basic application status
 GET /api/health/live | Managed deployment suite | 200 while process responds

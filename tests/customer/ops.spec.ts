@@ -7,8 +7,8 @@ const shot = async (p: Page, name: string) =>
     fullPage: true,
   });
 async function login(p: Page, role = "administrator") {
-  await p.goto("/login");
-  await shot(p, "login");
+  await p.goto("/");
+  await expect(p.getByRole("heading", { name: "Operator access" })).toBeVisible();
   const user = JSON.parse(readFileSync("private/browser/desk.json", "utf8"))[
     role
   ];
@@ -30,22 +30,33 @@ async function customer(p: Page, key: string) {
 }
 test("operations authentication, role and logout", async ({ page: p }) => {
   await p.goto("/ops");
-  await expect(p).toHaveURL(/\/login$/);
+  await expect(p.getByRole("heading", { name: "Operator access" })).toBeVisible();
+  await expect(p).toHaveURL(/\/ops$/);
+  await expect(p.locator(".kpis")).toHaveCount(0);
   await login(p, "operator");
+  await expect(p).toHaveURL(/\/$/);
   await p.goto("/ops/brands");
   await expect(p.getByLabel("Tone").first()).toBeDisabled();
   await p.getByText("Sign out").click();
-  await expect(p).toHaveURL(/\/login$/);
+  await expect(p.getByRole("heading", { name: "Operator access" })).toBeVisible();
+  await expect(p).toHaveURL(/\/ops\/brands$/);
   await p.goto("/ops");
-  await expect(p).toHaveURL(/\/login$/);
+  await expect(p.locator(".kpis")).toHaveCount(0);
 });
-test("operations overview, filters, queue, timeline, analytics and health", async ({
+test("operations overview, filters, timeline and brands", async ({
   page: p,
 }) => {
   await p.setViewportSize({ width: 1440, height: 950 });
   await login(p);
-  await expect(p.getByText("Confirmed rescued")).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Resolution outcomes" })).toHaveCount(0);
   await shot(p, "overview");
+  await p.getByRole("link", { name: "Analytics", exact: true }).click();
+  await expect(p.getByText("Confirmed rescued")).toBeVisible();
+  await expect(p.getByText("Average time to resolve")).toBeVisible();
+  await expect(p.getByText("Resolution outcomes")).toBeVisible();
+  await expect(p.getByRole("link", { name: "Priority queue" })).toHaveCount(0);
+  await expect(p.getByRole("link", { name: "System health" })).toHaveCount(0);
   await p.goto("/ops/shipments");
   await expect(p.locator("tbody tr").first()).toBeVisible();
   await shot(p, "shipments");
@@ -61,20 +72,9 @@ test("operations overview, filters, queue, timeline, analytics and health", asyn
   await p
     .locator(".timeline")
     .screenshot({ path: "private/screenshots/ops-timeline.png" });
-  await p.goto("/ops/priority");
-  await expect(
-    p.getByText("Uncertain write", { exact: false }).first(),
-  ).toBeVisible();
-  await shot(p, "priority");
-  for (const [screen, heading] of [
-    ["analytics", "Resolution outcomes"],
-    ["brands", "Parcel Studio"],
-    ["system", "Last completed feed cycle"],
-  ]) {
-    await p.goto("/ops/" + screen);
-    await expect(p.getByText(heading, { exact: false }).first()).toBeVisible();
-    await shot(p, screen);
-  }
+  await p.goto("/ops/brands");
+  await expect(p.getByRole("heading", { name: "Parcel Studio" })).toBeVisible();
+  await shot(p, "brands");
 });
 test("operations sync, takeover, safe rendering, operator reply and STOP", async ({
   page: p,
@@ -89,13 +89,13 @@ test("operations sync, takeover, safe rendering, operator reply and STOP", async
   await p.bringToFront();
   await p.goto("/ops/inbox");
   await p.locator(".thread").filter({ hasText: "sync-" }).first().click();
-  await expect(p.getByText("Take ownership")).toBeVisible();
+  await expect(p.getByRole("button", { name: "Take ownership", exact: true })).toBeVisible();
   await shot(p, "inbox");
   p.on("dialog", (d) => d.accept());
-  await p.getByText("Take ownership").click();
+  await p.getByRole("button", { name: "Take ownership", exact: true }).click();
   await expect(p.getByText("Send reply")).toBeVisible();
   await shot(p, "takeover");
-  await p.getByText("Review messages").click();
+  await expect(p.getByText("Hide messages")).toBeVisible();
   await expect(p.locator(".transcript")).toContainText("<b>hello</b>");
   await expect(p.locator(".transcript p b")).toHaveCount(0);
   await p.getByLabel("Operator message").fill("I can help with your parcel.");
@@ -127,9 +127,9 @@ test("operations ownership release and temporary disconnect", async ({
   await p.goto("/ops/inbox");
   await p.locator(".thread").filter({ hasText: "handoff-" }).first().click();
   p.on("dialog", (d) => d.accept());
-  await p.getByText("Take ownership").click();
+  await p.getByRole("button", { name: "Take ownership", exact: true }).click();
   await p.getByText("Release", { exact: true }).click();
-  await expect(p.getByText("Take ownership")).toBeVisible();
+  await expect(p.getByRole("button", { name: "Take ownership", exact: true })).toBeVisible();
   await p.context().setOffline(true);
   await p.getByLabel("Refresh").click();
   await expect(p.locator(".work [role=alert]")).toBeVisible();
@@ -165,7 +165,7 @@ test("administrator can review evaluation history without launching jobs", async
   await p.goto("/ops/evaluation");
   await expect(p.getByText("Evaluation history")).toBeVisible();
   await expect(
-    p.getByText(/No runs recorded|Recent runs/).first(),
+    p.getByText(/No evaluation runs recorded|Recorded runs|Evaluation reporting is unavailable/).first(),
   ).toBeVisible();
   await expect(
     p.getByRole("button", { name: /launch|run evaluation/i }),

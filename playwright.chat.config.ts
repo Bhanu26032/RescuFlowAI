@@ -11,5 +11,15 @@ export default defineConfig({
     channel: process.env.BROWSER_CHANNEL ?? "msedge",
     trace: "off",
   },
-  webServer: { command: "npm run demo", url: baseURL, timeout: 90000 },
+  webServer: {
+    command: "npm run build && npm run demo",
+    url: baseURL + "/api/health",
+    reuseExistingServer: false,
+    timeout: 240000,
+    env: {
+      NODE_ENV: "production",
+      ENABLE_SANDBOX_DESK: "false", ENABLE_EVAL_API: "false",
+      WORKER_POLLING: "false", RF_RUNTIME: "",
+    },
+  },
 });

@@ -5,12 +5,14 @@ import { type Store, transaction } from "../db/store";
 import { Fault, checked, command } from "../tms/schemas";
 import { lock, suppressed } from "../conversations/records";
 import {
+  canResumeAfterSilence,
   content,
   policyFor,
   explicitStop,
+  language,
   terminal,
 } from "../conversations/policy";
-import { validDays } from "../security/gateway";
+import { affirmative, validDays, type Memory } from "../security/gateway";
 import { fingerprint } from "../conversations/access";
 
 const key = z.string().regex(/^[\w-]{43}$/);
@@ -22,6 +24,7 @@ const turn = z.strictObject({
   thread: proof,
   command: z.enum(["text", "confirm", "change", "help", "stop"]),
   text: content.optional(),
+  language: language.optional(),
 });
 export function reply(body: unknown, status = 200) {
   return Response.json(body, {
@@ -98,7 +101,17 @@ export async function snapshot(
     const active =
       c.owner === "automation" &&
       !terminal(state) &&
-      !["ESCALATED", "EXECUTING_ACTION", "ACTION_UNCERTAIN"].includes(state);
+      (!["ESCALATED", "EXECUTING_ACTION", "ACTION_UNCERTAIN"].includes(state) ||
+        canResumeAfterSilence(c));
+    const memory = active && c.collected
+      ? s.recover(c.collected, "memory:" + id) as Memory
+      : undefined;
+    const actions = active ? b.actions.filter((action) =>
+      action === "reattempt" ||
+      (action === "address" && (c.reason === "ADDRESS_ISSUE" || memory?.flow === "address")) ||
+      (action === "payment-mode" && c.reason === "COD_NOT_READY") ||
+      (action === "rto" && c.reason === "CUSTOMER_REFUSED"),
+    ) : [];
     const rows = (
       await db.query(
         "SELECT id,sender,content,seq,at FROM rescue.messages WHERE tenant_id=$1 AND conversation_id=$2 AND seq>$3 ORDER BY seq LIMIT 101",
@@ -122,13 +135,17 @@ export async function snapshot(
             )
           ).rows[0]
         : null;
+    const proposalProof =
+      state === "AWAITING_CONFIRMATION" && c.confirmation && active
+        ? s.digest("review:" + c.confirmation)
+        : null;
     const proposal =
-      state === "AWAITING_CONFIRMATION" &&
+      proposalProof &&
       decision?.status === "proposed" &&
-      c.confirmation &&
-      active
+      b.actions.some((action) => action === decision.kind) &&
+      (decision.kind !== "payment-mode" || c.reason === "COD_NOT_READY")
         ? {
-            proof: s.digest("review:" + c.confirmation),
+            proof: proposalProof,
             action: checked(
               command,
               s.recover(decision.payload, "proposal:" + c.confirmation),
@@ -136,25 +153,40 @@ export async function snapshot(
           }
         : null;
     const preferred = c.language ?? c.preferred ?? "en";
+    const awaitingPayment = state === "RESOLVED" && decision?.kind === "payment-mode"
+      ? !!(await db.query(
+          `SELECT 1 FROM rescue.action_ledger a JOIN rescue.shipment_events e
+           ON (e.tenant_id,e.shipment_id,e.correlation)=(a.tenant_id,a.shipment_id,a.id)
+           WHERE a.tenant_id=$1 AND a.conversation_id=$2 AND a.confirmation=$3
+           AND a.state='SUCCEEDED' AND e.kind='payment_awaiting'`,
+          [s.tenant, id, c.confirmation],
+        )).rowCount
+      : false;
     return {
       messages,
       more: rows.length > 100,
       version: c.version,
       thread: s.digest("chat:" + id),
       state,
+      review: state === "ESCALATED"
+        ? c.escalation === "no_reply"
+          ? "noReply"
+          : c.escalation === "customer_request"
+            ? "helpRequested"
+            : "supportReview"
+        : null,
+      canAskForHelp: active,
       operator: c.owner === "human",
       brand: b.name === "Default" ? null : b.name,
       reference: c.awb.length > 4 ? "•••• " + c.awb.slice(-4) : "••••",
       reason: c.reason,
       language: b.languages.includes(preferred) ? preferred : b.languages[0],
       languages: b.languages,
-      actions: active
-        ? b.actions.filter(
-            (k) => k !== "payment-mode" || c.reason === "COD_NOT_READY",
-          )
-        : [],
+      actions,
       days: validDays(agent.clock()),
       proposal,
+      proposalProof,
+      awaitingPayment,
       outcome:
         state === "RESOLVED" && decision?.status === "accepted"
           ? (decision.kind as string)
@@ -221,16 +253,17 @@ export async function customer(
         t.command === "text"
           ? checked(content, t.text)
           : {
-              confirm: "Yes",
-              change: "Change details",
-              help: "Talk to a person",
-              stop: "STOP",
+              confirm: t.text && affirmative(t.text) ? t.text : "Yes",
+              change: t.text ?? "Change details",
+              help: t.text ?? "Talk to a person",
+              stop: t.text && explicitStop(t.text) ? t.text : "STOP",
             }[t.command];
       if (!explicitStop(text))
         await permit(s, "send:" + fingerprint(token), 24);
       await agent.respond(id, token, text, t.request, {
         version: t.version,
         proposal: t.proposal,
+        language: t.language,
         command:
           t.command === "text" || t.command === "stop" ? undefined : t.command,
       });

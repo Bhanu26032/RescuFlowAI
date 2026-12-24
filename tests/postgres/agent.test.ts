@@ -20,9 +20,10 @@ import { initialize, history } from "../../src/lib/conversations/records";
 import { Tms } from "../../src/lib/tms/client";
 import { pool } from "./support";
 import { sample } from "../decisions";
-import { customer } from "../../src/lib/customer/http";
+import { customer, snapshot } from "../../src/lib/customer/http";
 import { POST as start } from "../../src/app/api/eval/conversations/route";
 import { POST as post } from "../../src/app/api/eval/conversations/[id]/messages/route";
+import { POST as opsPost } from "../../src/app/api/ops/route";
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/lib/db/store", async (original) => ({
   ...(await original<typeof import("../../src/lib/db/store")>()),
@@ -74,6 +75,7 @@ async function setup(key: string = randomUUID()) {
   const mode = {
     pin: "ok",
     lose: false,
+    reject: false,
     proof: "",
     afterMutation: false,
     gate: undefined as undefined | (() => Promise<void>),
@@ -99,6 +101,7 @@ async function setup(key: string = randomUUID()) {
         await mode.gate?.();
         if (mode.afterMutation) return new Response(null, { status: 503 });
         if (mode.lose) throw Error("lost");
+        if (mode.reject) return new Response(null, { status: 400 });
         return syntheticReceipt(url, init);
       }
       const proof = {
@@ -283,6 +286,49 @@ it("reactivates eligible jobs and sends one reminder then escalates", async () =
   );
   expect(usage.rowCount).toBe(2);
   expect(Number(usage.rows[0].estimated_usd)).toBeCloseTo(0.00002, 8);
+  expect(await snapshot(f.agent, f.id, f.token)).toMatchObject({
+    review: "noReply",
+    operator: false,
+    actions: ["reattempt", "payment-mode"],
+  });
+  const dashboard = await opsRequest(f.s, await login(f), overview);
+  expect(dashboard.status).toBe(200);
+  expect(await dashboard.json()).toMatchObject({
+    stats: {
+      takeovers: 0,
+      silence_review: 1,
+      resolution_samples: 0,
+      average: null,
+      series: expect.arrayContaining([expect.objectContaining({ dimension: "Day", help: 0 })]),
+    },
+  });
+  // A provider hint on a clear delivery request must not recreate the escalation.
+  f.d.intent = "human";
+  f.d.escalate = true;
+  await f.send("Tomorrow morning");
+  expect(await f.state()).toMatchObject({
+    state: "AWAITING_CONFIRMATION",
+    owner: "automation",
+    escalation: null,
+  });
+  expect(f.writes).toHaveLength(0);
+  expect((await f.history()).filter((m) => m.sender === "agent")).toHaveLength(3);
+});
+it("keeps an explicit human request in review when a later delivery reply arrives", async () => {
+  const f = await setup();
+  await f.agent.complete(f.id, "outreach");
+  const initial = await snapshot(f.agent, f.id, f.token);
+  await f.agent.respond(f.id, f.token, "Talk to a person", randomUUID(), {
+    version: initial.version, proposal: null, command: "help",
+  });
+  expect(await snapshot(f.agent, f.id, f.token)).toMatchObject({
+    review: "helpRequested", canAskForHelp: false, actions: [],
+  });
+  expect(await f.send("Tomorrow morning")).toEqual([]);
+  expect(await f.state()).toMatchObject({
+    state: "ESCALATED", escalation: "customer_request",
+  });
+  expect(f.writes).toHaveLength(0);
 });
 it("does not wake stale NDR outreach", async () => {
   const f = await setup();
@@ -365,7 +411,51 @@ it("retains uncertain write evidence without claiming prepaid", async () => {
   f.mode.lose = true;
   expect((await f.send("yes"))[0]).toMatch(/can't verify/);
   expect((await f.state()).state).toBe("ACTION_UNCERTAIN");
+  expect(await snapshot(f.agent, f.id, f.token)).toMatchObject({
+    awaitingPayment: false,
+    outcome: null,
+  });
   expect(f.writes).toHaveLength(4);
+});
+it("offers prepaid on a cash shortfall and records awaiting payment only after one confirmed write", async () => {
+  const f = await setup();
+  expect((await f.send("I don't have cash."))[0]).toContain("pay online");
+  expect((await f.state()).confirmation).toBeNull();
+  await f.send("Can I pay online?");
+  expect((await snapshot(f.agent, f.id, f.token)).proposal?.action)
+    .toEqual({ kind: "payment-mode", body: { mode: "prepaid" } });
+  expect(f.writes).toHaveLength(0);
+  const replies = await Promise.all([f.send("Yes"), f.send("Yes")]);
+  expect(replies.flat().every((reply) => reply.includes("Payment is unconfirmed"))).toBe(true);
+  expect(f.writes.map((value) => JSON.parse(value))).toEqual([{ mode: "prepaid" }]);
+  expect(f.keys.size).toBe(1);
+  expect(await snapshot(f.agent, f.id, f.token)).toMatchObject({
+    awaitingPayment: true, outcome: "payment-mode",
+  });
+});
+it("does not offer disallowed prepaid and keeps failed mode writes out of awaiting payment", async () => {
+  const restricted = await setup();
+  await pool.query("UPDATE rescue.brands SET actions=ARRAY['reattempt'] WHERE tenant_id=$1", [restricted.s.tenant]);
+  await restricted.send("Switch my order to prepaid.");
+  expect((await snapshot(restricted.agent, restricted.id, restricted.token)).proposal).toBeNull();
+  expect(restricted.writes).toHaveLength(0);
+  const rejected = await setup();
+  rejected.mode.reject = true;
+  await rejected.send("Switch to prepaid");
+  await rejected.send("Yes");
+  expect(await snapshot(rejected.agent, rejected.id, rejected.token)).toMatchObject({
+    awaitingPayment: false, outcome: null, state: "ESCALATED",
+  });
+  expect(rejected.writes).toHaveLength(1);
+});
+it("replaces unsolicited payment credentials before storing a customer turn", async () => {
+  const f = await setup();
+  const secret = "123456";
+  await f.send("My OTP is " + secret);
+  expect((await f.history()).some((message) => message.text === "[Payment credentials removed]")).toBe(true);
+  expect(JSON.stringify(await f.history()).includes(secret)).toBe(false);
+  expect(f.calls.join().includes(secret)).toBe(false);
+  expect(f.writes).toHaveLength(0);
 });
 it.each(["stop", "human", "change"])(
   "discards stale AI after %s",
@@ -415,7 +505,15 @@ async function login(f: Awaited<ReturnType<typeof setup>>) {
   await a.provision("operator", pw);
   return a.signIn("operator", pw);
 }
-function opsRequest(s: Store, session: string, body: unknown, origin = site) {
+function opsRequest(
+  s: Store,
+  session: string,
+  body: unknown,
+  origin = site,
+  sandboxSession?: () => Promise<string>,
+  sandboxChecks?: string[],
+  reports?: Parameters<typeof desk>[4],
+) {
   return desk(
     new Request(site + "/api/ops", {
       method: "POST",
@@ -429,9 +527,142 @@ function opsRequest(s: Store, session: string, body: unknown, origin = site) {
     }),
     s,
     site,
+    false,
+    reports,
+    sandboxSession,
+    sandboxChecks,
   );
 }
 const overview = { command: "view", screen: "overview", filters: {} };
+it("denies hosted Ops requests without valid gateway proof before database access", async () => {
+  vi.stubEnv("RF_RUNTIME", "hosted");
+  vi.stubEnv("APP_BASE_URL", site);
+  vi.stubEnv("OPS_PROXY_SECRET", "a".repeat(64));
+  const response = await opsPost(new Request(site + "/api/ops", {
+    method: "POST",
+    headers: {
+      origin: site, "x-rescue-ops": "1", "x-rescue-operator": "operator",
+      "x-rescue-proxy-key": "b".repeat(64), "Content-Type": "application/json",
+    },
+    body: JSON.stringify(overview),
+  }));
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: "access_denied" });
+});
+it("maps a trusted operator name to an active tenant account and preserves its role", async () => {
+  const f = await setup();
+  const g = await setup();
+  await login(f);
+  const accounts = f.agent.service.accounts;
+  const session = await accounts.issueProxyOperator("operator");
+  expect(await transaction(pool, (db) => accounts.operator(db, session)))
+    .toMatchObject({ role: "operator" });
+  await expect(g.agent.service.accounts.issueProxyOperator("operator"))
+    .rejects.toThrow("auth");
+  await pool.query("UPDATE rescue.operators SET active=false WHERE tenant_id=$1 AND login='operator'", [f.s.tenant]);
+  await expect(transaction(pool, (db) => accounts.operator(db, session)))
+    .rejects.toThrow("invalid");
+});
+it("reports missing Ops configuration and rejects sandbox access outside the local scope", async () => {
+  const origin = "http://localhost:3000";
+  const request = (host = "localhost:3000") =>
+    new Request(origin + "/api/ops", {
+      method: "POST",
+      headers: { origin, host, "x-rescue-ops": "1", "Content-Type": "application/json" },
+      body: JSON.stringify(overview),
+    });
+  vi.stubEnv("APP_BASE_URL", origin);
+  vi.stubEnv("ENABLE_SANDBOX_DESK", "true");
+  vi.stubEnv("DATABASE_URL", "");
+  const unconfigured = await opsPost(request());
+  expect(unconfigured.status).toBe(503);
+  expect(await unconfigured.json()).toEqual({
+    error: "database_url_missing",
+    reference: expect.any(String),
+  });
+  vi.stubEnv("DATABASE_URL", "not-a-postgresql-url");
+  const malformed = await opsPost(request());
+  expect(malformed.status).toBe(503);
+  expect(await malformed.json()).toEqual({
+    error: "database_configuration",
+    reference: expect.any(String),
+  });
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/rf_app");
+  vi.stubEnv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net");
+  vi.stubEnv("TMS_API_KEY", randomUUID());
+  vi.stubEnv("APP_ENCRYPTION_KEY", randomUUID());
+  vi.stubEnv("SESSION_SECRET", randomUUID());
+  vi.stubEnv("RF_RUNTIME", "");
+  vi.stubEnv("NODE_ENV", "production");
+  const managed = await opsPost(request());
+  expect(managed.status).toBe(403);
+  expect(await managed.json()).toEqual({ error: "sandbox_loopback_required" });
+  vi.stubEnv("NODE_ENV", "development");
+  expect((await opsPost(request("external.invalid"))).status).toBe(403);
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/another_database");
+  expect((await opsPost(request())).status).toBe(403);
+});
+it("uses the scoped sandbox operator without a browser session or administrator privileges", async () => {
+  const f = await setup();
+  const other = await setup();
+  await f.agent.complete(f.id, "outreach");
+  const token = await f.agent.service.accounts.issueSandboxOperator();
+  const session = () => Promise.resolve(token);
+  const response = await opsRequest(f.s, "", overview, site, session);
+  expect(response.status).toBe(200);
+  expect(response.headers.has("set-cookie")).toBe(false);
+  expect(await response.json()).toMatchObject({ sandbox: true, role: "operator" });
+  const open = {
+    command: "invitation",
+    mode: "open",
+    conversation: f.id,
+    version: (await f.state()).version,
+    request: randomUUID(),
+  };
+  expect((await opsRequest(f.s, token, open)).status).toBe(400);
+  const invitation = await opsRequest(f.s, "", open, site, session);
+  expect(invitation.status).toBe(200);
+  const { link } = await invitation.json();
+  expect(/^https:\/\/rescue\.test\/chat#[\w-]{43}$/.test(link)).toBe(true);
+  expect((await browser(f.agent, { invite: new URL(link).hash.slice(1) })).status).toBe(200);
+  expect((await f.state()).owner).toBe("automation");
+  for (const recordedChecks of [false, true]) {
+    const cohort = await opsRequest(f.s, "", {
+      ...overview,
+      recordedChecks,
+    }, site, session, [ndr.ndr_id]);
+    expect(cohort.status).toBe(200);
+    expect(await cohort.json()).toMatchObject({
+      stats: { reports: recordedChecks ? 1 : 0 },
+    });
+    for (const screen of ["shipments", "inbox"]) {
+      const list = await opsRequest(f.s, "", { ...overview, screen, recordedChecks }, site, session, [ndr.ndr_id]);
+      expect(list.status).toBe(200);
+      expect((await list.json()).rows).toHaveLength(recordedChecks ? 1 : 0);
+    }
+  }
+  expect((await opsRequest(other.s, "", overview, site, session)).status).toBe(403);
+  expect((await opsRequest(f.s, "", { command: "brand", policy: brand }, site, session)).status).toBe(403);
+  for (const command of ["takeover", "release"]) {
+    const { version } = await f.state();
+    const result = await opsRequest(f.s, "", {
+      command,
+      conversation: f.id,
+      version,
+      request: randomUUID(),
+    }, site, session);
+    expect(result.status).toBe(200);
+    expect((await f.state()).owner).toBe(command === "takeover" ? "human" : "automation");
+  }
+  const reviewed = await opsRequest(f.s, "", { ...overview, recordedChecks: true }, site, session, [ndr.ndr_id]);
+  expect(reviewed.status).toBe(200);
+  expect(await reviewed.json()).toMatchObject({
+    stats: {
+      takeovers: 1,
+      series: expect.arrayContaining([expect.objectContaining({ dimension: "Day", help: 1 })]),
+    },
+  });
+});
 it("guards the desk against customer, foreign, cross-origin and expired sessions", async () => {
   const f = await setup(),
     g = await setup(),
@@ -474,22 +705,37 @@ it("measures contact, response, accepted action and downstream delivery separate
   await f.agent.complete(f.id, "outreach");
   expect(await stats()).toMatchObject({
     outreach: 1,
+    outreach_attempted: 1,
     contact_rate: 0,
     rescue_rate: null,
     reattempt_success_rate: null,
     contacted: 0,
     responded: 0,
+    average: null,
     median: null,
+    outreach_average: null,
+    outreach_resolution_samples: 0,
     cost: null,
     known: 0,
   });
   await f.send("tomorrow morning");
   await f.send("Yes");
+  await pool.query(
+    `UPDATE rescue.ndrs n SET attempted_at=c.resolved_at-interval '30 minutes'
+       FROM rescue.conversations c WHERE c.id=$1 AND (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)`,
+    [f.id],
+  );
+  await pool.query("UPDATE rescue.conversations SET outreach_at=resolved_at-interval '10 minutes' WHERE id=$1", [f.id]);
   expect(await stats()).toMatchObject({
     responded: 1,
     initiated: 1,
     rescued: 0,
     resolved: 1,
+    average: 1800,
+    median: 1800,
+    resolution_samples: 1,
+    outreach_average: 600,
+    outreach_resolution_samples: 1,
     completed: 0,
   });
   await pool.query(
@@ -506,6 +752,24 @@ it("measures contact, response, accepted action and downstream delivery separate
     completed: 1,
     successful: 1,
   });
+});
+it("filters the desk shipment list by the TMS feed status", async () => {
+  const f = await setup(),
+    session = await login(f);
+  async function rows(status: "open" | "closed") {
+    const res = await opsRequest(f.s, session, {
+      command: "view",
+      screen: "shipments",
+      filters: { status, reason: ndr.reason_code, awb: ndr.awb },
+    });
+    expect(res.status).toBe(200);
+    return (await res.json()).rows;
+  }
+  expect(await rows("open")).toHaveLength(1);
+  expect(await rows("closed")).toHaveLength(0);
+  await transaction(pool, (db) => f.s.save(db, ndr, "closed"));
+  expect(await rows("open")).toHaveLength(0);
+  expect(await rows("closed")).toHaveLength(1);
 });
 it("audits authorized policy edits, blocks removed actions and protects private history", async () => {
   const f = await setup(),
@@ -1129,6 +1393,32 @@ it.each([401, 404, 429, 500, 200, 408])(
 );
 
 import { beat, heartbeatStatus } from "../../src/lib/jobs/heartbeat";
+it("returns aggregate evaluation results only to an authorized reporting session", async () => {
+  const f = await setup();
+  const operator = await login(f);
+  const accounts = f.agent.service.accounts;
+  const password = randomUUID();
+  await accounts.provision("report-admin", password, "administrator");
+  const admin = await accounts.signIn("report-admin", password);
+  const id = randomUUID();
+  const stats = { total: 4, passed: 3, failed: 1, costUsd: 0, perRescued: null };
+  await pool.query("INSERT INTO rescue.evaluation_runs(id,mode,status,summary) VALUES($1,'genuine','completed',$2)", [id, {
+    model: "test-model", split: "all", stats,
+    rows: [{ text: "private-case-marker" }], failures: [{ index: 1 }],
+    usage: { requests: 4, calls: [{ text: "private-usage-marker" }] },
+  }]);
+  const screen = { ...overview, screen: "evaluation" };
+  const report = { pool };
+  expect((await opsRequest(f.s, operator, screen, site, undefined, undefined, report)).status).toBe(403);
+  const response = await opsRequest(f.s, admin, screen, site, undefined, undefined, report);
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.evaluationConfigured).toBe(true);
+  expect(body.runs.find((run: { id: string }) => run.id === id)?.summary).toEqual({
+    model: "test-model", split: "all", stats, usage: { requests: 4 },
+    reserved: { total: null, passed: null },
+  });
+});
 it("limits evaluation history to admins and detects stale workers", async () => {
   const f = await setup(),
     session = await login(f);
@@ -1144,9 +1434,14 @@ it("limits evaluation history to admins and detects stale workers", async () => 
     ).health.worker;
   expect(await read()).toBe("Unavailable");
   await beat(f.s);
-  expect(await read()).toBe("Available");
+  const applicationClock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 60_000);
+  try {
+    expect(await read()).toBe("Available");
+  } finally {
+    applicationClock.mockRestore();
+  }
   await pool.query(
-    "UPDATE rescue.worker_heartbeats SET seen_at=now()-interval '46 seconds' WHERE tenant_id=$1",
+    "UPDATE rescue.worker_heartbeats SET seen_at=clock_timestamp()-interval '46 seconds' WHERE tenant_id=$1",
     [f.s.tenant],
   );
   expect(await read()).toBe("Stale");

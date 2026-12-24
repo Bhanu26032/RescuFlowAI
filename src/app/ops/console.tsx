@@ -1,38 +1,35 @@
 "use client";
 import { Evaluation } from "./evaluation";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutGrid,
   Package,
   Inbox,
-  ChartColumn,
   ClipboardCheck,
   Store,
-  Activity,
   Menu,
   LogOut,
-  Bell,
   RefreshCw,
   ListFilter,
-  TriangleAlert,
+  Activity,
+  ChartColumn,
 } from "lucide-react";
 import { Brand } from "../brand";
 import { api, type Data, reasons, langs, pretty } from "./shared";
 import { Summary, System } from "./summary";
 import { Brands, List, RecordView, type Options } from "./records";
+import { OperatorAccess } from "./operator-access";
 import "./ops.css";
 const links = [
   ["overview", "Overview", LayoutGrid],
   ["shipments", "Shipments", Package],
   ["inbox", "Inbox", Inbox],
-  ["priority", "Priority queue", TriangleAlert],
-  ["analytics", "Analytics", ChartColumn],
   ["brands", "Brands", Store],
+  ["analytics", "Analytics", ChartColumn],
   ["system", "System health", Activity],
   ["evaluation", "Evaluation", ClipboardCheck],
 ] as const;
-const blank = { older: 0, events: 0, reveal: false };
+const blank = { older: 0, events: 0 };
 const href = (s: string) => (s === "overview" ? "/ops" : "/ops/" + s);
 export function Console({
   screen,
@@ -43,17 +40,20 @@ export function Console({
 }) {
   const [data, set] = useState<Data>(),
     [menu, toggle] = useState(false),
+    [locked, setLocked] = useState(false),
     [error, warn] = useState(""),
     [notice, say] = useState(""),
     [busy, work] = useState(false),
     [rev, reload] = useState(0),
+    [recordedChecks, selectCohort] = useState(false),
     [filter, apply] = useState<Record<string, string>>({}),
     [page, go] = useState(1),
     [q, update] = useState<Options>({ ...blank, record: initial });
   const pending = useRef(false);
+  const inFlight = useRef<Promise<unknown> | undefined>(undefined);
   const refresh = () => reload((x) => x + 1);
   const inbox = screen === "inbox",
-    table = ["priority", "shipments", "inbox"].includes(screen),
+    table = ["shipments", "inbox"].includes(screen),
     detail = data?.detail?.id === q.record && q.record;
   function select(record?: string) {
     history.replaceState(null, "", href(screen) + (record ? "/" + record : ""));
@@ -62,70 +62,88 @@ export function Console({
     warn("");
   }
   useEffect(() => {
+    if (locked) return;
     let active = true,
       n = 0,
       fail = 0,
       timer: number,
-      running = false;
+      running = false,
+      visibilityRevision = 0,
+      stopped = false;
     async function fetchView() {
-      if (!active || running || document.hidden) return;
       clearTimeout(timer);
+      if (!active || running || stopped || document.hidden) return;
       if (n++ >= 360 || fail >= 5) {
         warn("Updates paused. Refresh to resume.");
         return;
       }
       running = true;
+      const startedVisibleAt = visibilityRevision;
+      let request: Promise<unknown> | undefined;
       try {
-        const result = await api({
+        // Let the previous read finish before sending a replacement to the server.
+        await inFlight.current?.catch(() => {});
+        if (!active || document.hidden || startedVisibleAt !== visibilityRevision) return;
+        const viewRequest = api({
           command: "view",
           screen,
+          recordedChecks,
           filters: { ...filter, page },
           ...q,
         });
-        if (active) {
+        request = viewRequest;
+        inFlight.current = viewRequest;
+        const result = await viewRequest;
+        if (active && startedVisibleAt === visibilityRevision) {
           set(result);
           warn("");
           fail = 0;
         }
       } catch (e) {
-        if (!active) return;
+        if (!active || startedVisibleAt !== visibilityRevision) return;
         if (e === 401) {
+          stopped = true;
           set(undefined);
-          location.replace("/login");
+          warn("");
+          setLocked(true);
           return;
         }
         if (e === 400 || e === 403) {
+          stopped = true;
           set(undefined);
-          warn("Record or filters unavailable. Return to the list.");
+          warn(e === 403 ? "Workspace access denied." : "Record or filters unavailable. Return to the list.");
           return;
         }
         fail++;
-        warn("Updates interrupted. Retrying…");
+        warn(e instanceof Error ? e.message : "Updates interrupted. Retrying…");
       } finally {
         running = false;
+        if (request && inFlight.current === request) inFlight.current = undefined;
+        if (active && !stopped && !document.hidden) {
+          const interval = startedVisibleAt === visibilityRevision ? Math.min(30000, 4000 * 2 ** fail) : 0;
+          timer = window.setTimeout(fetchView, interval);
+        }
       }
-      if (active)
-        timer = window.setTimeout(fetchView, Math.min(30000, 4000 * 2 ** fail));
     }
     const start = () => {
-      if (document.hidden && q.reveal) {
-        set(undefined);
-        update({ ...q, reveal: false });
+      if (document.hidden) {
+        visibilityRevision++;
+        clearTimeout(timer);
+        if (q.record) set(undefined);
         return;
       }
       void fetchView();
     };
-    const first = window.setTimeout(start, 0);
+    timer = window.setTimeout(start, 0);
     document.addEventListener("visibilitychange", start);
     window.addEventListener("online", start);
     return () => {
       active = false;
-      clearTimeout(first);
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", start);
       window.removeEventListener("online", start);
     };
-  }, [rev, q, page, screen, filter]);
+  }, [rev, q, page, screen, filter, locked, recordedChecks]);
   async function send(body: Record<string, unknown>) {
     if (pending.current) return false;
     pending.current = true;
@@ -135,7 +153,9 @@ export function Console({
       await api(body);
       if (body.command === "logout") {
         set(undefined);
-        location.replace("/login");
+        warn("");
+        update({ ...q, reveal: false });
+        setLocked(true);
         return true;
       }
       if (["release", "close"].includes(String(body.command)))
@@ -144,13 +164,21 @@ export function Console({
       refresh();
       return true;
     } catch (e) {
-      if (e === 401) location.replace("/login");
+      if (e === 401) {
+        set(undefined);
+        warn("");
+        update({ ...q, reveal: false });
+        setLocked(true);
+        return false;
+      }
       say(
         e === 409
           ? "Conversation changed. Review the current state."
           : e === 400
             ? "Action unavailable. Check policy, ownership and message."
-            : "Could not verify this request. Check the record.",
+            : e instanceof Error
+              ? e.message
+              : "Could not verify this request. Check the record.",
       );
       refresh();
       return false;
@@ -163,6 +191,7 @@ export function Console({
   const fields: Record<string, string[]> = {
     brand: data?.brands.map((b) => b.name) ?? [],
     reason: reasons,
+    status: ["open", "closed"],
     language: langs,
     resolution: [
       "Verified",
@@ -192,11 +221,12 @@ export function Console({
     <div className="ops">
       <aside className={menu ? "opened" : ""}>
         <Brand />
-        <small>WORKSPACE · {data?.workspace}</small>
+        {data && <small>WORKSPACE · {data.workspace}</small>}
         <nav>
           {links
             .filter(
-              ([key]) => key !== "evaluation" || data?.role === "administrator",
+              ([key]) => key === "evaluation" ? data?.sandbox || data?.role === "administrator"
+                : key === "system" ? data?.sandbox : key === "analytics" ? !!data : true,
             )
             .map(([key, label, Icon]) => (
               <a
@@ -209,14 +239,18 @@ export function Console({
               </a>
             ))}
         </nav>
-        <div className="identity">
-          {data?.login}
-          <small>{data?.role}</small>
-          <button onClick={() => send({ command: "logout" })}>
-            <LogOut size={18} />
-            Sign out
-          </button>
-        </div>
+        {data && !locked && !data.sandbox && (
+          <div className="identity">
+            {data.login}
+            <small>{data.role}</small>
+            {!data.proxy && (
+              <button disabled={busy} onClick={() => send({ command: "logout" })}>
+                <LogOut size={18} />
+                Sign out
+              </button>
+            )}
+          </div>
+        )}
       </aside>
       <main>
         <header>
@@ -228,19 +262,12 @@ export function Console({
           >
             <Menu />
           </button>
-          <h1>{title}</h1>
-          {data && (
+          <h1>{screen === "overview" ? "Ops Console" : title}</h1>
+          {data && !locked && (
             <strong>
-              {data.simulation ? "Simulation" : "External status unverified"}
+              {data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}
-          <Link
-            href="/ops/priority"
-            aria-label="Escalated and uncertain conversations"
-          >
-            <Bell size={18} />
-            {data?.priority}
-          </Link>
           <button aria-label="Refresh" onClick={refresh}>
             <RefreshCw size={18} />
           </button>
@@ -252,14 +279,23 @@ export function Console({
             </p>
           )}
           {notice && <p role="status">{notice}</p>}
-          {!data && !error && <p role="status">Opening workspace…</p>}
-          {data && (
+          {locked && (
+            <OperatorAccess
+              onSuccess={() => {
+                set(undefined);
+                update({ ...q, reveal: false });
+                setLocked(false);
+              }}
+            />
+          )}
+          {!data && !error && !locked && <p role="status">Opening workspace…</p>}
+          {data && !locked && (
             <>
-              {!["brands", "system", "evaluation"].includes(screen) &&
+              {!["brands", "evaluation", "system"].includes(screen) &&
                 !q.record && (
                   <details
                     className="filters"
-                    open={table && screen !== "priority"}
+                    open={table}
                   >
                     <summary>
                       <ListFilter size={17} />{" "}
@@ -292,6 +328,21 @@ export function Console({
                           />
                         </label>
                       )}
+                      {data.hasRecordedChecks && (
+                        <label>
+                          Cohort
+                          <select
+                            value={recordedChecks ? "checks" : "operations"}
+                            onChange={(e) => {
+                              selectCohort(e.currentTarget.value === "checks");
+                              go(1);
+                            }}
+                          >
+                            <option value="operations">{data.hasPilotCohort && !table ? "Original pilot cohort" : "Operational records"}</option>
+                            <option value="checks">Recorded sandbox checks</option>
+                          </select>
+                        </label>
+                      )}
                       {["from", "to"].map((k) => (
                         <label key={k}>
                           {pretty(k)} · IST
@@ -319,7 +370,7 @@ export function Console({
                           </select>
                         </label>
                       ))}
-                      {table && screen !== "priority" && (
+                      {table && (
                         <label>
                           Sort
                           <select name="order" defaultValue={filter.order}>
@@ -335,11 +386,9 @@ export function Console({
                     </form>
                   </details>
                 )}
-              {data.stats && (
-                <Summary data={data} extended={screen === "analytics"} />
-              )}
-              {data.runs && <Evaluation runs={data.runs} />}
-              {data.health && <System data={data} />}
+              {data.stats && <Summary data={data} extended={screen === "analytics"} recordedChecks={recordedChecks} />}
+              {data.health && <System health={data.health} />}
+              {data.runs && <Evaluation runs={data.runs} configured={!!data.evaluationConfigured} />}
               {screen === "brands" && <Brands data={data} send={send} />}
               {table && (
                 <>

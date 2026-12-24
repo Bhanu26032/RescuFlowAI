@@ -1,0 +1,35 @@
+name: rescueflow-workstation
+
+x-service: &service
+  image: rescueflow-workstation:local
+  env_file: .env.local
+  environment:
+    RF_RUNTIME: workstation
+    RF_WORKSTATION_DOCKER: "1"
+    APP_BASE_URL: http://127.0.0.1:${RESCUE_WORKSTATION_PORT:-3215}
+    PORT: "3000"
+  stop_grace_period: 200s
+
+services:
+  web:
+    <<: *service
+    env_file:
+      - .env.local
+      - path: .env.workstation-cohorts
+        required: false
+    build: .
+    ports: ["127.0.0.1:${RESCUE_WORKSTATION_PORT:-3215}:3000"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/check-service.mjs", "web"]
+      interval: 10s
+      timeout: 12s
+      start_period: 20s
+  worker:
+    <<: *service
+    pull_policy: never
+    command: ["node", "--conditions=react-server", "scripts/start-worker.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/check-service.mjs", "worker"]
+      interval: 10s
+      timeout: 12s
+      start_period: 20s

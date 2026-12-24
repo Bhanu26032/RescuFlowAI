@@ -1,125 +1,136 @@
-# Architecture
+# RescueFlow AI architecture
 
-The Next.js foundation, TMS libraries, PostgreSQL conversations and standalone worker exist. The agent and evaluator are now local server components. Customer chat and the operations console run locally. Nothing is deployed.
+## System overview
 
-## Milestone 7
-
-The staff shell calls the same-origin POST /api/ops boundary. Accounts and Conversations own authentication and mutations. Server-side PostgreSQL queries join authorized NDRs and conversation records with ledger and downstream evidence. A staff cookie is independent of the customer capability. Migration 005 adds audit storage, query indexes and a feed completion timestamp. See [operations](docs/operations.md).
-
-## Milestone 6
-
-The public Next landing page and static chat shell contain no shipment records. The client exchanges an invitation with /api/customer, reads scoped snapshots and posts versioned turns. The server passes requests to the same Agent and Conversations services as evaluation. Browser state is disposable. PostgreSQL owns message order, suppression, current proposals and outcomes. [Customer architecture and limitations](docs/customer.md) cover the local transport harness and trust boundaries.
-
-## Milestone 5
-
-The evaluator reads a bounded UTF-8 stream, checks the caller budget in PostgreSQL and reuses the existing Agent and worker queue. Operations authenticates the session inside each read transaction, joins shipment events with conversation state and aggregates usage and outcomes separately. Migration 004 protects ledger identity and adds shared ingress limits. See [semantics and trade-offs](docs/hardening.md).
-
-## Milestone 4
-
-Agent.respond accepts authenticated turns. The local privacy gateway projects a bounded delivery vocabulary and field references into a structured OpenAI request. Model decisions inform a typed planner. Encrypted details and any proposal commit with the rendered message under the version and contact locks. STOP and narrow affirmative commands run directly in the inbound transaction. The HTTP path claims the same durable jobs as the worker. Migration 003 adds encrypted memory and per-attempt usage. See [agent design](docs/agent.md).
-
-## Milestone 3 implementation
-
-Migration 002 extends 001 in place. The 18 tables include the eight listed in [Milestone 2 acceptance](docs/milestone-2-acceptance.md) plus brands, conversations, messages, conversation_events, confirmations, scheduled_jobs, operators, operator_sessions, customer_tokens and evaluator_credentials. NDR metadata supplies brand, language and time. Each conversation snapshots the brand association and reason. Operator sessions, customer tokens and evaluator references use digest primary keys. The proposed model below remains a longer-term design.
+RescueFlow AI polls Dellivery’s official TMS for non-delivery reports, creates a scoped web conversation, and converts a confirmed customer decision into a durable TMS action. The customer uses a WhatsApp-style web chat. Operations staff use a separate authorized console for timelines, metrics and takeover. PostgreSQL is the source of truth for conversation state, actions and recorded outcomes.
 
 ```mermaid
 flowchart LR
- Feed[Poll page or trusted webhook lookup] --> N[NDR upsert]
- N -->|same transaction| Q[(Postgres jobs)]
- Q --> W[Standalone Node worker]
- W --> Init[One conversation per NDR]
- Init --> Q
- W --> Gate[Publication checks]
- Gate -->|no provider| Wait[Waiting]
- Gate -->|authorized| Inbox[(Encrypted inbox)]
- Inbox --> Q
- Customer[Scoped inbound service] --> Lock[Contact and conversation locks]
- Desk[Operator session] --> Lock
- Lock --> Inbox
- Lock -->|accept or STOP| L[(Ledger and job)]
- L --> W
- W -->|recheck authorization| X[Action executor]
- X --> T[TMS]
+  subgraph External
+    TMS["Official Dellivery TMS"]
+  end
+  subgraph Browser["Customer, evaluator and staff boundaries"]
+    Chat["Customer web chat"]
+    Judge["Evaluator with supplied TMS key"]
+    Ops["Ops Console and trusted staff gateway"]
+  end
+  subgraph Private["Trusted application runtime"]
+    Customer["Customer API and scoped invitation"]
+    Eval["Two flag-gated evaluator POST routes"]
+    Desk["Authorized Ops API"]
+    Agent["Agent orchestrator"]
+    AI["Local intent classifier and entity extraction"]
+    Policy["Brand policy, validation and confirmation"]
+    Worker["Persistent worker and NDR polling"]
+    Client["TMS client and shared rate budget"]
+    Executor["Action execution and reconciliation"]
+    DB[("Private PostgreSQL: NDRs, jobs, ledger and timeline")]
+  end
+  subgraph Replay["Isolated evaluation"]
+    Harness["300-case CLI and outcome scoring"]
+    EvalAgent["Shared agent code and simulated TMS"]
+    EvalDB[("rf_eval: cases and runs")]
+    Reports["Aggregate report projection"]
+  end
+  Chat <-->|"Scoped turns and responses"| Customer
+  Judge <-->|"Request and scoped response"| Eval
+  Ops <-->|"Filters, timeline and takeover"| Desk
+  Customer <--> Agent
+  Eval <--> Agent
+  Eval -->|"Read with evaluator key"| Client
+  Agent <--> AI
+  Agent <--> Policy
+  Agent <-->|"Turns, proposals and confirmation"| DB
+  Desk <-->|"Reports and authorized changes"| DB
+  Worker <-->|"Claim jobs and persist NDR pages"| DB
+  Worker -->|"Fetch open and closed NDR pages"| Client
+  Agent -->|"Complete matching API job"| Executor
+  Worker --> Executor
+  Executor <-->|"Lease, receipt and timeline"| DB
+  Executor <-->|"Write or reconcile using persistent key"| Client
+  Client <-->|"Authenticated HTTPS reads and writes"| TMS
+  Harness --> EvalAgent
+  EvalAgent <--> EvalDB
+  EvalDB --> Reports
+  Reports -->|"Read-only and workspace scoped"| Desk
 ```
 
-The worker shares PostgreSQL coordination across processes. Per-contact advisory locks serialize publication and suppression. Row versions reject stale decisions. The committed inbox defines publication. Providers must generate content without sending externally. The transaction records the next timer. The ledger and queue have separate leases because a worker failure cannot prove whether a remote write succeeded. One-page poll jobs and a secondary feed cooldown leave quota for higher-priority actions. See [conversation lifecycle](docs/conversations.md) and [worker operations](docs/worker.md).
+## Component responsibilities
+
+| Component | Source and responsibility |
+|---|---|
+| Web and HTTP | [Customer UI](src/app/chat/page.tsx), [customer HTTP](src/lib/customer/http.ts), [Ops UI](src/app/ops/console.tsx) and [Ops HTTP](src/lib/ops/http.ts). Handle scoped customer turns and authorized staff reporting. |
+| Agent and policy | [Agent](src/lib/ai/agent.ts), [gateway](src/lib/security/gateway.ts), [local model](src/lib/ai/local.ts) and [policy](src/lib/conversations/policy.ts). Extract privacy-filtered intent and entities, validate brand actions and produce a proposal. |
+| State and access | [Conversation service](src/lib/conversations/service.ts), [access](src/lib/conversations/access.ts), [invitations](src/lib/conversations/invitations.ts) and [store](src/lib/db/store.ts). Own session scope, encrypted messages, tenant binding, versioned transitions and persistence. |
+| TMS integration | [Transport](src/lib/tms/client.ts), [ledger executor](src/lib/tms/actions.ts) and [outcome observation](src/lib/jobs/outcomes.ts). Own official API requests, receipts, retries and reconciliation. |
+| Background work | [Worker](src/lib/jobs/worker.ts), [queue](src/lib/jobs/queue.ts) and [handlers](src/lib/jobs/handlers.ts). Schedule feed pages, outreach, one reminder, escalation and action processing. |
+| Reporting | [Ops SQL](src/lib/ops/queries.ts), [evaluation history](src/app/ops/evaluation.tsx) and [transcript masking](src/lib/ops/transcript.ts). Project actual outcomes, costs and masked records. |
+| Evaluation | [Evaluator routes](src/app/api/eval/conversations), [benchmark](scripts/benchmark.mjs), [replay](scripts/replay.mjs) and [scorer](scripts/score.mjs). Separate judge requests from isolated benchmark cases. |
+
+## Data model
+
+The six [SQL migrations](supabase/migrations) define the `rescue` schema. The diagram shows the principal foreign keys. Evaluator run summaries in `evaluation_runs` have no foreign key to individual conversations. The app binds the ledger’s confirmation UUID and digest to the accepted proposal in its transaction. The schema also applies a tenant-scoped foreign key from ledger rows to the corresponding conversation.
 
 ```mermaid
-flowchart LR
- T[TMS] -->|poll and webhook| I[Ingestion]
- I --> D[(PostgreSQL)]
- D --> W[Job worker]
- W --> A[Conversation engine]
- C[Web chat and evaluator] <--> A
- A <--> M[Redaction and structured AI adapter]
- A --> P[Policy and confirmation]
- P --> E[Controlled executor]
- E -->|persistent key| T
- E --> D
- A --> D
- D --> O[Operations console]
- O -->|takeover| A
+erDiagram
+  TENANTS ||--o{ SHIPMENTS : scopes
+  TENANTS ||--o{ BRANDS : configures
+  TENANTS ||--o{ SCHEDULED_JOBS : scopes
+  TENANTS ||--o{ OPT_OUTS : suppresses
+  SHIPMENTS ||--o{ NDRS : reports
+  SHIPMENTS ||--o{ SHIPMENT_EVENTS : records
+  SHIPMENTS ||--o{ ACTION_LEDGER : receives
+  NDRS ||--o| CONVERSATIONS : starts
+  BRANDS ||--o{ CONVERSATIONS : governs
+  CONVERSATIONS ||--o{ MESSAGES : contains
+  CONVERSATIONS ||--o{ CONVERSATION_EVENTS : records
+  CONVERSATIONS ||--o{ CONFIRMATIONS : proposes
+  CONVERSATIONS ||--o{ SCHEDULED_JOBS : queues
 ```
 
-Keep one codebase. App Router handles HTTP and components present views. Under src/lib, config owns server settings, tms owns fixed-host transport and ingestion, agent owns state transitions and executor, policies and brands constrain actions, ai parses structured output, security handles access and masking, db and jobs own persistence and leases, analytics computes cohorts. Shared domain types belong in src/types. Keep DB migrations in supabase/migrations when verified. Use tests/unit, tests/integration and tests/e2e.
+| Tables | Purpose |
+|---|---|
+| `tenants`, `shipments`, `ndrs` | Credential-fingerprint binding, tenant-local AWBs, and deduplicated external NDR IDs. |
+| `brands`, `conversations`, `messages`, `conversation_events` | Brand policies and scoped, versioned conversation history. |
+| `confirmations`, `action_ledger`, `shipment_events` | Proposed and accepted actions, the stable TMS idempotency UUID, and the shipment audit timeline. |
+| `scheduled_jobs`, `rate_limits`, `sync_checkpoints`, `worker_heartbeats` | Durable work, per-credential quotas, feed cursors and worker liveness. |
+| `opt_outs`, `operators`, `operator_sessions`, `customer_tokens`, `evaluator_credentials`, `desk_audit` | Suppression, scoped access and disclosure records. |
+| `ai_usage`, `evaluation_runs` | Recorded provider usage and benchmark run summaries. Local Ops reads aggregate history through `rf_eval`’s `evaluation_history` view. |
 
-## Proposed relational model
+## End-to-end workflow
 
-UUID id primary key on every table. Except tenants, require tenant_id FK to tenants and unique (tenant_id,id). Every reference below uses that composite FK to exclude cross-tenant joins. U and I mean unique and indexed respectively, prefixed with tenant_id unless specified.
+1. The worker claims a feed page, reads the official TMS and commits NDR upserts with the next checkpoint.
+2. An eligible NDR opens a conversation. Outreach publishes the initial message to the private chat. A silent eligible conversation receives one reminder, followed by escalation.
+3. Free text and contextual controls use the same agent. The local pipeline combines classification with IST date and slot extraction, address and pincode parsing, and contextual refusal, payment and policy rules.
+4. The planner validates the action against current brand policy, NDR reason and TMS capabilities. The customer reviews a concrete proposal.
+5. An explicit confirmation accepts the current proposal version. The transaction records the action identity and queues durable work.
+6. The executor checks authorization again, sends the request with its persistent idempotency key, and records the scoped receipt or uncertainty. The evaluator HTTP path waits for applicable work through this same executor.
+7. The timeline joins decision, confirmation, attempts and outcome evidence. The console distinguishes contacted, verified resolution, and downstream confirmed rescue. Its resolution measures start from first NDR failure and initial outreach respectively.
 
-| Table | Fields and references | Constraints and indexes |
-|---|---|---|
-| tenants | external_ref, encrypted credential, key version, expiry | globally unique external_ref |
-| brands | name, language and action policy | U name |
-| shipments | brand→brands, awb, contact digest, encrypted details, delivery state | U awb, I contact digest |
-| ndrs | shipment→shipments, external_id, reason, attempted_at, status | U external_id, I status + attempted_at |
-| operators | auth subject, role | U subject |
-| conversations | ndr→ndrs, owner→operators nullable, state, revision | U ndr, I state + owner |
-| messages | conversation→conversations, source_id, sequence, encrypted body, sender | U conversation + source_id, U conversation + sequence |
-| shipment_events | shipment→shipments, event_key, type, at, redacted detail | U event_key, I shipment + at |
-| action_ledger | conversation→conversations, logical_action, persistent key, encrypted request, digest, status | U conversation + logical_action, U key, I status |
-| scheduled_jobs | conversation→conversations nullable, dedupe_key, due, lease_until, lease_token, attempts | U dedupe_key, global partial I due for ready jobs, I lease_until |
-| opt_outs | contact digest, timestamp, sync state | U contact digest |
-| ai_usage | conversation→conversations, call_id, model, tokens, INR, at | U call_id, I at |
-| evaluation_runs | dataset version, configuration digest, started_at | I started_at |
-| evaluation_results | run→evaluation_runs, conversation→conversations, sample_id, expected and actual labels, INR | U run + sample_id, I run + actual |
+## Reliability
 
-## Consistency and protection
+Polling is the active ingestion path. Open and closed feeds are paginated under durable leases and checkpoints. A PostgreSQL budget coordinates requests across workers and web handlers by credential. The official quota is 30 requests per minute per key. The default scheduler reserves fewer requests, honors `Retry-After` and bounds retry/backoff with jitter.
 
-Derive tenant from authenticated membership. Enforce row-level policies and tenant predicates in workers. Use isolated short-lived evaluator tenants. Encrypt credentials and sensitive fields with authenticated envelope encryption, unique nonces and versioned keys outside PostgreSQL. Use keyed contact digests for suppression. Keep raw content out of traces, replace identities and addresses locally with opaque references before inference and restore only in validated server logic. Reject uncertain redactions. Never grant AI network or database tools.
+A worker can restart and recover expired job and action leases. The ledger commits before HTTP and uses immutable payload identity, a stable remote key and a fence for completion. A lost response triggers reconciliation or bounded replay of the same protected action where allowed. Ambiguous results stay uncertain for review. A fresh action is blocked while an incompatible write is unresolved. A remote status or ordinary shipment event without attribution cannot prove a particular write.
 
-Serialize inbound messages and takeover with a conversation row lock. Deduplicate source IDs, increment revision and append timeline events in the same transaction. Run inference outside locks. Recheck revision, ownership, STOP and confirmation before enqueue and again at dispatch. Serialize final dispatch and takeover per conversation. Cancel queued automatic work on takeover or suppression. An in-flight remote action must be reconciled and shown to the operator.
+## Security and privacy
 
-Commit the immutable action and job together before HTTP. Claim due jobs atomically using SELECT FOR UPDATE SKIP LOCKED and UPDATE RETURNING in one short transaction. Fence completion by lease token and recover expired leases. Use one reminder key per conversation. Share the 30/minute budget per credential across polling and writes, reserve capacity for opt-outs, respect Retry-After and back off exponentially with jitter on transient failures. Reuse the stored key and payload after timeout or crash. Reconcile unknown status before any conflicting action, escalate exhausted retries and never claim success from an ambiguous response.
+Credentials and encryption material stay server-side. Tenant predicates, scoped credentials and composite foreign keys protect application data. The local gateway masks personal data before inference. Transcripts are encrypted and displayed through authorized, masked and audited projections. Customers exchange expiring private invitations for scoped sessions. Hosted staff requests require gateway identity and server-only proof. Local sandbox access is scoped to loopback and the dedicated application database.
 
-Postgres jobs avoid another service but require a worker and lease monitoring. Polling costs quota but repairs webhook loss. Structured extraction helps with mixed language while local rules retain authority.
+STOP suppresses further outreach and queues TMS opt-out. Takeover suspends automation. The model has no write authority and receives bounded data and field references. It cannot promise refunds or discounts. Supported prepaid switching changes payment mode through the TMS; payment collection and payment verification are outside the chatbot.
 
-## Implemented Milestone 2 subset
+## Evaluation architecture
 
-Migration 001 implements eight tables under rescue. See [setup](docs/database.md). Shipment and NDR UUIDs are independent of external keys. Timeline rows use bigint identity as an ordering tie-breaker and unique event keys per shipment. Checkpoints and suppression use composite primary keys. Migration 002 adds the durable queue and prioritizes opt-outs.
+The benchmark checks the 300 official labeled conversations in `rf_eval`. The genuine local mode uses the production classifier and shared agent with simulated TMS. Controlled mode supplies fixed decision logic for regression checks. Gold labels are used by the scorer after each replay. Live sandbox checks require separate approval and evidence. Outcome accuracy, safety, authorization and costs are reported separately. Cost per confirmed rescue depends on delivery evidence.
 
-src/lib/db/store.ts binds a tenant to one credential fingerprint and scopes parameterized queries. Cross-tenant shipment references are blocked by composite foreign keys. The private schema is for a trusted backend only. Application roles, row-level policies and key rotation have not been deployed. Contact HMACs normalize to the last ten digits. Unknown contacts suppress outreach by default. STOP is stored before HTTP, with a shipment fallback when contact is absent. A later sync can propagate that suppression to the contact. The desk must still handle unmatched identities.
+The flag-gated [mandatory endpoints](docs/requirements.md) accept `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages` independently of staff authentication. The first uses the supplied evaluator key for TMS reads; subsequent turns use the scoped expiring credential and shared agent. Applicable writes complete before the successful response. The [test report](docs/test-report.md) separates simulation results from authenticated sandbox evidence.
 
-src/lib/tms/actions.ts takes a durable confirmation UUID, validates a discriminated action, locks the shipment and commits a unique ledger record and request event. The ordered Zod output is encrypted with AES-256-GCM using a tenant-derived key, random nonce and confirmation as associated data. The AWB and normalized payload are bound with a keyed digest. Reference values are digested. An independent random TMS UUID persists across retries. A conflicting payload or a second unresolved non-STOP action is rejected. Repeated submissions return the existing state. A fresh confirmation may follow a completed decision.
+## Engineering trade-offs
 
-PENDING transitions atomically to IN_PROGRESS with a 120-second lease. Attempt events commit before HTTP. No transaction spans the remote call. Result and event commit together under the lease token. FAILED records definitive failures. UNCERTAIN records ambiguous outcomes for pending() review. Explicit resume checks for matching AWB, action, key and positive timeline evidence before replaying the original protected request. Unattributed status alone cannot prove success. These remote semantics remain provisional.
+The five-day scope prioritized a verified NDR workflow over additional channels. CPU-only local inference limits provider spend, while deterministic validation and explicit consent guard writes. Polling reconciles missed feed events without a public webhook receiver. PostgreSQL handles jobs and persistence without a separate queue. The private web chat avoids an external WhatsApp integration. The TMS owns prepaid payment delivery; no payment gateway or outbound voice integration is shipped.
 
-SharedBudget serializes per-fingerprint reservations using a PostgreSQL row lock and database time. A 429 advances the shared next-available timestamp. Every HTTP attempt reserves capacity. Pollers claim a 90-second per-status lease, fetch outside transactions and commit each page with its next checkpoint under the lease token. The final page resets to page one with a configured delay. If a caller fails, another invocation can recover after expiry. Terminal closed status takes precedence over stale open pages.
+## Deployment
 
-## Milestone 8 evaluation boundary
+The [Dockerfile](Dockerfile) builds one image for [production Compose](compose.production.yaml). Separate services run Next.js and the continuously running Node worker. Run the one-off migration before starting them and provision staff accounts through the separate operator job. The web service listens on host loopback behind the HTTPS gateway, and the worker exposes no public port. Both use the same externally managed private TLS PostgreSQL database and matching stable server settings. An optional separate report database supplies tenant-bound historical summaries. Local `rf_app` holds operational data, `rf_eval` isolates the benchmark and `rf_demo` holds simulation fixtures. The local [Compose file](compose.yaml) is a validation stack.
 
-The local CLI validates and partitions private input. Only context enters the existing Agent through scripts/replay.mjs. The isolated rf_eval database stores encrypted conversation history, proposals, durable actions and jobs. The provider can be a limited local decision fixture or the existing OpenAI adapter behind a per-attempt spending check. A distinct synthetic transport is used unless the five-case live suite receives explicit approval. Gold enters scripts/score.mjs after the run of each case. The runner writes evaluation_runs and private JSON/CSV. The dashboard reads aggregate summaries through the administrator API and cannot start work. Migration 006 also stores tenant-specific worker_heartbeats for the health view. See [evaluation methodology](docs/evaluation-methodology.md).
-
-## Managed process boundary · 9A
-
-HTTPS proxy → Next.js web replicas → private PostgreSQL ← persistent Node workers. Web handlers can perform evaluator work directly. Both processes share the same provider, policy, PostgreSQL locks, rate budgets and action ledger. Services use one pool each and can restart independently. An optional second read-only pool serves scoped reports. A separate owner job applies SQL under an advisory lock. Health probes do no provider work. The [runbook](docs/deployment.md) explains startup order and limits. This design needs a continuously supervised process and a database connection budget. It preserves job state across restarts without relying on a web request or local filesystem.
-
-## 9C · access, evidence and measurement
-
-Store.save → durable initialize job → records.initialize → generate. New customer invitations and their timeline events commit together. A random event nonce and a tenant-specific secret derive an opaque capability. Only a digest is used to authenticate it. An authorized desk command can reconstruct an unspent invitation. Exchange takes the conversation lock before rotating to a scoped session. Replacing or revoking access also invalidates active sessions. Evaluator initialization skips invitation generation and keeps its own encrypted credential flow.
-
-An existing open-feed job runs at most one eligible follow-up read. The ledger supplies durable candidates. Shipment events record claim time, backoff, errors and terminal evidence. No additional schema or all-shipment scan job is needed. The default decoder classifies no physical outcomes until genuine TMS semantics are known. SQL counts customer replies as successful contact. Cost estimates require explicitly entered assumptions and verified denominators.
-
-## 9D inference boundary
-
-Filtered words and structured references → process-local TF-IDF classifier → validated decision → deterministic plan → versioned proposal → explicit consent → durable job → scoped TMS receipt. The model and IDF statistics are rebuilt from original examples. Neither the demo transport nor the controlled classifier is imported into the production engine. The [model guide](docs/agent.md) and [sandbox evidence](docs/tms-contract.md) describe limits. A scheduled worker can drain a bounded batch with npm run worker:once. No web-accessible scheduler is provided.
+A managed deployment needs persistent PostgreSQL, supervised web and worker processes, approved outbound TMS access, TLS and private runtime settings. No public deployment was verified during the release review. [Exact release and availability steps](docs/deployment.md)

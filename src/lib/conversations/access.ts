@@ -61,6 +61,29 @@ export async function insertOperator(
 
 export class Accounts {
   constructor(readonly store: Store) {}
+  // Called only by the loopback Next.js sandbox route. The reserved name
+  // fails staff login validation, and this session never reaches the browser.
+  async issueSandboxOperator() {
+    const s = this.store;
+    const raw = token();
+    await transaction(s.pool, async (db) => {
+      await db.query(
+        `INSERT INTO rescue.operators(tenant_id,login,salt,password_hash,role)
+         VALUES ($1,'@sandbox-operator',$2,$3,'operator')
+         ON CONFLICT (tenant_id,login) DO NOTHING`,
+        [s.tenant, randomBytes(16), randomBytes(64)],
+      );
+      const session = await db.query(
+        `INSERT INTO rescue.operator_sessions(tenant_id,operator_id,digest,expires)
+         SELECT tenant_id,id,$2,clock_timestamp()+interval '1 hour'
+         FROM rescue.operators
+         WHERE tenant_id=$1 AND login='@sandbox-operator' AND active AND role='operator'`,
+        [s.tenant, digest(raw)],
+      );
+      if (!session.rowCount) throw new Fault("auth");
+    });
+    return raw;
+  }
   async provision(
     name: string,
     password: string,
@@ -105,6 +128,20 @@ export class Accounts {
     ).rows[0];
     if (!actor) throw new Fault("invalid");
     return actor;
+  }
+  // The hosted ingress must authenticate and bind this name before calling.
+  // No account is created here, and the database decides role and active status.
+  async issueProxyOperator(name: string) {
+    const s = this.store;
+    const raw = token();
+    const result = await s.pool.query(
+      `INSERT INTO rescue.operator_sessions(tenant_id,operator_id,digest,expires)
+       SELECT tenant_id,id,$3,clock_timestamp()+interval '15 minutes'
+       FROM rescue.operators WHERE tenant_id=$1 AND login=$2 AND active`,
+      [s.tenant, checked(login, name), digest(raw)],
+    );
+    if (!result.rowCount) throw new Fault("auth");
+    return raw;
   }
   async issueCustomer(id: string, ttl = 3600) {
     const raw = token();

@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { operatingCosts } from "./costs";
 import { manageInvitation } from "../conversations/invitations";
 import { heartbeatStatus } from "../jobs/heartbeat";
@@ -11,6 +12,32 @@ import { editBrand, brandPolicy, content } from "../conversations/policy";
 import { Fault, checked } from "../tms/schemas";
 import { permit, read, reply } from "../customer/http";
 import { filter, listing, analytics } from "./queries";
+import { logEvent } from "../config/runtime";
+import { maskTranscript } from "./transcript";
+import type { Memory } from "../security/gateway";
+
+export function opsFailure(error: unknown, fallback = "operations_unavailable") {
+  const cause = error instanceof Fault ? error.cause : error;
+  const code = (cause as { code?: string } | undefined)?.code;
+  let reason = fallback;
+  if (["42P01", "42703", "3F000", "42883"].includes(code ?? "")) {
+    reason = "database_schema_incomplete";
+  } else if (code === "42501") {
+    reason = "database_permissions";
+  } else if (code === "28P01" || code === "28000") {
+    reason = "database_credentials_rejected";
+  } else if (
+    code === "ECONNREFUSED" ||
+    code === "ETIMEDOUT" ||
+    code?.startsWith("08") ||
+    (error instanceof Fault && error.code === "storage")
+  ) {
+    reason = "database_unavailable";
+  }
+  const reference = randomUUID();
+  logEvent(reason, reference, "ops");
+  return reply({ error: reason, reference }, 503);
+}
 const auth = z.strictObject({
   command: z.literal("login"),
   login: z.string().trim().min(3).max(64),
@@ -25,11 +52,11 @@ const change = z.strictObject({
 });
 const query = z.strictObject({
   command: z.literal("view"),
+  recordedChecks: z.boolean().default(false),
   screen: z.enum([
     "overview",
     "shipments",
     "inbox",
-    "priority",
     "analytics",
     "system",
     "evaluation",
@@ -37,7 +64,7 @@ const query = z.strictObject({
   ]),
   filters: filter,
   record: z.uuid().optional(),
-  reveal: z.boolean().default(false),
+  reveal: z.boolean().optional(),
   older: z.number().int().min(0).max(100000).default(0),
   events: z.number().int().min(0).max(100000).default(0),
 });
@@ -50,7 +77,11 @@ export async function desk(
   s: Store,
   origin: string,
   simulation = false,
-  reports?: import("pg").Pool,
+  reports?: { pool: import("pg").Pool; localView?: boolean },
+  sandboxSession?: () => Promise<string>,
+  sandboxChecks: string[] = [],
+  proxySession?: () => Promise<string>,
+  pilotThrough?: string,
 ) {
   try {
     const secure = origin.startsWith("https://"),
@@ -65,6 +96,8 @@ export async function desk(
       return reply({}, 403);
     const data = await read(req),
       accounts = new Accounts(s);
+    if ((sandboxSession || proxySession) && ["login", "logout"].includes(String(data?.command)))
+      return reply({ error: "unsupported_command" }, 400);
     function cookie(value: string) {
       const res = reply({ ok: true });
       res.headers.set(
@@ -84,18 +117,25 @@ export async function desk(
       await permit(s, "ops-user:" + s.digest(body.login.toLowerCase()), 6);
       try {
         return cookie(await accounts.signIn(body.login, body.password));
-      } catch {
-        return reply({}, 401);
+      } catch (e) {
+        if (e instanceof Fault && e.code === "invalid") return reply({}, 401);
+        throw e;
       }
     }
-    const session = req.headers
-      .get("cookie")
-      ?.split(/;\s*/)
-      .find((c) => c.startsWith(name + "="))
-      ?.slice(name.length + 1);
+    const providerSession = proxySession ?? sandboxSession;
+    const session = providerSession
+      ? await providerSession()
+      : req.headers
+          .get("cookie")
+          ?.split(/;\s*/)
+          .find((c) => c.startsWith(name + "="))
+          ?.slice(name.length + 1);
     if (!session || !/^[-\w]{43}$/.test(session)) return reply({}, 401);
     const actor = await transaction(s.pool, async (db) => {
-      const user = await accounts.operator(db, session).catch(() => null);
+      const user = await accounts.operator(db, session).catch((e: unknown) => {
+        if (e instanceof Fault && e.code === "invalid") return null;
+        throw e;
+      });
       if (!user) return null;
       const row = (
         await db.query(
@@ -105,19 +145,21 @@ export async function desk(
       ).rows[0];
       return { ...user, login: row.login as string };
     });
-    if (!actor) return reply({}, 401);
+    if (!actor) return reply({}, providerSession ? 403 : 401);
+    if (sandboxSession && actor.role !== "operator")
+      return reply({ error: "access_denied" }, 403);
     if (data?.command === "logout") {
       await accounts.revoke({ session });
       return cookie("");
     }
-    await permit(s, "ops:" + fingerprint(session), 120);
+    await permit(s, "ops:" + (proxySession ? s.digest("proxy:" + actor.id) : fingerprint(session)), 120);
     if (data?.command === "invitation") {
       const t = checked(
         z.strictObject({
           command: z.literal("invitation"),
           conversation: z.uuid(),
           version: z.number().int().nonnegative(),
-          mode: z.enum(["issue", "rotate", "revoke", "distributed"]),
+          mode: z.enum(["issue", "rotate", "revoke", "distributed", "open"]),
           request: z.uuid(),
         }),
         data,
@@ -129,6 +171,7 @@ export async function desk(
         t.version,
         t.mode,
         t.request,
+        !!sandboxSession,
       );
       return reply(raw ? { link: origin + "/chat#" + raw } : { ok: true });
     }
@@ -171,10 +214,13 @@ export async function desk(
     }
     const q = checked(query, data),
       f = q.filters;
-    if (q.screen === "evaluation" && actor.role !== "administrator")
+    if (q.recordedChecks && !sandboxChecks.length)
+      return reply({ error: "invalid" }, 400);
+    if (q.screen === "evaluation" && actor.role !== "administrator" && !sandboxSession)
       return reply({}, 403);
     const info = await transaction(s.pool, async (db) => {
-      await accounts.operator(db, session);
+      const current = await accounts.operator(db, session);
+      if (current.role !== actor.role) throw new Fault("auth");
       const brands = (
         await db.query(
           "SELECT name,tone,opening,actions,languages,active FROM rescue.brands WHERE tenant_id=$1 ORDER BY name LIMIT 200",
@@ -188,6 +234,10 @@ export async function desk(
         )
       ).rows[0].n;
       const base = {
+        sandbox: !!sandboxSession,
+        proxy: !!proxySession,
+        hasRecordedChecks: sandboxChecks.length > 0,
+        hasPilotCohort: !!pilotThrough,
         simulation,
         login: actor.login,
         role: actor.role,
@@ -196,21 +246,38 @@ export async function desk(
         brands,
       };
       if (q.screen === "evaluation") {
+        const source = reports?.localView ? "rescue.evaluation_history" : "rescue.evaluation_runs";
         const runs = reports
           ? (
-              await reports.query(
-                "SELECT id,started,status,mode,(summary - 'rows') #- '{usage,calls}' AS summary FROM rescue.evaluation_runs ORDER BY started DESC LIMIT 15",
+              await reports.pool.query(
+                `SELECT id,started,status,mode,
+                  CASE WHEN summary IS NOT NULL THEN jsonb_build_object(
+                    'model', summary->'model', 'split', summary->'split',
+                    'stats', summary->'stats',
+                    'reserved', jsonb_build_object('total', summary#>'{reserved,total}',
+                      'passed', summary#>'{reserved,passed}'),
+                    'usage', CASE WHEN jsonb_typeof(summary->'usage')='object'
+                      THEN (summary->'usage')-'calls' END
+                  ) END AS summary
+                 FROM ${source} WHERE id IN (
+                    (SELECT id FROM ${source} ORDER BY started DESC,id DESC LIMIT $1)
+                   UNION
+                   (SELECT id FROM ${source} WHERE mode='genuine' AND status='completed' AND summary IS NOT NULL
+                    ORDER BY started DESC,id DESC LIMIT 1)
+                  ) ORDER BY started DESC,id DESC`,
+                 [reports.localView ? 100 : 15],
               )
             ).rows
           : [];
-        return { ...base, runs };
+        return { ...base, runs, evaluationConfigured: !!reports };
       }
       if (q.screen === "system") {
         const health = (
           await db.query(
             `SELECT count(*) FILTER(WHERE status='ready')::int pending,count(*) FILTER(WHERE status='dead')::int failed,
  count(*) FILTER(WHERE status='running')::int running,count(*) FILTER(WHERE status='waiting')::int waiting,
- (SELECT seen_at FROM rescue.worker_heartbeats WHERE tenant_id=$1) heartbeat,max(updated_at) FILTER(WHERE status='done') last_job,
+ (SELECT seen_at FROM rescue.worker_heartbeats WHERE tenant_id=$1) heartbeat,clock_timestamp() checked_at,
+ max(updated_at) FILTER(WHERE status='done') last_job,
  (SELECT max(completed_at) FROM rescue.sync_checkpoints WHERE tenant_id=$1) sync,
  (SELECT count(*)::int FROM rescue.action_ledger WHERE tenant_id=$1 AND state='UNCERTAIN') uncertain
  FROM rescue.scheduled_jobs WHERE tenant_id=$1`,
@@ -221,7 +288,7 @@ export async function desk(
           ...base,
           health: {
             ...health,
-            worker: heartbeatStatus(health.heartbeat),
+            worker: heartbeatStatus(health.heartbeat, health.checked_at.getTime()),
             ai: simulation
               ? "Local TF-IDF · simulated TMS"
               : process.env.AI_PROVIDER === "local"
@@ -236,7 +303,7 @@ export async function desk(
       }
       if (q.screen === "brands") return base;
       if (q.screen === "overview" || q.screen === "analytics") {
-        const stats = await analytics(db, s.tenant, actor.id, f);
+        const stats = await analytics(db, s.tenant, actor.id, f, sandboxChecks, q.recordedChecks, pilotThrough);
         return {
           ...base,
           stats: {
@@ -245,13 +312,10 @@ export async function desk(
           },
         };
       }
-      if (q.screen === "priority") {
-        f.priority ??= "all";
-        f.order = "Priority";
-      }
       const rows = (
         await db.query(
-          listing(s.tenant, actor.id, f, undefined, q.screen === "inbox"),
+          listing(s.tenant, actor.id, f, undefined, q.screen === "inbox",
+            sandboxChecks.length ? { ids: sandboxChecks, include: q.recordedChecks } : undefined),
         )
       ).rows.map((r) => project(r, actor.id));
       if (!q.record) return { ...base, rows };
@@ -269,11 +333,13 @@ export async function desk(
         )
       ).rows[0];
       const memory = extra?.collected
-        ? (s.recover(extra.collected, "memory:" + cid) as { asked?: string })
+        ? (s.recover(extra.collected, "memory:" + cid) as Memory)
         : null;
-      if (q.reveal && cid) {
-        if (record.operator_id !== actor.id && actor.role === "operator")
-          throw new Fault("invalid");
+      const canRead = record.operator_id === actor.id || actor.role !== "operator" ||
+        (!!sandboxSession && record.owner === "automation");
+      if (q.reveal === true && cid && !canRead) throw new Fault("invalid");
+      const transcriptVisible = !!cid && canRead && q.reveal !== false;
+      if (transcriptVisible) {
         await db.query(
           "INSERT INTO rescue.desk_audit(tenant_id,operator_id,kind,subject) VALUES($1,$2,'history',$3)",
           [s.tenant, actor.id, cid],
@@ -292,8 +358,12 @@ export async function desk(
           seq: m.seq,
           at: m.at,
           sender: m.sender,
-          text: q.reveal
-            ? s.recover(m.content, "msg:" + cid + ":" + m.id)
+          text: transcriptVisible
+            ? maskTranscript(
+                s.recover(m.content, "msg:" + cid + ":" + m.id) as string,
+                memory,
+                m.at,
+              )
             : "Private message",
         }));
       return {
@@ -304,6 +374,7 @@ export async function desk(
           intent: extra?.intent,
           checks: extra?.checks?.slice(-5),
           asked: memory?.asked,
+          transcriptVisible,
           messages,
           more: history.length > 40,
           awb: record.awb as string,
@@ -333,17 +404,12 @@ export async function desk(
     }
     return reply(info);
   } catch (e) {
-    return reply(
-      {},
-      e instanceof Fault
-        ? e.code === "conflict"
-          ? 409
-          : e.code === "throttled"
-            ? 429
-            : e.code === "invalid"
-              ? (e.status ?? 400)
-              : 503
-        : 503,
-    );
+    if (e instanceof Fault) {
+      if (e.code === "conflict") return reply({ error: "conflict" }, 409);
+      if (e.code === "throttled") return reply({ error: "rate_limited" }, 429);
+      if (e.code === "invalid") return reply({ error: "invalid" }, e.status ?? 400);
+      if (e.code === "auth") return reply({ error: "access_denied" }, 403);
+    }
+    return opsFailure(e);
   }
 }

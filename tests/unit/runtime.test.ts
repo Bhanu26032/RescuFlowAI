@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { it, expect, vi } from "vitest";
-import { databaseOptions, runtimeConfig } from "../../src/lib/config/runtime";
+import { databaseOptions, runtimeConfig, workstationFixtureKey } from "../../src/lib/config/runtime";
 import { Tms } from "../../src/lib/tms/client";
 vi.mock("server-only", () => ({}));
 const url = new URL("postgresql://db.example.invalid/rescue");
@@ -90,6 +90,42 @@ it("requires a separate reporting database with a scoped tenant", () => {
       EVALUATION_DATABASE_URL: new URL("reports", url).href,
     }),
   ).not.toThrow();
+});
+it("uses the same local database and reporting view inputs in native and Docker workstation mode", () => {
+  const local = new URL(url);
+  local.hostname = "127.0.0.1";
+  local.port = "55472";
+  local.username = "rf_app";
+  local.pathname = "/rf_app";
+  const desktop = {
+    ...env,
+    RF_RUNTIME: "workstation",
+    APP_BASE_URL: "http://127.0.0.1:3215",
+    DATABASE_URL: local.href,
+    ENABLE_SANDBOX_DESK: "true",
+  };
+  const docker = { ...desktop, RF_WORKSTATION_DOCKER: "1" };
+  expect(runtimeConfig(desktop).database.connectionString).toBe(local.href);
+  const container = new URL(runtimeConfig(docker).database.connectionString!);
+  expect(container.hostname).toBe("host.docker.internal");
+  expect(container.pathname).toBe(local.pathname);
+  expect(container.username).toBe(local.username);
+  const reporting = new URL("rf_eval", local);
+  expect(new URL(databaseOptions(reporting.href, docker, true).connectionString!).pathname).toBe("/rf_eval");
+  for (const override of [
+    { DATABASE_URL: reporting.href },
+    { DATABASE_URL: url.href },
+    { APP_BASE_URL: "https://example.invalid" },
+    { ENABLE_SANDBOX_DESK: "false" },
+    { RF_WORKSTATION_DOCKER: "true" },
+    { RF_RUNTIME: "hosted" },
+    { EVALUATION_DATABASE_URL: reporting.href },
+  ]) expect(() => runtimeConfig({ ...desktop, ...override })).toThrow();
+  const fixture = { ...desktop, TMS_API_KEY: workstationFixtureKey, AI_PROVIDER: "local" };
+  expect(runtimeConfig(fixture).ai).toBe(true);
+  for (const override of [{ ENABLE_EVAL_API: "true" }, { WORKER_POLLING: "true" }, { AI_PROVIDER: "" }])
+    expect(() => runtimeConfig({ ...fixture, ...override })).toThrow();
+  expect(() => runtimeConfig({ ...env, TMS_API_KEY: workstationFixtureKey })).toThrow();
 });
 it("isolates the validation cluster and prevents provider egress before dispatch", async () => {
   const local = {

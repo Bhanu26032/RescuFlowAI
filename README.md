@@ -1,73 +1,53 @@
 # RescueFlow AI
 
-India AI Open Round 2 · Forward Deployed Engineer, Build track. A local customer chat and backend for multilingual failed-delivery rescue at Dellivery.
+RescueFlow AI helps Dellivery’s operations desk resolve non-delivery reports (NDRs). It ingests failed attempts from the TMS, starts a scoped WhatsApp-style web chat, collects and validates a customer decision, and writes the confirmed action back to the TMS. The Ops Console shows the shipment timeline, allows staff takeover, and distinguishes a confirmed TMS action from evidence of physical delivery.
 
-## Start here
+## Stack
 
-On the prepared Windows machine run npm.cmd run demo:local. The private launcher uses real local classification and a simulated TMS. Follow the [route checklist](docs/run-and-test.md) and [9D test evidence](docs/test-report.md). Keep paid modes disabled. Deployment, physical outcome decoding, voice and live address acceptance remain open.
+Next.js 16 App Router, React 19, TypeScript, PostgreSQL 17, and a standalone Node.js worker. The default AI combines an embedded TF-IDF nearest-neighbor classifier with local entity extraction and deterministic business rules. An optional OpenAI adapter requires separate provider credentials and spend approval. PostgreSQL stores jobs, confirmations, idempotency keys, timelines, and opt-outs. [Architecture](ARCHITECTURE.md)
 
-## Production readiness
+## Local setup
 
-See the [release and recovery guide](docs/deployment.md), [configuration matrix](docs/environment.md), [external verification gates](docs/external-verification.md) and [submission checklist](docs/compliance.md). Web and worker start independently after a separate migration job. Docker execution, hosting and external acceptance remain pending. Never use demo credentials or the demo launcher in a managed release.
+1. Install Node.js 24, npm 11, and PostgreSQL 17 binaries. On Windows, use the prepared local binaries or set `PG_BIN` to their directory. Run `npm ci`.
+2. Follow the [manual setup](docs/manual-evaluation.md) to configure private settings from [.env.example](.env.example) and reuse the authorized TMS tenant. Run `npm run local:db -- --configure-app` for the generated loopback databases and their migrations. This preserves an existing `.env.local`. For managed environments, use the separate `npm run db:migrate` job.
+3. Obtain the pilot pack through the organizer’s authorized channel. Place `ndr_events.jsonl` and `sample_conversations.jsonl` in ignored `pilot/`. Run `npm run dataset` for aggregate inspection. The 2,000-event operational cohort comes from the regenerated TMS tenant seed. Keep the six journaled integration checks separate and use the 300 labeled conversations only in evaluation.
+4. Start the web app with `npm run dev -- --hostname localhost --port 3000` and run `npm run worker` in a separate terminal. The local desk requires `ENABLE_SANDBOX_DESK=true` and the dedicated loopback `rf_app` settings. Enable feed polling only after authorizing the tenant and backlog. For an isolated demonstration with simulated TMS, use `npm run demo:local` after local PostgreSQL setup.
 
-## Run locally
+## Configuration and judge access
 
-Use Node 24 and npm 11. From the project root run `npm ci`, then `npm run dev`. Open http://localhost:3000 and /api/health. For a managed optimized build use `npm run build:release` and follow the release guide. Customer access requires a scoped invitation.
+| Settings | Purpose |
+|---|---|
+| `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SESSION_SECRET` | Server-side database access and independent security configuration. Keep both secrets stable. |
+| `APP_BASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY` | Exact browser origin and existing sandbox connection. The official TMS origin is `https://d2fx6o52qv8n2b.cloudfront.net`. |
+| `AI_PROVIDER=local`, `AI_MODEL=rescue-tfidf-knn-v1` | Embedded inference with no provider key. |
+| `WORKER_POLLING`, `ENABLE_EVAL_API` | Feed scheduling and the two evaluator routes. Both default to disabled. |
+| `RF_RUNTIME`, `OPS_PROXY_SECRET`, `EVALUATION_DATABASE_URL`, `EVALUATION_TENANT_ID` | Managed runtime, trusted staff gateway, and optional tenant-bound evaluation history. |
 
-## Operations command center
+**Public URL pending deployment.** In incognito, judges use a fresh private customer invitation or the evaluator APIs with their supplied TMS key. Provide temporary, least-privilege Ops access through the configured staff gateway and an approved private channel. [Production Compose](compose.production.yaml) runs separate web and worker services against persistent private TLS PostgreSQL and provides one-off jobs for migrations and staff account setup. [Local Compose](compose.yaml) remains the isolated validation stack. [Deployment and incognito checklist](docs/deployment.md) · [All environment settings](docs/environment.md)
 
-Open the [staff guide](docs/operations.md) for login, takeover, metrics and limits. The local demo serves /login and /ops on port 3211. Open private/local-rescue-v1/open.html with a browser. Use the separate private desk.json locally. Never publish either file. Run npm run demo:refresh if private links expire.
+## Features and evidence
 
-## Milestone 6 customer demo
+| Requirement | Implementation and verification |
+|---|---|
+| M1 Discovery | Users, manual workflow, pilot baseline, scope, metrics and risks. [Discovery note](docs/discovery.md) |
+| M2 TMS | Polling, pagination, quota, retry and durable idempotency. Authenticated external reads and one same-key sandbox reattempt are recorded. [TMS evidence](docs/tms-contract.md) |
+| M3 Agent | English, Hindi, Hinglish and Tamil, free text and contextual controls, confirmation and one reminder. [Customer guide](docs/customer.md) |
+| M4 Write-back | Reattempt, address, RTO and supported prepaid change, with outcomes in a durable ledger and timeline. The targeted live address write was blocked by sandbox contact suppression. [TMS evidence](docs/tms-contract.md) |
+| M5 Ops | Database-backed shipment list, filters, inbox, takeover and release, cohort counts, resolved and rescued metrics, and elapsed time. [Operations](docs/operations.md) |
+| M6 Safety | Masked prompts and transcripts, tenant scope, private links, server-side keys, authorization and persistent STOP. [Hardening](docs/hardening.md) |
+| G1 Evaluation | Official 300-case replay, outcome and language breakdowns, stored summaries and transparent cost denominators. [Methodology](docs/evaluation-methodology.md) |
+| G2 Brand policy | Backend enforcement of tone, supported languages and allowed actions. [Traceability](docs/traceability-matrix.md) |
+| Bonuses | Positive and negative sandbox pincode checks and native Hindi and Tamil replies are implemented. Outbound voice is unimplemented. [Evidence](docs/traceability-matrix.md) |
 
-See [private chat and demo instructions](docs/customer.md). With PostgreSQL binaries available, run `npm run local:db`, `npm run build` and `npm run demo`. Open the ignored private/local-rescue-v1/open.html launcher. External decisions and TMS responses are simulated only in this separate local process. Browser tests use a separate tenant and ports. Run `npm run test:chat`.
+The latest stored genuine local replay, **24 December 2026 at 00:01 IST**, matched **300/300 outcomes (100%)** and recorded **300/300 safety checks** with **zero unauthorized writes**. It ran against simulated TMS from a worktree with uncommitted changes. The earlier baseline was 296/300. Local provider spend was **₹0**. Hosting, storage, messaging, and operations still contribute to cost. INR per confirmed rescue requires downstream delivery evidence. See the [sanitized results and test evidence](docs/test-report.md).
 
-## Environment
+The mandatory interfaces are `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`. They use the shared agent and evaluator-supplied TMS credentials. The full request and response contract is in [requirements](docs/requirements.md).
 
-Defaults work without a file for the landing page. Copy .env.example to .env.local for overrides. APP_BASE_URL defaults to the local origin. ENABLE_EVAL_API defaults to false and gates both evaluator routes. REMINDER_DELAY_MINUTES (45 after publication), ESCALATION_DELAY_MINUTES (30 after reminder) and POLL_INTERVAL_SECONDS (300) are provisional positive integers.
+The hosted application and incognito paths still require verification. The sandbox can accept a booking or an RTO decision without confirming physical delivery or return. Prepaid mode remains distinct from verified payment. See the [submission walkthrough](docs/manual-evaluation.md#submission-walkthrough).
 
-Set TMS_BASE_URL to https://d2fx6o52qv8n2b.cloudfront.net in each server environment. The standalone worker requires TMS_API_KEY, DATABASE_URL (Postgres), APP_ENCRYPTION_KEY and SESSION_SECRET. Generate independent random secrets of at least 32 characters and keep them stable. Never use public environment variables or paste real keys into examples. Set AI_PROVIDER=local and AI_MODEL=rescue-tfidf-knn-v1 for embedded CPU inference. Leave paid provider keys unset. Review [Milestone 4 agent configuration and verification](docs/agent.md) before enabling the API or worker.
+## AI assistance
 
-## Milestone 5
+Codex assisted with implementation, test design, diagnostics and documentation across the database, TMS adapter, agent and operations UI. The participant supplied the project brief, ran and reported local checks, and reviewed the application’s workflows and UI. The [AI usage log](docs/ai-usage-log.md) records the work and its verification limits.
+## Native and Docker workstation
 
-Apply migrations 001 through 004 using [database setup](docs/database.md). Run `npm run worker` separately from Next.js. WORKER_CONCURRENCY defaults to 2. WORKER_POLLING defaults to false. Existing actions and opt-outs can still dispatch. Review [worker operation](docs/worker.md) before using a real tenant. The worker parks message jobs until a real generator is supplied.
-
-See [conversation and access rules](docs/conversations.md) for secure operator provisioning. There are no hardcoded judge accounts or public login routes. The backend supports encrypted messages, customer access tokens, human ownership, confirmations, opt-outs, escalation, brand policies and protected evaluator references.
-
-See [backend hardening](docs/hardening.md) for operator services, metrics, evaluator limits and synthetic smoke testing. Leave external integrations disabled without approval.
-
-## Verification and status
-
-Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. For browser checks install Chromium with `npx playwright install chromium` or set `$env:BROWSER_CHANNEL="msedge"` in PowerShell with Edge installed. Run `npm run e2e`. Playwright starts a loopback development server on port 3210.
-
-Authorized participants can put ndr_events.jsonl and sample_conversations.jsonl in ignored pilot/ and run `npm run dataset`. Never commit or serve those files.
-
-All six migrations, worker, chat and operations console run locally. The replacement sandbox passed [authenticated read verification](docs/tms-contract.md). Use npm.cmd run tms:check -- --authenticated for a scoped check. Reuse the existing tenant. Genuine AI, remote shipment changes, production hosting and deployment remain pending.
-
-See [database setup](docs/database.md) for the separate `npm run test:db` suite, migration and worker calls. The backend requires private database, TMS and security settings. No external service is needed for the landing page. Review [contract assumptions](docs/tms-contract.md) before enabling any live work.
-
-See [discovery](docs/discovery.md), [architecture](ARCHITECTURE.md), [status](docs/project-status.md), [tests](docs/test-report.md), [traceability](docs/traceability-matrix.md) and [submission checklist](docs/compliance.md).
-
-## AI usage log
-
-Milestone 5 - Codex implemented and tested backend hardening. Live verification remains open.
-
-Milestone 4 - Codex implemented the guarded agent, usage tracking, evaluator and isolated verification. See the [log](docs/ai-usage-log.md).
-
-Milestone 3 — Codex implemented and exercised conversation storage, job processing, security boundaries and recovery. [Detailed evidence](docs/test-report.md).
-
-Milestone 2 — Codex implemented the server adapter, SQL migration and executor, ran isolated PostgreSQL tests and simulated TMS failures, and documented limitations. No runtime LLM or live TMS call succeeded.
-
-21 December 2026 — Codex inspected supplied materials, generated the foundation, tests and documentation, analyzed local aggregates and ran verification. Participant review pending. [Detailed log](docs/ai-usage-log.md).
-
-## Milestone 8 local evaluation
-
-Use the [evaluation guide](docs/evaluation.md) for the CLI, [scoring protocol](docs/evaluation-methodology.md) for denominators and [external checks](docs/external-verification.md) for authorization and deployment prerequisites. The latest controlled replay matched 285/300 strict outcomes after Milestone 8.1. Genuine inference, live TMS writes, delivery outcomes and costs remain unverified. Administrator history is available at /ops/evaluation on the demo server.
-
-## Independent release audit
-
-See the [Milestone 9B evidence register](docs/milestone-9b-audit.md) and [hosting, Windows Docker and judging checks](docs/release-planning.md) for current limitations. Local demonstration access remains private.
-
-## Milestone 9C · local testing
-
-Start with the [local run and endpoint guide](docs/run-and-test.md) for interactive chat invitations, staff roles, every HTTP route and offline regression commands. Use [the judging preflight](docs/deployment.md) only in a configured environment. The service cannot infer physical delivery from booking. External evidence and approval remain required.
+Use the [workstation runbook](docs/workstation.md) to switch between npm and Docker Compose at `http://127.0.0.1:3215`. Both open the same login-free desktop sandbox against the existing PostgreSQL records and evaluation history. The runbook also covers fresh synthetic setup and the separate hosted security requirements.

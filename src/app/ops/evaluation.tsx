@@ -30,10 +30,9 @@ export type Run = {
   started: string;
   summary: null | {
     model: string;
-    checksum: string;
     split: string;
     stats: Stats;
-    reserved?: Stats;
+    reserved?: { total: number | null; passed: number | null };
     usage?: {
       input: number;
       cached: number;
@@ -41,12 +40,6 @@ export type Run = {
       requests: number;
       retries: number;
     };
-    failures: {
-      index: number;
-      language: string;
-      action: string;
-      category: string;
-    }[];
   };
 };
 function GroupTable({ title, items }: { title: string; items: Group }) {
@@ -66,25 +59,21 @@ function GroupTable({ title, items }: { title: string; items: Group }) {
     </section>
   );
 }
-export function Evaluation({ runs }: { runs: Run[] }) {
+export function Evaluation({ runs, configured }: { runs: Run[]; configured: boolean }) {
   const [id, select] = useState("");
-  const run = runs.find((x) => x.id === id) ?? runs[0],
-    r = run?.summary,
-    s = r?.stats,
-    u = r?.usage;
+  const run = runs.find((x) => x.id === id) ??
+    runs.find((x) => x.mode === "genuine" && x.status === "completed" && x.summary) ??
+    runs.find((x) => x.status === "completed" && x.summary) ?? runs[0];
+  const r = run?.summary;
+  const s = r?.stats;
+  const u = r?.usage;
   return (
     <>
       <section className="panel">
         <h2>Evaluation history</h2>
-        {!runs.some(
-          (x) =>
-            x.mode === "genuine" &&
-            x.status === "completed" &&
-            x.summary?.split === "all",
-        ) && <p>Full genuine AI evaluation pending.</p>}
         {run ? (
           <label>
-            Recent runs · IST
+            Recorded runs · IST
             <select value={run.id} onChange={(e) => select(e.target.value)}>
               {runs.map((x) => (
                 <option key={x.id} value={x.id}>
@@ -94,20 +83,23 @@ export function Evaluation({ runs }: { runs: Run[] }) {
             </select>
           </label>
         ) : (
-          <p>No runs recorded. Launch from the authorized CLI.</p>
+          <p>
+            {configured
+              ? "No evaluation runs recorded in this report database."
+              : "Evaluation reporting is unavailable for this workspace."}
+          </p>
         )}
         {r && (
           <>
             <b>
               {run.mode === "controlled"
                 ? "Controlled regression · simulated decisions and TMS"
-                : run.mode === "live"
-                  ? "Genuine AI · sandbox verification"
-                  : "Genuine AI · simulated TMS"}
+                : `${r.model.startsWith("rescue-tfidf-") ? "Embedded classifier" : "External AI provider"} · ${run.mode === "live" ? "TMS sandbox" : "Simulated TMS"}`}
             </b>
             <p>
-              {r.model} · {r.split} · dataset {r.checksum.slice(0, 14)}
+              {r.model} · {r.split} split · Stored run results
             </p>
+            <p>Delivery outcomes require separate physical delivery evidence.</p>
           </>
         )}
       </section>
@@ -116,8 +108,8 @@ export function Evaluation({ runs }: { runs: Run[] }) {
           <div className="kpis">
             {Object.entries({
               "Passed / selected": s.passed + " / " + s.total,
-              "Outcome match": s.total
-                ? ((100 * s.passed) / s.total).toFixed(1) + "%"
+              "Outcome accuracy": s.total
+                ? ((100 * s.passed) / s.total).toFixed(2) + "%"
                 : "—",
               Failed: s.failed,
               Skipped: s.skipped,
@@ -178,20 +170,11 @@ export function Evaluation({ runs }: { runs: Run[] }) {
                 "USD / conversation": s.perConversation,
                 "USD / pass": s.perPass,
                 "USD / initiation": s.perInitiated,
-                "USD / delivered rescue": s.perRescued,
+                "USD / confirmed rescue": s.perRescued,
               }).map(([k, v]) => (
                 <div className="fact" key={k}>
                   {k}
                   <b>{v ?? "Unavailable"}</b>
-                </div>
-              ))}
-            </section>
-            <section className="panel span">
-              <h2>First failed checks</h2>
-              {r.failures.map((x) => (
-                <div className="fact" key={x.index}>
-                  Case {x.index} · {x.language} · {x.action}
-                  <b>{x.category}</b>
                 </div>
               ))}
             </section>
