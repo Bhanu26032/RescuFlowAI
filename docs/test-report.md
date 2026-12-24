@@ -1,3 +1,7 @@
+## Final acceptance audit
+
+Amplify application revision `9e8b04f` passed both exact evaluator endpoints with HTTP 200 using the organizer credential and a non-confirming follow-up. The isolated writer passed a rolled-back insert probe. The live Ops workflow resolved three distinct simulated escalations, increasing the scoped count from 5 to 8. The shipment states and timelines persisted after reload, replay did not add a resolution, and an independent browser retained the baseline count. See the [official sandbox evidence](tms-contract.md) for the separate write-back tests and address limitation.
+
 ## Authorized sandbox shipment parity
 
 Amplify deployment `yz4swsvgxc` serves commit `cfaa7b1`. The private route authenticated to the official sandbox, checked the fresh synthetic shipment, and returned HTTP 409 before issuing an invitation because the contact matched a prior STOP. There is no public provisioning route. The build, 220 unit and integration tests, and 129 isolated PostgreSQL tests passed. The PostgreSQL tests covered official action counts using controlled test inputs and kept delivery outcomes unchanged.

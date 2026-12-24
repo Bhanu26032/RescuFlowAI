@@ -1,3 +1,7 @@
+## Final acceptance audit
+
+Amplify deployment `kkslwe9q7y` serves application revision `9e8b04f`. The public evaluator and three-shipment Ops workflow have live evidence. The official address update remains unverified because the available synthetic contact had opted out. Physical rescue evidence and free-tier eligibility remain unverified. See the [acceptance evidence](test-report.md#final-acceptance-audit).
+
 ## Submission parity repair
 
 - [x] Compare local Docker, Amplify and Vercel runtime readiness and identify the active Amplify commit.
