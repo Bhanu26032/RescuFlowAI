@@ -201,7 +201,7 @@ export function Console({
   }
   const title = links.find((l) => l[0] === screen)?.[1];
   const fields: Record<string, string[]> = {
-    brand: data?.brands.map((b) => b.name) ?? [],
+    brand: data?.brands.map((b) => b.name).sort() ?? [],
     reason: reasons,
     status: ["open", "closed"],
     language: langs,
