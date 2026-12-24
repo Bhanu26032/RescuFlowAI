@@ -19,7 +19,7 @@ const action: Action = {
 const item = {
   awb: "test-awb",
   ndr_id: "event-1",
-  reason_code: "ADDRESS_ISSUE",
+  reason_code: "ADDRESS_ISSUE" as const,
   customer: { phone: "9000000000" },
 };
 const secret = randomUUID();
