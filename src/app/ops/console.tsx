@@ -69,7 +69,8 @@ export function Console({
       timer: number,
       running = false,
       visibilityRevision = 0,
-      stopped = false;
+      stopped = false,
+      publicView = false;
     async function fetchView() {
       clearTimeout(timer);
       if (!active || running || stopped || document.hidden) return;
@@ -95,6 +96,7 @@ export function Console({
         inFlight.current = viewRequest;
         const result = await viewRequest;
         if (active && startedVisibleAt === visibilityRevision) {
+          publicView = !!result.publicDemo;
           set(result);
           warn("");
           fail = 0;
@@ -120,7 +122,8 @@ export function Console({
         running = false;
         if (request && inFlight.current === request) inFlight.current = undefined;
         if (active && !stopped && !document.hidden) {
-          const interval = startedVisibleAt === visibilityRevision ? Math.min(30000, 4000 * 2 ** fail) : 0;
+          const idleInterval = publicView ? (q.record ? 8000 : 20000) : 4000;
+          const interval = startedVisibleAt === visibilityRevision ? Math.min(30000, idleInterval * 2 ** fail) : 0;
           timer = window.setTimeout(fetchView, interval);
         }
       }

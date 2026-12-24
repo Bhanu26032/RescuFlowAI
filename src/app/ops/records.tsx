@@ -368,7 +368,7 @@ export function RecordView({
       <section className="panel">
         <span className="pill">{pretty(r.state)}</span>
         <h2>{r.awb}</h2>
-        {d.publicDemo && session?.official && (
+        {d.publicDemo && /^DLV[A-Z0-9]{6,24}$/.test(r.awb) && (
           <a className="outline" href={`/chat/open/${r.id}`} target="_blank" rel="noopener noreferrer">
             Open customer chat
           </a>

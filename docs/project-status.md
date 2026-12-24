@@ -1,3 +1,10 @@
+## Submission parity repair
+
+- [x] Compare local Docker, Amplify and Vercel runtime readiness and identify the active Amplify commit.
+- [x] Restore the existing direct customer-chat entry for the authorized evaluation workspace and reduce idle hosted Ops refreshes.
+- [x] Verify the production build, targeted safety tests and a read-only official shipment check.
+- [ ] Confirm the repaired deployment and the isolated workflow in a fresh browser.
+
 ## Interactive Amplify Basic release
 
 - [x] Deploy private official sandbox transport and verify that a previously opted-out contact cannot receive an invitation.

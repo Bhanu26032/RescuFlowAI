@@ -449,3 +449,6 @@ The local privacy check compares known values, not every possible secret or log 
 Read-only inspection and Git whitespace checks were used for this update. No application, automated test, database migration, build or external service was run. Previous results below apply to their original milestones.
 
 Pending checks cover the default console at mobile and desktop widths, the inline operator gate and logout, database-backed average resolution time and the combined TMS status, reason and AWB filter. Existing PostgreSQL suites cover exact evaluator payloads, tenant isolation, lost responses, duplicate confirmations, STOP and takeover. See [manual commands](manual-evaluation.md).
+## Submission parity repair
+
+The local release build passed and the targeted runtime, bridge and official TMS suite passed 19 tests. The live Amplify baseline returned successful browser API responses on all seven Ops views and showed a healthy PostgreSQL connection and worker. The local Docker workstation browser suite passed two checks and skipped its opt-in private pilot audit. The official shipment read found one scheduled reattempt. This verification issued a single read and sent no official mutation.

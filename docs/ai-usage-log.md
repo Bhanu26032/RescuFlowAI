@@ -111,3 +111,6 @@ Codex inspected checked-in source, the installed Next.js page documentation, the
 Codex inspected the existing Windows and Docker runtimes, removed its initial separate-demo draft after participant correction, and wired both launch methods to the existing local workspace and reporting view. It added configuration and browser checks, ran local verification, and reviewed current AWS documentation. It did not provision AWS infrastructure, publish the repository, or rerun or edit historical evaluation results.
 
 For the targeted corrections, Codex compared the private source copies and tenant records using aggregate output, generated ignored cohort settings from the verified audit, and checked the native and Docker dashboard with the same browser suite. It switched web processes sequentially while keeping the existing workstation worker running. It did not replay the original imports or send customer or evaluator messages to the shared tenant.
+## Submission parity repair
+
+Codex compared the running Docker, Amplify and Vercel instances, traced the chat closure to the official pilot cutover, restored the existing isolated chat path, and ran the release build and targeted tests. The official sandbox check was read-only.

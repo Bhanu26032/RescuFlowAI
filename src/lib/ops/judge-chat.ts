@@ -12,14 +12,14 @@ import { brandPolicy, content, explicitStop } from "../conversations/policy";
 import { openDatabase, Store, transaction } from "../db/store";
 import { Tms } from "../tms/client";
 import { Fault } from "../tms/schemas";
+import { judgeTransport } from "../tms/synthetic";
 import { filter, listing } from "./queries";
 import { approvedPilot, officialClient, officialMarker, officialReference, provisionOfficialShipment, verifyApprovedPilot } from "./judge-official";
 
 const fixtureKey = "rescueflow-judge-session-fixtures-v1";
 const pilotMarker = officialMarker + "pilot-";
-const fixtureTransport = new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, async () => {
-  throw new Fault("auth");
-});
+const fixtureReference = /^judge-[a-f0-9]{32}$/;
+const fixtureTransport = new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, judgeTransport);
 let pool: Pool | undefined;
 let bound: Promise<Store> | undefined;
 
@@ -63,10 +63,10 @@ async function judgeContext(req: Request, store: Store) {
      JOIN rescue.brands b ON (b.tenant_id,b.id)=(c.tenant_id,c.brand_id)
      WHERE j.tenant_id=$1 AND j.conversation_id=$2`, [store.tenant, id, officialMarker, pilotMarker]);
   if (link?.official && !officialReference.test(link.awb)) throw new Fault("invalid");
-  if (link?.official) return { id, token, agent, link };
+  if (link && (link.official || fixtureReference.test(link.awb))) return { id, token, agent, link };
 }
 
-async function officialInvitation(store: Store, body: unknown) {
+async function judgeInvitation(store: Store, body: unknown) {
   const input = z.strictObject({ invite: z.string().regex(/^[\w-]{43}$/) }).safeParse(body);
   if (!input.success) return false;
   return !!(await store.pool.query(
@@ -75,8 +75,8 @@ async function officialInvitation(store: Store, body: unknown) {
      JOIN rescue.conversations c ON (c.tenant_id,c.id)=(j.tenant_id,j.conversation_id)
      JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
      WHERE t.tenant_id=$1 AND t.digest=$2 AND t.revoked_at IS NULL
-       AND t.expires>clock_timestamp() AND starts_with(n.external_id,$3)`,
-    [store.tenant, fingerprint(input.data.invite), officialMarker],
+       AND t.expires>clock_timestamp() AND (starts_with(n.external_id,$3) OR n.external_id ~ $4)`,
+    [store.tenant, fingerprint(input.data.invite), officialMarker, fixtureReference.source],
   )).rowCount;
 }
 
@@ -122,11 +122,11 @@ export async function startJudgeChat(req: Request, official = false) {
     const { record, request, sandboxAwb } = input.data;
     const s = await judgeStore();
     if (!official) {
-      const current = await judgeContext(req, s);
-      return current?.link.source_ndr === record
-        ? reply({ link: "/chat" }, 200) : reply({ error: "invitation_required" }, 403);
+      const current = await judgeContext(req, s).catch((error) => {
+        if (!(error instanceof Fault && error.code === "auth")) throw error;
+      });
+      if (current?.link.source_ndr === record) return reply({ link: "/chat" }, 200);
     }
-    if (!sandboxAwb) return reply({ error: "shipment_unavailable" }, 404);
     stage = "source";
     const { rows: [source] } = await openDatabase().query(`SELECT h.awb,n.reason,n.brand,n.preferred,
       n.external_id,n.status,c.state,c.owner,c.escalation,
@@ -147,12 +147,12 @@ export async function startJudgeChat(req: Request, official = false) {
       source.state !== "ESCALATED" || source.owner !== "automation" || source.escalation !== "no_reply" ||
       !source.actions.includes("reattempt"))) return reply({ error: "pilot_shipment_unavailable" }, 409);
     const identity = pilot ? `official-pilot:${record}` : `judge-shipment:${record}:${request}` + (sandboxAwb ? ":" + sandboxAwb : "");
-    const external = (pilot ? pilotMarker : officialMarker) + s.digest(identity).slice(0, 32);
+    const external = (pilot ? pilotMarker : official ? officialMarker : "judge-") + s.digest(identity).slice(0, 32);
     const remote = pilot ? await verifyApprovedPilot(s, record, { reason: source.reason, awb: source.awb })
-      : await provisionOfficialShipment(s, { reason: source.reason, awb: sandboxAwb });
-    if (!remote) return reply({ error: "sandbox_contact_suppressed" }, 409);
-    if (remote.brand !== source.brand) return reply({ error: "sandbox_brand_mismatch" }, 409);
-    if (!pilot && (await openDatabase().query(
+      : sandboxAwb ? await provisionOfficialShipment(s, { reason: source.reason, awb: sandboxAwb }) : undefined;
+    if (official && !remote) return reply({ error: "sandbox_contact_suppressed" }, 409);
+    if (remote && remote.brand !== source.brand) return reply({ error: "sandbox_brand_mismatch" }, 409);
+    if (remote && !pilot && (await openDatabase().query(
       "SELECT 1 FROM rescue.shipments WHERE tenant_id=$1 AND awb=$2",
       [process.env.EVALUATION_TENANT_ID, remote.awb],
     )).rowCount) return reply({ error: "historical_shipment" }, 409);
@@ -170,10 +170,10 @@ export async function startJudgeChat(req: Request, official = false) {
         VALUES($1,$2,coalesce($3,'neutral'),coalesce($4,'standard'),coalesce($5,ARRAY[]::text[]),coalesce($6,ARRAY['en']))
         ON CONFLICT DO NOTHING`, [s.tenant, brand, source.tone, source.opening, pilot ? ["reattempt"] : source.actions, source.languages]);
       const shipment = (await db.query(`INSERT INTO rescue.shipments(tenant_id,awb,contact) VALUES($1,$2,$3) RETURNING id`,
-        [s.tenant, remote.awb, remote.contact])).rows[0];
+        [s.tenant, remote?.awb ?? external, remote?.contact ?? s.digest("judge-contact:" + external)])).rows[0];
       return (await db.query(`INSERT INTO rescue.ndrs(tenant_id,shipment_id,external_id,reason,status,brand,preferred)
         VALUES($1,$2,$3,$4,'open',$5,$6) RETURNING id`, [s.tenant, shipment.id, external, source.reason,
-        pilot ? brand : source.brand, remote.preferred ?? source.preferred])).rows[0].id as string;
+        pilot ? brand : source.brand, remote?.preferred ?? source.preferred])).rows[0].id as string;
     });
     stage = "conversation";
     const conversation = await initialize(s, id, now, false);
@@ -207,19 +207,19 @@ export async function runJudgeChat(req: Request) {
     });
     const body = req.method === "POST" ? await read(req.clone()) : null;
     const exchanging = body?.invite !== undefined;
-    if (exchanging ? !(await officialInvitation(s, body)) : !context) return reply({}, 401);
+    if (exchanging ? !(await judgeInvitation(s, body)) : !context) return reply({}, 401);
     if (context?.link.pilot && body && !exchanging &&
       !approvedPilot(context.link.source_ndr, context.link.awb) &&
       body.command !== "stop" && !(typeof body.text === "string" && explicitStop(body.text))) return reply({}, 403);
-    const activeStore = context
+    const activeStore = context?.link.official
       ? await Store.bindJudgeSessions(s.pool, fixtureTransport, process.env.APP_ENCRYPTION_KEY!, officialClient(s, context.link))
       : s;
-    const response = await customer(req, new Agent(activeStore, configured()), process.env.APP_BASE_URL!, false, true);
+    const response = await customer(req, new Agent(activeStore, configured()), process.env.APP_BASE_URL!, !context?.link.official, true);
     if (!response.ok || response.headers.has("set-cookie")) return response;
     if (!context) return reply({}, 401);
     const view = await response.json();
-    view.reference = context.link.awb;
-    view.officialTms = true;
+    view.reference = context.link.official ? context.link.awb : context.link.source_awb;
+    view.officialTms = context.link.official;
     if (view.sandboxCase) view.sandboxCase.reference = view.reference;
     return reply(view);
   } catch {

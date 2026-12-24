@@ -1,5 +1,7 @@
 # Requirement traceability
 
+Submission parity repair restores the existing shipment chat entry for M3 and M5 in the isolated evaluation workspace. M2 and M4 use the official sandbox only under the existing authorization. M6 retains scoped sessions and STOP, and G1 retains the stored evaluation projection. Fresh production verification is tracked in the [test report](test-report.md#submission-parity-repair).
+
 Authorized hosted sandbox sessions use the workstation's brand policy for shipment-specific operations. Official action receipts contribute to action totals separately from simulated resolutions and verified downstream delivery. Production rejected the synthetic contact with a recorded STOP. [Authorized sandbox shipment checks](test-report.md#authorized-sandbox-shipment-parity)
 
 The hosted Official TMS sandbox path is limited to an authorized synthetic shipment and preserves STOP. Simulated and verified resolutions are classified separately from downstream delivery evidence. [Official sandbox and browser verification](test-report.md#hosted-official-sandbox-parity)

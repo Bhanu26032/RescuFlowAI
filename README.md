@@ -23,7 +23,7 @@ Next.js 16 App Router, React 19, TypeScript, PostgreSQL 17, and a standalone Nod
 | `WORKER_POLLING`, `ENABLE_EVAL_API` | Feed scheduling and the two evaluator routes. Both default to disabled. |
 | `RF_RUNTIME`, `OPS_PROXY_SECRET`, `EVALUATION_DATABASE_URL`, `EVALUATION_TENANT_ID` | Managed runtime, trusted staff gateway, and optional tenant-bound evaluation history. |
 
-**Public URL pending deployment.** In incognito, judges use a fresh private customer invitation or the evaluator APIs with their supplied TMS key. Provide temporary, least-privilege Ops access through the configured staff gateway and an approved private channel. [Production Compose](compose.production.yaml) runs separate web and worker services against persistent private TLS PostgreSQL and provides one-off jobs for migrations and staff account setup. [Local Compose](compose.yaml) remains the isolated validation stack. [Deployment and incognito checklist](docs/deployment.md) · [All environment settings](docs/environment.md)
+Open the [live Ops Console](https://rescuflowai.amplify.app/ops). In Shipments, select a record and choose **Open customer chat**. The browser opens the same customer chat interface with a session scoped to that shipment. Judge replies and simulated actions are stored in the isolated evaluation workspace. Official sandbox actions use separate authorization. The machine evaluator routes are disabled on the public judge URL and are available on managed deployments with `ENABLE_EVAL_API=true`. [Production Compose](compose.production.yaml) runs separate web and worker services against persistent private TLS PostgreSQL. [Deployment runbook](docs/deployment.md) · [Environment settings](docs/environment.md)
 
 ## Features and evidence
 
@@ -43,7 +43,7 @@ The latest stored genuine local replay, **24 December 2026 at 00:01 IST**, match
 
 The mandatory interfaces are `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`. They use the shared agent and evaluator-supplied TMS credentials. The full request and response contract is in [requirements](docs/requirements.md).
 
-The hosted application and incognito paths still require verification. The sandbox can accept a booking or an RTO decision without confirming physical delivery or return. Prepaid mode remains distinct from verified payment. See the [submission walkthrough](docs/manual-evaluation.md#submission-walkthrough).
+The sandbox can accept a booking or an RTO decision before physical delivery or return occurs. Prepaid mode and verified payment are tracked separately. See the [submission walkthrough](docs/manual-evaluation.md#submission-walkthrough).
 
 ## AI assistance
 
