@@ -269,7 +269,7 @@ export function Console({
           {data && !locked && (
             <strong>
               {data.publicDemo
-                ? data.shipmentSession?.official ? "Pilot history · Official TMS sandbox session" : "Pilot history · simulated judge chat"
+                ? data.shipmentSession?.official ? "Pilot history · Official TMS sandbox session" : "Pilot history"
                 : data.simulation ? "Simulation" : "Official TMS sandbox"}
             </strong>
           )}

@@ -5,18 +5,21 @@ import { Agent } from "../ai/agent";
 import { configured } from "../ai/provider";
 import { databaseOptions, hostedDemo, runtimeConfig } from "../config/runtime";
 import { customer, permit, read, reply, snapshot } from "../customer/http";
+import { fingerprint } from "../conversations/access";
 import { generate } from "../conversations/invitations";
 import { initialize, lock } from "../conversations/records";
-import { brandPolicy, content, language } from "../conversations/policy";
+import { brandPolicy, content, explicitStop } from "../conversations/policy";
 import { openDatabase, Store, transaction } from "../db/store";
 import { Tms } from "../tms/client";
 import { Fault } from "../tms/schemas";
-import { judgeTransport } from "../tms/synthetic";
 import { filter, listing } from "./queries";
-import { officialClient, officialMarker, officialReference, provisionOfficialShipment } from "./judge-official";
+import { approvedPilot, officialClient, officialMarker, officialReference, provisionOfficialShipment, verifyApprovedPilot } from "./judge-official";
 
 const fixtureKey = "rescueflow-judge-session-fixtures-v1";
-const fixtureTransport = new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, judgeTransport);
+const pilotMarker = officialMarker + "pilot-";
+const fixtureTransport = new Tms(fixtureKey, { reserve: async () => 0, pause: async () => {} }, async () => {
+  throw new Fault("auth");
+});
 let pool: Pool | undefined;
 let bound: Promise<Store> | undefined;
 
@@ -38,7 +41,7 @@ async function judgeStore() {
 const start = z.strictObject({
   request: z.uuid(), record: z.uuid(), sandboxAwb: z.never().optional(),
 });
-const officialStart = start.extend({ sandboxAwb: z.string().regex(officialReference).optional() });
+const officialStart = start.extend({ sandboxAwb: z.string().regex(officialReference) });
 
 async function judgeContext(req: Request, store: Store) {
   const raw = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-rf=([\w-]{43})(?:;|$)/)?.[1];
@@ -47,19 +50,34 @@ async function judgeContext(req: Request, store: Store) {
   const token = agent.service.accounts.sessionToken(raw);
   const id = await agent.service.accounts.scoped(token);
   const { rows: [link] } = await store.pool.query<{
-    source_ndr: string; source_awb: string; awb: string; official: boolean;
+    source_ndr: string; source_awb: string; awb: string; official: boolean; pilot: boolean;
     actions: z.infer<typeof brandPolicy>["actions"];
   }>(
     `SELECT j.source_ndr,j.source_awb,h.awb,starts_with(n.external_id,$3) official,
+       starts_with(n.external_id,$4) pilot,
        CASE WHEN b.active THEN b.actions ELSE ARRAY[]::text[] END actions
      FROM rescue.judge_shipment_sessions j
      JOIN rescue.conversations c ON (c.tenant_id,c.id)=(j.tenant_id,j.conversation_id)
      JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
      JOIN rescue.shipments h ON (h.tenant_id,h.id)=(c.tenant_id,c.shipment_id)
      JOIN rescue.brands b ON (b.tenant_id,b.id)=(c.tenant_id,c.brand_id)
-     WHERE j.tenant_id=$1 AND j.conversation_id=$2`, [store.tenant, id, officialMarker]);
+     WHERE j.tenant_id=$1 AND j.conversation_id=$2`, [store.tenant, id, officialMarker, pilotMarker]);
   if (link?.official && !officialReference.test(link.awb)) throw new Fault("invalid");
-  if (link) return { id, token, agent, link };
+  if (link?.official) return { id, token, agent, link };
+}
+
+async function officialInvitation(store: Store, body: unknown) {
+  const input = z.strictObject({ invite: z.string().regex(/^[\w-]{43}$/) }).safeParse(body);
+  if (!input.success) return false;
+  return !!(await store.pool.query(
+    `SELECT 1 FROM rescue.customer_tokens t
+     JOIN rescue.judge_shipment_sessions j ON (j.tenant_id,j.conversation_id)=(t.tenant_id,t.conversation_id)
+     JOIN rescue.conversations c ON (c.tenant_id,c.id)=(j.tenant_id,j.conversation_id)
+     JOIN rescue.ndrs n ON (n.tenant_id,n.id)=(c.tenant_id,c.ndr_id)
+     WHERE t.tenant_id=$1 AND t.digest=$2 AND t.revoked_at IS NULL
+       AND t.expires>clock_timestamp() AND starts_with(n.external_id,$3)`,
+    [store.tenant, fingerprint(input.data.invite), officialMarker],
+  )).rowCount;
 }
 
 export async function judgeShipmentUpdate(request: Request) {
@@ -102,38 +120,43 @@ export async function startJudgeChat(req: Request, official = false) {
     const input = (official ? officialStart : start).safeParse(await read(req));
     if (!input.success) return reply({ error: "invalid" }, 400);
     const { record, request, sandboxAwb } = input.data;
+    const s = await judgeStore();
+    if (!official) {
+      const current = await judgeContext(req, s);
+      return current?.link.source_ndr === record
+        ? reply({ link: "/chat" }, 200) : reply({ error: "invitation_required" }, 403);
+    }
+    if (!sandboxAwb) return reply({ error: "shipment_unavailable" }, 404);
     stage = "source";
     const { rows: [source] } = await openDatabase().query(`SELECT h.awb,n.reason,n.brand,n.preferred,
+      n.external_id,n.status,c.state,c.owner,c.escalation,
       b.tone,b.opening,b.actions,b.languages,b.active FROM rescue.ndrs n
       JOIN rescue.shipments h ON (h.tenant_id,h.id)=(n.tenant_id,n.shipment_id)
       LEFT JOIN rescue.brands b ON b.tenant_id=n.tenant_id AND b.name=n.brand
+      LEFT JOIN rescue.conversations c ON (c.tenant_id,c.ndr_id)=(n.tenant_id,n.id)
       WHERE n.tenant_id=$1 AND n.id=$2 AND h.awb ~ '^DLV[A-Z0-9]{6,24}$'
         AND n.external_id IN ('pilot-'||h.awb,'check-'||h.awb)`, [process.env.EVALUATION_TENANT_ID, record]);
     if (!source || source.active === false || (official && (!source.brand || !source.actions?.length)))
       return reply({ error: "shipment_unavailable" }, 404);
     stage = "scope";
-    const s = await judgeStore();
-    const current = await judgeContext(req, s).catch((error) => {
-      if (error instanceof Fault && error.code === "auth") return;
-      throw error;
-    });
-    if (!official && current?.link.source_ndr === record) return reply({ link: "/chat" }, 200);
     stage = "limit";
     await permit(s, "judge-start", 30);
-    const identity = `judge-shipment:${record}:${request}` + (sandboxAwb ? ":" + sandboxAwb : "");
-    const external = (official ? officialMarker : "judge-") + s.digest(identity).slice(0, 32);
-    const remote = official ? await provisionOfficialShipment(s, request, {
-      reason: source.reason, language: language.catch("en").parse(source.preferred), awb: sandboxAwb,
-    }) : undefined;
-    if (official && !remote) return reply({ error: "sandbox_contact_suppressed" }, 409);
-    if (remote && remote.brand !== source.brand) return reply({ error: "sandbox_brand_mismatch" }, 409);
-    const awb = remote?.awb ?? external;
-    if (remote && (await openDatabase().query(
+    const pilot = sandboxAwb === source.awb && approvedPilot(record, source.awb);
+    if (sandboxAwb === source.awb && !pilot) return reply({ error: "historical_shipment" }, 409);
+    if (pilot && (source.external_id !== "pilot-" + source.awb || source.status !== "open" ||
+      source.state !== "ESCALATED" || source.owner !== "automation" || source.escalation !== "no_reply" ||
+      !source.actions.includes("reattempt"))) return reply({ error: "pilot_shipment_unavailable" }, 409);
+    const identity = pilot ? `official-pilot:${record}` : `judge-shipment:${record}:${request}` + (sandboxAwb ? ":" + sandboxAwb : "");
+    const external = (pilot ? pilotMarker : officialMarker) + s.digest(identity).slice(0, 32);
+    const remote = pilot ? await verifyApprovedPilot(s, record, { reason: source.reason, awb: source.awb })
+      : await provisionOfficialShipment(s, { reason: source.reason, awb: sandboxAwb });
+    if (!remote) return reply({ error: "sandbox_contact_suppressed" }, 409);
+    if (remote.brand !== source.brand) return reply({ error: "sandbox_brand_mismatch" }, 409);
+    if (!pilot && (await openDatabase().query(
       "SELECT 1 FROM rescue.shipments WHERE tenant_id=$1 AND awb=$2",
-      [process.env.EVALUATION_TENANT_ID, awb],
+      [process.env.EVALUATION_TENANT_ID, remote.awb],
     )).rowCount) return reply({ error: "historical_shipment" }, 409);
-    const contact = remote?.contact ?? s.digest("judge-contact:" + awb);
-    const brand = source.brand ?? "Default";
+    const brand = pilot ? source.brand + " sandbox verification" : source.brand ?? "Default";
     const now = new Date();
     stage = "shipment";
     const id = await transaction(s.pool, async (db) => {
@@ -145,12 +168,12 @@ export async function startJudgeChat(req: Request, official = false) {
       if (count.rows[0].total >= 100) throw new Fault("throttled");
       await db.query(`INSERT INTO rescue.brands(tenant_id,name,tone,opening,actions,languages)
         VALUES($1,$2,coalesce($3,'neutral'),coalesce($4,'standard'),coalesce($5,ARRAY[]::text[]),coalesce($6,ARRAY['en']))
-        ON CONFLICT DO NOTHING`, [s.tenant, brand, source.tone, source.opening, source.actions, source.languages]);
+        ON CONFLICT DO NOTHING`, [s.tenant, brand, source.tone, source.opening, pilot ? ["reattempt"] : source.actions, source.languages]);
       const shipment = (await db.query(`INSERT INTO rescue.shipments(tenant_id,awb,contact) VALUES($1,$2,$3) RETURNING id`,
-        [s.tenant, awb, contact])).rows[0];
+        [s.tenant, remote.awb, remote.contact])).rows[0];
       return (await db.query(`INSERT INTO rescue.ndrs(tenant_id,shipment_id,external_id,reason,status,brand,preferred)
         VALUES($1,$2,$3,$4,'open',$5,$6) RETURNING id`, [s.tenant, shipment.id, external, source.reason,
-        source.brand, remote?.preferred ?? source.preferred])).rows[0].id as string;
+        pilot ? brand : source.brand, remote.preferred ?? source.preferred])).rows[0].id as string;
     });
     stage = "conversation";
     const conversation = await initialize(s, id, now, false);
@@ -182,16 +205,21 @@ export async function runJudgeChat(req: Request) {
       if (error instanceof Fault && error.code === "auth") return;
       throw error;
     });
-    const official = !!context?.link.official;
-    const activeStore = context?.link.official
+    const body = req.method === "POST" ? await read(req.clone()) : null;
+    const exchanging = body?.invite !== undefined;
+    if (exchanging ? !(await officialInvitation(s, body)) : !context) return reply({}, 401);
+    if (context?.link.pilot && body && !exchanging &&
+      !approvedPilot(context.link.source_ndr, context.link.awb) &&
+      body.command !== "stop" && !(typeof body.text === "string" && explicitStop(body.text))) return reply({}, 403);
+    const activeStore = context
       ? await Store.bindJudgeSessions(s.pool, fixtureTransport, process.env.APP_ENCRYPTION_KEY!, officialClient(s, context.link))
       : s;
-    const response = await customer(req, new Agent(activeStore, configured()), process.env.APP_BASE_URL!, !official, true);
+    const response = await customer(req, new Agent(activeStore, configured()), process.env.APP_BASE_URL!, false, true);
     if (!response.ok || response.headers.has("set-cookie")) return response;
     if (!context) return reply({}, 401);
     const view = await response.json();
-    view.reference = official ? context.link.awb : context.link.source_awb;
-    view.officialTms = official;
+    view.reference = context.link.awb;
+    view.officialTms = true;
     if (view.sandboxCase) view.sandboxCase.reference = view.reference;
     return reply(view);
   } catch {
@@ -212,9 +240,10 @@ export async function judgeHandoff(req: Request) {
     const raw = req.headers.get("cookie")?.match(/(?:^|;\s*)__Host-rf=([\w-]{43})(?:;|$)/)?.[1];
     if (!raw) return reply({}, 401);
     const s = await judgeStore();
-    const service = new Agent(s, configured()).service;
-    const customer = service.accounts.sessionToken(raw);
-    const id = await service.accounts.scoped(customer);
+    const context = await judgeContext(req, s);
+    if (!context) return reply({}, 401);
+    const service = context.agent.service;
+    const { id, token: customer } = context;
     if (input.data.thread !== s.digest("chat:" + id)) return reply({}, 403);
     await permit(s, "judge-operator:" + s.digest(id), 20);
     const allowed = await transaction(s.pool, async (db) => {

@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { tmsOrigin } from "../../src/lib/config/schema";
 import type { Store } from "../../src/lib/db/store";
-import { officialTransport, provisionOfficialShipment } from "../../src/lib/ops/judge-official";
+import { officialTransport, provisionOfficialShipment, verifyApprovedPilot } from "../../src/lib/ops/judge-official";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => {
@@ -23,7 +23,7 @@ it("limits official traffic to the scoped shipment and approved actions", async 
   expect(send.mock.calls.every(([, options]) => options?.redirect === "error")).toBe(true);
 });
 
-it("withholds an official invitation when the new NDR shares a stopped contact", async () => {
+it("withholds an official invitation when the shipment shares a stopped contact", async () => {
   const secret = randomUUID();
   const phone = "9" + "0".repeat(9);
   vi.stubEnv("APP_ENCRYPTION_KEY", secret);
@@ -31,17 +31,17 @@ it("withholds an official invitation when the new NDR shares a stopped contact",
   vi.stubEnv("JUDGE_OFFICIAL_STOP_DIGESTS", createHmac("sha256", secret).update("official-stop:" + phone).digest("hex"));
   const fakeNdr = {
     awb: "DLVTEST123", ndr_id: "ndr", reason_code: "CUSTOMER_NOT_REACHABLE", customer: { phone },
+    attempted_at: new Date(Date.now() - 1000).toISOString(),
   };
   const send = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json(fakeNdr))
     .mockResolvedValueOnce(Response.json({ data: [fakeNdr], next_page: null }))
     .mockResolvedValueOnce(Response.json({ awb: fakeNdr.awb, opted_out: false }));
   vi.stubGlobal("fetch", send);
   const store = { pool: { query: vi.fn().mockResolvedValue({ rows: [{ hits: 1 }] }) }, digest: vi.fn() } as unknown as Store;
-  await expect(provisionOfficialShipment(store, randomUUID(), { reason: "CUSTOMER_NOT_REACHABLE", language: "en" })).resolves.toBeUndefined();
+  await expect(provisionOfficialShipment(store, { reason: "CUSTOMER_NOT_REACHABLE", awb: fakeNdr.awb })).resolves.toBeUndefined();
   expect(store.digest).not.toHaveBeenCalled();
   expect(send.mock.calls.filter(([, options]) => options?.method === "POST").map(([url]) => new URL(String(url)).pathname))
-    .toEqual(["/v1/sandbox/ndr"]);
+    .toEqual([]);
 });
 
 it("uses the organizer-provided fresh shipment and its permitted serviceability and action routes", async () => {
@@ -57,8 +57,8 @@ it("uses the organizer-provided fresh shipment and its permitted serviceability 
     .mockResolvedValueOnce(Response.json({ awb: fakeNdr.awb, opted_out: false }));
   vi.stubGlobal("fetch", send);
   const store = { pool: { query: vi.fn().mockResolvedValue({ rows: [{ hits: 1 }] }) }, digest: vi.fn(() => "digest") } as unknown as Store;
-  await expect(provisionOfficialShipment(store, randomUUID(), {
-    awb: fakeNdr.awb, reason: "ADDRESS_ISSUE", language: "en",
+  await expect(provisionOfficialShipment(store, {
+    awb: fakeNdr.awb, reason: "ADDRESS_ISSUE",
   })).resolves.toEqual({ awb: fakeNdr.awb, brand: "Plum", contact: "digest", preferred: "hi" });
   expect(send.mock.calls.every(([, options]) => options?.method === "GET")).toBe(true);
 
@@ -66,4 +66,18 @@ it("uses the organizer-provided fresh shipment and its permitted serviceability 
   await expect(transport(tmsOrigin + "/v1/pincodes/110001", { method: "GET" })).resolves.toBeDefined();
   await expect(transport(tmsOrigin + "/v1/shipments/" + fakeNdr.awb + "/address", { method: "POST" })).resolves.toBeDefined();
   await expect(transport(tmsOrigin + "/v1/shipments/" + fakeNdr.awb + "/reattempt", { method: "POST" })).rejects.toThrow("auth");
+});
+
+it("requires an expiring record and AWB match before looking up an approved pilot shipment", async () => {
+  const record = randomUUID();
+  const awb = "DLVTEST123";
+  vi.stubEnv("JUDGE_OFFICIAL_PILOT", record + ":" + awb);
+  vi.stubEnv("JUDGE_OFFICIAL_PILOT_UNTIL", new Date(Date.now() - 1000).toISOString());
+  const store = {} as Store;
+  const send = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", send);
+  await expect(verifyApprovedPilot(store, record, { awb, reason: "CUSTOMER_NOT_REACHABLE" })).rejects.toThrow("auth");
+  vi.stubEnv("JUDGE_OFFICIAL_PILOT_UNTIL", new Date(Date.now() + 60000).toISOString());
+  await expect(verifyApprovedPilot(store, record, { awb: "DLVOTHER123", reason: "CUSTOMER_NOT_REACHABLE" })).rejects.toThrow("auth");
+  expect(send).not.toHaveBeenCalled();
 });

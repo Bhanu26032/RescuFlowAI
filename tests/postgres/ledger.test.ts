@@ -389,12 +389,18 @@ it("resumes a failed page, then suppresses the same contact across shipments", a
   );
   await store.poll("open");
   expect(pages).toEqual([1, 2, 2]);
+  await transaction(pool, (db) => store.save(db, {
+    ...item, awb: "unrelated", ndr_id: "event-3", customer: { phone: "9000000001" },
+  }, "open"));
+  const anotherTenant = await fixture();
   expect(await store.suppressed("other")).toBe(false);
   await new Executor(store).submit(item.awb, randomUUID(), {
     kind: "opt-out",
     body: {},
   });
   expect(await store.suppressed("other")).toBe(true);
+  expect(await store.suppressed("unrelated")).toBe(false);
+  expect(await anotherTenant.store.suppressed(item.awb)).toBe(false);
 });
 it("persists suppression through an outage and reconnect", async () => {
   const f = await fixture();

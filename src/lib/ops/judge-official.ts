@@ -1,7 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { tmsOrigin } from "../config/schema";
-import type { language } from "../conversations/policy";
 import { permit } from "../customer/http";
 import type { Store } from "../db/store";
 import { Tms } from "../tms/client";
@@ -10,6 +9,11 @@ import type { z } from "zod";
 
 export const officialReference = /^DLV[A-Z0-9]{6,24}$/;
 export const officialMarker = "judge-official-";
+
+export function approvedPilot(record: string, awb: string) {
+  return process.env.JUDGE_OFFICIAL_PILOT === record + ":" + awb &&
+    officialReference.test(awb) && Date.parse(process.env.JUDGE_OFFICIAL_PILOT_UNTIL ?? "") > Date.now();
+}
 
 function configuration() {
   const key = process.env.JUDGE_OFFICIAL_TMS_KEY;
@@ -21,7 +25,7 @@ function configuration() {
 }
 
 type OfficialAction = Exclude<Action["kind"], "opt-out">;
-type Scenario = { reason: z.infer<typeof reason>; language: z.infer<typeof language>; awb?: string };
+type Scenario = { reason: z.infer<typeof reason>; awb: string };
 
 export function officialTransport(awb: string, actions: readonly OfficialAction[], send: typeof fetch = fetch): typeof fetch {
   if (!officialReference.test(awb)) throw new Fault("invalid");
@@ -51,27 +55,41 @@ export function officialClient(store: Store, scope?: { awb: string; actions: Off
   }, scope ? officialTransport(scope.awb, scope.actions) : undefined);
 }
 
-export async function provisionOfficialShipment(store: Store, request: string, scenario: Scenario) {
+export async function verifyApprovedPilot(store: Store, record: string, { awb, reason }: Scenario) {
+  if (!approvedPilot(record, awb)) throw new Fault("auth");
   const { secret, stopped } = configuration();
   const client = officialClient(store);
-  const created = scenario.awb ? undefined : await client.createSynthetic({
-    reason_code: scenario.reason, language: scenario.language,
-    customer_name: "RescueFlow Test " + request.slice(0, 12),
-  }, request);
-  const awb = scenario.awb ?? created?.awb;
-  if (!awb || !officialReference.test(awb)) throw new Fault("response");
+  const rows = await client.lookup(awb, undefined, true);
+  const [item] = rows;
+  const phone = item?.customer?.phone.slice(-10);
+  if (rows.length !== 1 || !phone || !item.brand || item.reason_code !== reason)
+    throw new Fault("response");
+  const digest = createHmac("sha256", secret).update("official-stop:" + phone).digest("hex");
+  const shipment = await client.shipment(awb);
+  if (stopped.includes(digest) || shipment.opted_out === true) return;
+  if (shipment.opted_out !== false || shipment.status !== "NDR" || !shipment.timeline?.length ||
+    shipment.timeline.some((event) => !("event" in event) || event.event !== "DELIVERY_FAILED"))
+    throw new Fault("response");
+  return { awb, brand: item.brand, contact: store.digest("phone:" + phone),
+    preferred: item.customer?.preferred_language };
+}
+
+export async function provisionOfficialShipment(store: Store, { awb, reason }: Scenario) {
+  const { secret, stopped } = configuration();
+  const client = officialClient(store);
+  if (!officialReference.test(awb)) throw new Fault("invalid");
   const rows = await client.lookup(awb, undefined, true);
   const [fresh] = rows;
   const phone = fresh?.customer?.phone.slice(-10);
-  if (rows.length !== 1 || !phone || (created && fresh.ndr_id !== created.ndr_id) || fresh.reason_code !== scenario.reason)
+  if (rows.length !== 1 || !phone || fresh.reason_code !== reason)
     throw new Fault("response");
   const age = Date.now() - Date.parse(fresh.attempted_at ?? "");
-  if (scenario.awb && !(age >= 0 && age < 86400000)) throw new Fault("invalid");
+  if (!(age >= 0 && age < 86400000)) throw new Fault("invalid");
   const digest = createHmac("sha256", secret).update("official-stop:" + phone).digest("hex");
   const shipment = await client.shipment(awb);
   if (stopped.includes(digest) || shipment.opted_out === true) return;
   if (shipment.opted_out !== false) throw new Fault("response");
   if (!fresh.brand) throw new Fault("invalid");
   return { awb, brand: fresh.brand, contact: store.digest("phone:" + phone),
-    preferred: fresh.customer?.preferred_language ?? scenario.language };
+    preferred: fresh.customer?.preferred_language };
 }
