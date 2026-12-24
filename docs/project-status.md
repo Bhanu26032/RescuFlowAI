@@ -1,3 +1,13 @@
+## Interactive Amplify Basic release
+
+- [x] Restore 2,000 pilot records and a separate six-record sandbox-check cohort with original authorized sandbox references, exact stored timestamps, states, and recorded outcome metadata.
+- [x] Keep original transcripts, customer details, and access credentials out of the historical projection.
+- [x] Deploy login-free judge chat, scoped operator takeover, reply and release using the existing RescueFlow services in the same AWS environment.
+- [x] Verify all seven live Ops sections, the original shipment lookup, the AI reattempt and operational update, and the human handoff in a fresh browser.
+- [x] Verify that public users cannot modify historical records or read another judge's conversation.
+
+Amplify deployment `dki08ela6u` serves revision `f818695`. Start an isolated customer chat at `/chat/demo`. The runbook and test report describe the sandbox boundaries.
+
 ## Live Amplify Basic judge release
 
 - [x] Deploy the shared application on the original Amplify Basic URL using the authenticated private-database bridge.

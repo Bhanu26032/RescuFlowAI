@@ -1,5 +1,7 @@
 # Requirement traceability
 
+The interactive Amplify Basic release verified the original authorized sandbox references and operational history on the full seven-section Ops interface. Judge chat exercised real application AI, consent, a simulated reattempt, and scoped human handoff using the shared services. The judge session database lives on the existing RDS instance and leaves pilot and evaluation metrics untouched. [Interactive browser evidence](test-report.md)
+
 The Basic-compatible production deployment passed unauthenticated browser verification across all seven Ops sections. M5 verified the 2,000-record pilot cohort, filtering, case detail, chart and worker health. G1 verified all 27 historical summaries and seven genuine 300-sample runs through the public reporting boundary. The machine evaluator contract remains separate and is disabled on the public judge deployment. [Live verification](test-report.md)
 
 The judge pilot projection rekeys the 2,000 original records and preserves brand, reason and language grouping without publishing identifiers or free text. Local PostgreSQL tests exercise anonymous read-only access on all seven existing Ops views. All 27 evaluation summaries matched the original 300-sample file digest. [Test evidence](test-report.md)

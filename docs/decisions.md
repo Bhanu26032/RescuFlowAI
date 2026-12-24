@@ -1,5 +1,9 @@
 # Foundation decisions
 
+## Scoped judge interaction
+
+Use the existing Lambda, API Gateway, Amplify Basic site, worker, and RDS instance. Restore the approved sandbox history from an allowlist of operational fields and keep the six recorded checks separate from the pilot cohort. The previous cloud seed is retained privately for rollback. Give public chat a separate logical database and writer login. Use the customer session to authorize both conversation reads and scoped demo operator actions. The chat transport accepts only newly allocated judge shipment references, and simulation receipts stay labeled as such.
+
 ## Amplify database migration
 
 Preserve the two PostgreSQL databases and separate the public synthetic demo and reporting projection from the private archive. The Amplify-managed database relay signs in as its database owner. A direct deployment using that connector would change the current role separation and the two-database connection contract. Private Amazon RDS PostgreSQL preserves those boundaries and uses a VPC connector for the hosted web application.

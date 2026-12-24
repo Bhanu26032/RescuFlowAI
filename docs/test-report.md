@@ -1,3 +1,11 @@
+## Interactive production verification
+
+Deployment `dki08ela6u` on `f818695` returned HTTP 200 for all seven public screens and their browser API requests. The migration checked every authorized sandbox reference, attempted timestamp, conversation state and resolution timestamp. The dashboard matched the workstation’s 2,000 pilot records, 2,000 unique pilot shipments, five contacted and five resolved. Shipments found `DLV58DE101962` and the separate sandbox filter returned six recorded checks. Evaluation retained all 27 completed summaries with 20 controlled and seven genuine classifications, including the 300-sample provenance.
+
+A new Edge context entered the live judge flow at `/chat/demo` and exchanged the existing single-use invitation. The AI proposed a reattempt. The customer's confirmation resolved the sandbox case, and its operational timeline showed the accepted simulated action. A second independent browser context requested human assistance, took over as the demo operator, sent a reply, and returned control to automation. A request carrying the other session's scope was rejected. Public historical mutation requests remained denied, and pilot metrics were unchanged after both chat sessions. The local readiness endpoint on port 3215 returned HTTP 200.
+
+The original 300 samples and authorized case-level evaluation output are preserved privately. The running judge chat uses the embedded classifier and simulated shipment execution. The historical display contains approved operational metadata with customer content omitted.
+
 ## Live Amplify Basic verification
 
 Amplify Gen 3 reported deployment `zcmxhi3ojg` successful and active for Git revision `c4bb734`. A fresh Microsoft Edge browser context received HTTP 200 from the page and the browser's Ops API on Overview, Shipments, Inbox, Brands, Analytics, System health, and Evaluation. It had no RescueFlow operator or customer authentication cookie. Readiness verified PostgreSQL migrations, embedded AI, and a current simulated-transport worker heartbeat.
