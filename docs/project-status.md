@@ -3,7 +3,9 @@
 - [x] Compare local Docker, Amplify and Vercel runtime readiness and identify the active Amplify commit.
 - [x] Restore the existing direct customer-chat entry for the authorized evaluation workspace and reduce idle hosted Ops refreshes.
 - [x] Verify the production build, targeted safety tests and a read-only official shipment check.
-- [ ] Confirm the repaired deployment and the isolated workflow in a fresh browser.
+- [x] Confirm the repaired deployment and the isolated workflow in a fresh browser.
+
+Amplify deployment `klz58r1iyl` verified application revision `19cc614`. The public Ops and isolated chat workflow passed. Historical transcript access and staff changes remain restricted. Vercel returned `403 origin_denied` for its own browser origin and `503` from readiness. The public Amplify machine evaluator returned `404` under its existing gate. [Submission verification](test-report.md#submission-parity-repair)
 
 ## Interactive Amplify Basic release
 
