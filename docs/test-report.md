@@ -1,3 +1,9 @@
+## Authorized sandbox shipment parity
+
+Amplify deployment `yz4swsvgxc` serves commit `cfaa7b1`. The private route authenticated to the official sandbox, checked the fresh synthetic shipment, and returned HTTP 409 before issuing an invitation because the contact matched a prior STOP. There is no public provisioning route. The build, 220 unit and integration tests, and 129 isolated PostgreSQL tests passed. The PostgreSQL tests covered official action counts using controlled test inputs and kept delivery outcomes unchanged.
+
+A fresh Edge session completed a simulated reattempt on the public URL. The stored case showed a simulated resolution, Overview and Analytics moved Contacted and Resolved from five to six for that session, and verified and downstream counts stayed unchanged. All seven Ops endpoints responded successfully. The anonymous cohort still had 2,000 NDRs and 2,000 shipments, and Evaluation retained 27 runs with seven genuine completions. The official action and public cutover remain pending an eligible synthetic shipment.
+
 ## Hosted official sandbox parity
 
 Amplify deployment `kil4icpvia` serves commit `5154938`. Native readiness returned HTTP 200, and the native configuration points to the official sandbox with feed polling disabled. The private production Lambda reached and authenticated to the same official sandbox. A fresh synthetic NDR received the previously opted-out contact, so private provisioning returned HTTP 409 before issuing an invitation. There is no public provisioning route. An official shipment action remains unverified.

@@ -1,7 +1,7 @@
 ## Interactive Amplify Basic release
 
 - [x] Deploy private official sandbox transport and verify that a previously opted-out contact cannot receive an invitation.
-- [ ] Complete an official reattempt once the sandbox supplies a fresh unsuppressed synthetic contact.
+- [ ] Complete a public-URL official transaction after an organizer supplies a fresh unsuppressed synthetic shipment. The private invitation can accept its AWB.
 
 - [x] Verify that scoped replies and simulated resolutions update production KPIs and clear stale review flags without recounting pilot shipments.
 

@@ -2,6 +2,8 @@
 
 ## Scoped judge interaction
 
+Authorized official tests use the same brand policy, action validation and operation services as the workstation. A private invitation can use a fresh, organizer-approved sandbox AWB when the generator reuses a stopped contact. An official action receipt contributes to the corresponding Ops action counts. The source shipment's archived delivery evidence stays tied to its original action.
+
 Use the existing Lambda for authorized official sandbox reattempts. The private invocation creates a sandbox NDR and enforces STOP before issuing a customer invitation. Persist the transport identity with the scoped NDR so Shipments and analytics can distinguish official receipts from simulations. Keep downstream outcome proof separate.
 
 Apply scoped progress to the selected source record in the existing Ops cohort query so row filters, attention flags and aggregate KPIs agree. Keep downstream evidence and historical timing inputs independent of judge activity. Label simulated resolutions in Shipments and Analytics.

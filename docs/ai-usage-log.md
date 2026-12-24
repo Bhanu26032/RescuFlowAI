@@ -1,5 +1,7 @@
 # AI development record
 
+Codex enabled the shared brand action policy for private hosted invitations, added support for organizer-approved synthetic shipments, and verified the official STOP guard and public simulated workflow on Amplify. No official shipment action was completed.
+
 Codex compared the native official and hosted simulated TMS configuration, added a private hosted official sandbox path, and verified that it stopped at the known contact suppression boundary. Production browser checks exercised the simulated customer workflow and its persisted KPI updates.
 
 Codex synchronized the hosted KPI query with scoped chat progress and verified the change with isolated PostgreSQL tests and a live simulated reattempt in Edge.

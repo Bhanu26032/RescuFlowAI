@@ -1,5 +1,7 @@
 # Requirement traceability
 
+Authorized hosted sandbox sessions use the workstation's brand policy for shipment-specific operations. Official action receipts contribute to action totals separately from simulated resolutions and verified downstream delivery. Production rejected the synthetic contact with a recorded STOP. [Authorized sandbox shipment checks](test-report.md#authorized-sandbox-shipment-parity)
+
 The hosted Official TMS sandbox path is limited to an authorized synthetic shipment and preserves STOP. Simulated and verified resolutions are classified separately from downstream delivery evidence. [Official sandbox and browser verification](test-report.md#hosted-official-sandbox-parity)
 
 Production Shipments, Overview and Analytics use the same scoped progress for live KPIs and attention flags. Counts are distinct by the original shipment, and delivery evidence remains independent of simulated actions. [Live KPI verification](test-report.md#live-kpi-synchronization)
