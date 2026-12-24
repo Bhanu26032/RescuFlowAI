@@ -1,5 +1,7 @@
 # Requirement traceability
 
+The hosted Official TMS sandbox path is limited to an authorized synthetic shipment and preserves STOP. Simulated and verified resolutions are classified separately from downstream delivery evidence. [Official sandbox and browser verification](test-report.md#hosted-official-sandbox-parity)
+
 Production Shipments, Overview and Analytics use the same scoped progress for live KPIs and attention flags. Counts are distinct by the original shipment, and delivery evidence remains independent of simulated actions. [Live KPI verification](test-report.md#live-kpi-synchronization)
 
 The shipment-specific release verified a direct customer tab from an approved source shipment, AI consent handling, simulated execution and persisted same-shipment Ops updates. Judge activity appears separately from the historical 2,000-shipment cohort. All seven public sections returned successful browser API requests and the 27 recorded evaluation summaries retained their classifications. [Shipment-specific production verification](test-report.md#shipment-specific-chat-in-production)

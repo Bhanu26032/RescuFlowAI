@@ -2,6 +2,8 @@
 
 ## Scoped judge interaction
 
+Use the existing Lambda for authorized official sandbox reattempts. The private invocation creates a sandbox NDR and enforces STOP before issuing a customer invitation. Persist the transport identity with the scoped NDR so Shipments and analytics can distinguish official receipts from simulations. Keep downstream outcome proof separate.
+
 Apply scoped progress to the selected source record in the existing Ops cohort query so row filters, attention flags and aggregate KPIs agree. Keep downstream evidence and historical timing inputs independent of judge activity. Label simulated resolutions in Shipments and Analytics.
 
 Open the shipment's existing customer workflow directly from Ops. Store each judge's operational changes in a session tenant within the hosted operational database, linked to the selected source shipment. Row-level security enforces the tenant boundary. The originating browser's customer session supplies the case and activity displayed in Ops. The pilot and evaluation cohorts use their original records for reporting.

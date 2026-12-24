@@ -1,5 +1,8 @@
 ## Interactive Amplify Basic release
 
+- [x] Deploy private official sandbox transport and verify that a previously opted-out contact cannot receive an invitation.
+- [ ] Complete an official reattempt once the sandbox supplies a fresh unsuppressed synthetic contact.
+
 - [x] Verify that scoped replies and simulated resolutions update production KPIs and clear stale review flags without recounting pilot shipments.
 
 - [x] Restore 2,000 pilot records and a separate six-record sandbox-check cohort with original authorized sandbox references, exact stored timestamps, states, and recorded outcome metadata.

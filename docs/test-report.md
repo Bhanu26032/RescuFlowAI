@@ -1,3 +1,9 @@
+## Hosted official sandbox parity
+
+Amplify deployment `kil4icpvia` serves commit `5154938`. Native readiness returned HTTP 200, and the native configuration points to the official sandbox with feed polling disabled. The private production Lambda reached and authenticated to the same official sandbox. A fresh synthetic NDR received the previously opted-out contact, so private provisioning returned HTTP 409 before issuing an invitation. There is no public provisioning route. An official shipment action remains unverified.
+
+On the public URL, a fresh Edge session completed the simulated reattempt on `DLV58DE101956`. A subsequent database-backed read returned a resolved shipment with `resolution=Simulated` and no attention flag. Overview and Analytics agreed on six contacted and six resolved, up from five each, with one simulated resolution and no increase in verified or downstream delivery counts. The anonymous view retained all 2,000 pilot NDRs and 2,000 unique shipments. The build, 219 automated tests, and 129 isolated PostgreSQL tests passed.
+
 ## Live KPI synchronization
 
 On Amplify deployment `csj5e5hlju` (`96c52a4`), a fresh Edge session replied and confirmed a simulated reattempt for `DLV58DE101956`. Contacted rose from five to six on reply, resolved rose from five to six on confirmation, and silence awaiting review fell from 1,994 to 1,993. Shipments cleared the case's priority flag. Overview and Analytics agreed across repeated reads. Both kept 2,000 NDRs and 2,000 unique shipments, and downstream delivery metrics and the independent anonymous view stayed unchanged. The production build, 217 automated tests, and 129 isolated PostgreSQL tests passed.

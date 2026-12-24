@@ -1,5 +1,7 @@
 # AI development record
 
+Codex compared the native official and hosted simulated TMS configuration, added a private hosted official sandbox path, and verified that it stopped at the known contact suppression boundary. Production browser checks exercised the simulated customer workflow and its persisted KPI updates.
+
 Codex synchronized the hosted KPI query with scoped chat progress and verified the change with isolated PostgreSQL tests and a live simulated reattempt in Edge.
 
 Codex replaced the hosted scenario launcher with the shipment-specific invitation flow, applied tenant-level PostgreSQL isolation to the existing operational database, and reused the existing AI and operational action handlers. A fresh browser exercised the new tab, AI delivery proposal, confirmation, and Ops updates after closing chat. The observed reattempt used simulated TMS.

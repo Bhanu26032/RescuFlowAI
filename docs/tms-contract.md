@@ -28,6 +28,10 @@ Creation of a synthetic NDR, shipment mutations and webhook registration were ou
 
 ## Implementation summary
 
+### Hosted official sandbox preflight
+
+The native runtime uses the official origin and the existing sandbox credential. The hosted private Lambda successfully authenticated to that same sandbox and verified a fresh synthetic NDR. The sandbox assigned the contact used by the prior STOP check, so the private invocation returned HTTP 409 before creating a hosted conversation or sending a shipment action. An official completion requires a fresh synthetic contact that passes suppression checks. Public judges use the simulated path.
+
 The participant’s updated sandbox URL is https://d2fx6o52qv8n2b.cloudfront.net with docs at /. Use Bearer authentication after POST /v1/sandbox/tenants with `{"name":"rescueflow-ai"}`. Keep keys server-side. Prefix the following paths with /v1.
 
 | Method and path | Input |
