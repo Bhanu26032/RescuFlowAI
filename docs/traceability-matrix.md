@@ -1,5 +1,7 @@
 # Requirement traceability
 
+The Basic-compatible production deployment passed unauthenticated browser verification across all seven Ops sections. M5 verified the 2,000-record pilot cohort, filtering, case detail, chart and worker health. G1 verified all 27 historical summaries and seven genuine 300-sample runs through the public reporting boundary. The machine evaluator contract remains separate and is disabled on the public judge deployment. [Live verification](test-report.md)
+
 The judge pilot projection rekeys the 2,000 original records and preserves brand, reason and language grouping without publishing identifiers or free text. Local PostgreSQL tests exercise anonymous read-only access on all seven existing Ops views. All 27 evaluation summaries matched the original 300-sample file digest. [Test evidence](test-report.md)
 
 Private RDS migration subsequently matched the 2,000 pilot rows, 2,000 shipment labels and all 27 evaluation summaries after applying the six tracked migrations. Amplify Basic rejected private VPC attachment, so AWS M5 and G1 browser acceptance remain blocked. [Cloud migration evidence](test-report.md)

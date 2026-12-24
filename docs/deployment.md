@@ -25,6 +25,8 @@ On Amplify Basic, direct VPC attachment is unavailable. The production Next.js A
 
 Set the server-only `JUDGE_BRIDGE_URL` and `JUDGE_BRIDGE_KEY` in Amplify. Keep database connection credentials in the VPC-side function configuration. The original case files and encrypted backups remain private. Public evaluation uses the stored reporting projection of 27 runs.
 
+The live deployment uses 512 MiB ARM Lambda and an API Gateway limit of eight requests per second with a burst of 20. The public site stays on Amplify Basic. The Mumbai list-rate estimate is USD 71.22 for a 730-hour month, or approximately USD 90 from provisioning through January 31, before tax. This includes 100,000 monthly bridge calls at 250 ms each, one worker, RDS storage and compute, NAT, one public IPv4 address, and modest registry, secret, log and traffic usage. It is an estimate before credits or free allowances. AWS Budget alerts remain at USD 65, 80, 90 and 100 through January 31.
+
 **Milestone 9A prepares a release. Public deployment requires separate approval.** Use an always-on container platform with separate web and background services, or a supervised Linux VM with two processes. A request-only function cannot own this worker. Use private PostgreSQL, stable DNS, TLS termination, restricted outbound HTTPS, a secret store, encrypted backups, alerts and independent restart policies. Verify costs and availability through 31 January 2027 before choosing a host.
 
 ## Build and validate

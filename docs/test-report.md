@@ -1,3 +1,18 @@
+## Live Amplify Basic verification
+
+Amplify Gen 3 reported deployment `zcmxhi3ojg` successful and active for Git revision `c4bb734`. A fresh Microsoft Edge browser context received HTTP 200 from the page and the browser's Ops API on Overview, Shipments, Inbox, Brands, Analytics, System health, and Evaluation. It had no RescueFlow operator or customer authentication cookie. Readiness verified PostgreSQL migrations, embedded AI, and a current simulated-transport worker heartbeat.
+
+- Overview rendered 2,000 NDRs and 2,000 unique shipments.
+- Shipments listed 2,000 records and passed pagination and exact-reference filtering.
+- Inbox listed 2,000 conversations and returned case details without private transcript text.
+- Brands returned 10 policies. Analytics rendered the brand chart against the 2,000-record pilot cohort.
+- System health reported PostgreSQL connected, worker available, and local TF-IDF with simulated TMS.
+- Evaluation listed 27 completed runs. All seven genuine runs used 300 samples, and the latest stored genuine run reported 300 matches. These benchmark outcomes used simulated TMS.
+
+Public mutation, transcript reveal and cross-origin requests returned 403. The customer and external evaluator APIs returned 404 in the public demo mode. The home and chat page shells returned 200. No local operational data was modified. Automatic approval blocked a proposed upload of the private evaluation source and case-level archive. The previously verified encrypted local backup was retained.
+
+Amplify no longer listed the unattached legacy connector after removal. A subsequent public readiness request returned HTTP 200 with `ready: true`, `ai: configured` and `worker: true`.
+
 ## Amplify migration preparation
 
 The Basic-compatible HTTPS bridge passed all seven authenticated Ops checks against the running private RDS instance. It returned 2,000 shipment labels, 27 stored evaluation runs with seven genuine completions, healthy worker heartbeat and configured embedded AI. Unsigned calls, mutation commands and transcript reveal were denied. The release build, type checking, lint, 216 unit and integration checks and five PostgreSQL deployment checks passed before the production push.

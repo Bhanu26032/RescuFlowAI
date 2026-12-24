@@ -1,3 +1,14 @@
+## Live Amplify Basic judge release
+
+- [x] Deploy the shared application on the original Amplify Basic URL using the authenticated private-database bridge.
+- [x] Verify all seven Ops sections over HTTPS in a fresh browser session without signing in.
+- [x] Verify 2,000 NDRs, 2,000 unique shipments, 2,000 Inbox conversations, 10 brands, 27 evaluation runs, and seven genuine completions.
+- [x] Verify shipment filtering and pagination, protected case details, charts, readiness, and the simulation worker heartbeat.
+- [x] Remove the unattached legacy network connector after browser verification. Keep the database and worker in the private VPC.
+- [x] Keep AWS Budget alerts in effect through January 31, 2027.
+
+Production deployment `zcmxhi3ojg` serves code from `c4bb734`. The original 300 evaluation samples and full case-level history remain in the protected local files and encrypted backup. The public judge view reads approved reports only. See the [deployment and shutdown runbook](deployment.md).
+
 ## Amplify migration preparation
 
 - [x] Confirm the production origin mismatch and missing database configuration against the running Amplify Gen 3 deployment.
@@ -10,7 +21,7 @@
 - [x] Import through a one-off Fargate task. Compare every anonymized pilot record and every approved evaluation summary with the prepared source.
 - [x] Configure the production runtime settings and verify the separate simulation-only cloud worker heartbeat and local classifier smoke check.
 - [x] Verify the private RDS connection through the Basic-compatible Lambda and API Gateway endpoints.
-- [ ] Verify scoped public demo access, AI, and worker behavior on the live Amplify URL.
+- [x] Verify scoped public demo access, AI, and worker behavior on the live Amplify URL.
 
 See the [restore evidence](test-report.md) and [hosting decision](decisions.md).
 

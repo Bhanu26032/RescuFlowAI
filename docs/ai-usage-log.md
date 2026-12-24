@@ -1,5 +1,7 @@
 # AI development record
 
+Codex pushed and verified the Amplify Basic production revision in a fresh Edge browser. The seven Ops routes used the existing private RDS data through the scoped Lambda endpoint. The public tests covered pilot counts, pagination, filters, charts, benchmark summaries, worker health and access boundaries. Codex removed the unused Amplify VPC connector after the replacement passed and rechecked readiness. Original evaluation samples and case results stayed in the encrypted workstation backup.
+
 Codex connected Amplify Basic to the existing isolated RDS deployment through an authenticated HTTPS bridge. The bridge executes the existing shared read-only Ops handlers inside the private VPC. Codex verified all seven data responses and failed access attempts before publishing. The encrypted original evaluation backup remains local.
 
 Codex configured the approved AWS Budget alerts, provisioned private RDS and its network, and staged only the approved anonymized pilot and evaluation summary artifacts in private ECR. An ECS Fargate release task applied migrations, imported the data, and verified counts and values. Codex verified the worker heartbeat and its local inference check and set the Amplify runtime secrets. Codex attempted to attach the Amplify connector and reproduced the existing public access failure after AWS refused that attachment on Basic. No plan upgrade, raw pilot export upload, or production deployment was performed.
