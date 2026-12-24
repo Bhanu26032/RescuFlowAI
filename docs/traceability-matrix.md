@@ -1,5 +1,7 @@
 # Requirement traceability
 
+Production Shipments, Overview and Analytics use the same scoped progress for live KPIs and attention flags. Counts are distinct by the original shipment, and delivery evidence remains independent of simulated actions. [Live KPI verification](test-report.md#live-kpi-synchronization)
+
 The shipment-specific release verified a direct customer tab from an approved source shipment, AI consent handling, simulated execution and persisted same-shipment Ops updates. Judge activity appears separately from the historical 2,000-shipment cohort. All seven public sections returned successful browser API requests and the 27 recorded evaluation summaries retained their classifications. [Shipment-specific production verification](test-report.md#shipment-specific-chat-in-production)
 
 The interactive Amplify Basic release verified the original authorized sandbox references and operational history on the full seven-section Ops interface. Judge chat exercised real application AI, consent, a simulated reattempt, and scoped human handoff using the shared services. The judge session database lives on the existing RDS instance and leaves pilot and evaluation metrics untouched. [Interactive browser evidence](test-report.md)

@@ -2,6 +2,8 @@
 
 ## Scoped judge interaction
 
+Apply scoped progress to the selected source record in the existing Ops cohort query so row filters, attention flags and aggregate KPIs agree. Keep downstream evidence and historical timing inputs independent of judge activity. Label simulated resolutions in Shipments and Analytics.
+
 Open the shipment's existing customer workflow directly from Ops. Store each judge's operational changes in a session tenant within the hosted operational database, linked to the selected source shipment. Row-level security enforces the tenant boundary. The originating browser's customer session supplies the case and activity displayed in Ops. The pilot and evaluation cohorts use their original records for reporting.
 
 Use the existing Lambda, API Gateway, Amplify Basic site, worker, and RDS instance. Restore the approved sandbox history from an allowlist of operational fields and keep the six recorded checks separate from the pilot cohort. The previous cloud seed is retained privately for rollback. Give public chat a separate logical database and writer login. Use the customer session to authorize both conversation reads and scoped demo operator actions. The chat transport accepts only newly allocated judge shipment references, and simulation receipts stay labeled as such.

@@ -1,5 +1,7 @@
 # AI development record
 
+Codex synchronized the hosted KPI query with scoped chat progress and verified the change with isolated PostgreSQL tests and a live simulated reattempt in Edge.
+
 Codex replaced the hosted scenario launcher with the shipment-specific invitation flow, applied tenant-level PostgreSQL isolation to the existing operational database, and reused the existing AI and operational action handlers. A fresh browser exercised the new tab, AI delivery proposal, confirmation, and Ops updates after closing chat. The observed reattempt used simulated TMS.
 
 Codex extracted approved sandbox operational metadata, preserved the historical cohort, enabled the existing AI and customer conversation flow for isolated judge sessions, and deployed it to Amplify Basic. Browser tests completed a simulated reattempt and a separate support takeover, reply, and release. Codex checked pilot metrics before and after, denied cross-session access, and kept original customer content and evaluation case-level archives private.

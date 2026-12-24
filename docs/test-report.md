@@ -1,3 +1,7 @@
+## Live KPI synchronization
+
+On Amplify deployment `csj5e5hlju` (`96c52a4`), a fresh Edge session replied and confirmed a simulated reattempt for `DLV58DE101956`. Contacted rose from five to six on reply, resolved rose from five to six on confirmation, and silence awaiting review fell from 1,994 to 1,993. Shipments cleared the case's priority flag. Overview and Analytics agreed across repeated reads. Both kept 2,000 NDRs and 2,000 unique shipments, and downstream delivery metrics and the independent anonymous view stayed unchanged. The production build, 217 automated tests, and 129 isolated PostgreSQL tests passed.
+
 ## Shipment-specific chat in production
 
 Amplify Basic deployment `rfyyof2fni` serves revision `04691a9`. In a fresh Microsoft Edge session, exact-reference filtering found `DLV58DE101962`. **Open customer chat** opened the existing conversation directly in a new tab. The customer asked for a morning delivery and the AI proposed a delivery reattempt. After confirmation the simulated action succeeded. The conversation became `RESOLVED` with verified execution while the NDR stayed open pending physical delivery.

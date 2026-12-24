@@ -1,5 +1,7 @@
 ## Interactive Amplify Basic release
 
+- [x] Verify that scoped replies and simulated resolutions update production KPIs and clear stale review flags without recounting pilot shipments.
+
 - [x] Restore 2,000 pilot records and a separate six-record sandbox-check cohort with original authorized sandbox references, exact stored timestamps, states, and recorded outcome metadata.
 - [x] Keep original transcripts, customer details, and access credentials out of the historical projection.
 - [x] Deploy login-free judge chat, scoped operator takeover, reply and release using the existing RescueFlow services in the same AWS environment.
