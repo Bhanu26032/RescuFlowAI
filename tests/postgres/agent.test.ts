@@ -835,9 +835,9 @@ it("counts scoped judge progress once and clears review without changing deliver
   expect((await pool.query(marked)).rows).toHaveLength(0);
   const resolved = listing(f.s.tenant, actor, filter.parse({ state: "RESOLVED" }), undefined, false, undefined, progress);
   expect((await pool.query(resolved)).rows).toMatchObject([{ issue: null, priority: null, resolution: "Simulated", state: "RESOLVED" }]);
-  expect(await stats({ ...progress, official: true, resolution: "Verified" })).toMatchObject({
+  expect(await stats({ ...progress, official: true, officialAction: "reattempt", resolution: "Verified" })).toMatchObject({
     resolved: 1, verified_resolved: 1, official_resolved: 1, simulated_resolved: 0,
-    rescued: archived.rescued, known: archived.known,
+    initiated: 1, scheduled: 1, pending: 1, rescued: archived.rescued, known: archived.known,
   });
   await pool.query("UPDATE rescue.conversations SET replied_at=now(),resolved_at=now() WHERE id=$1", [f.id]);
   expect(await stats(progress)).toMatchObject({ reports: 1, shipments: 1, contacted: 1, resolved: 1 });

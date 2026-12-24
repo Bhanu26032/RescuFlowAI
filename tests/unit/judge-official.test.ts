@@ -12,7 +12,7 @@ afterEach(() => {
 
 it("limits official traffic to the scoped shipment and approved actions", async () => {
   const send = vi.fn<typeof fetch>().mockResolvedValue(new Response());
-  const fetchShipment = officialTransport("DLVTEST123", send);
+  const fetchShipment = officialTransport("DLVTEST123", ["reattempt"], send);
   const target = tmsOrigin + "/v1/shipments/DLVTEST123";
   for (const path of ["/reattempt", "/opt-out"])
     await expect(fetchShipment(target + path, { method: "POST" })).resolves.toBeDefined();
@@ -38,8 +38,32 @@ it("withholds an official invitation when the new NDR shares a stopped contact",
     .mockResolvedValueOnce(Response.json({ awb: fakeNdr.awb, opted_out: false }));
   vi.stubGlobal("fetch", send);
   const store = { pool: { query: vi.fn().mockResolvedValue({ rows: [{ hits: 1 }] }) }, digest: vi.fn() } as unknown as Store;
-  await expect(provisionOfficialShipment(store, randomUUID())).resolves.toBeUndefined();
+  await expect(provisionOfficialShipment(store, randomUUID(), { reason: "CUSTOMER_NOT_REACHABLE", language: "en" })).resolves.toBeUndefined();
   expect(store.digest).not.toHaveBeenCalled();
   expect(send.mock.calls.filter(([, options]) => options?.method === "POST").map(([url]) => new URL(String(url)).pathname))
     .toEqual(["/v1/sandbox/ndr"]);
+});
+
+it("uses the organizer-provided fresh shipment and its permitted serviceability and action routes", async () => {
+  const fakeNdr = {
+    awb: "DLVTEST123", ndr_id: "ndr", reason_code: "ADDRESS_ISSUE", brand: "Plum",
+    attempted_at: new Date(Date.now() - 1000).toISOString(), customer: { phone: "9" + "0".repeat(9), preferred_language: "hi" },
+  };
+  vi.stubEnv("APP_ENCRYPTION_KEY", randomUUID());
+  vi.stubEnv("JUDGE_OFFICIAL_TMS_KEY", randomUUID());
+  vi.stubEnv("JUDGE_OFFICIAL_STOP_DIGESTS", "a".repeat(64));
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ data: [fakeNdr], next_page: null }))
+    .mockResolvedValueOnce(Response.json({ awb: fakeNdr.awb, opted_out: false }));
+  vi.stubGlobal("fetch", send);
+  const store = { pool: { query: vi.fn().mockResolvedValue({ rows: [{ hits: 1 }] }) }, digest: vi.fn(() => "digest") } as unknown as Store;
+  await expect(provisionOfficialShipment(store, randomUUID(), {
+    awb: fakeNdr.awb, reason: "ADDRESS_ISSUE", language: "en",
+  })).resolves.toEqual({ awb: fakeNdr.awb, brand: "Plum", contact: "digest", preferred: "hi" });
+  expect(send.mock.calls.every(([, options]) => options?.method === "GET")).toBe(true);
+
+  const transport = officialTransport(fakeNdr.awb, ["address"], send.mockResolvedValue(new Response()));
+  await expect(transport(tmsOrigin + "/v1/pincodes/110001", { method: "GET" })).resolves.toBeDefined();
+  await expect(transport(tmsOrigin + "/v1/shipments/" + fakeNdr.awb + "/address", { method: "POST" })).resolves.toBeDefined();
+  await expect(transport(tmsOrigin + "/v1/shipments/" + fakeNdr.awb + "/reattempt", { method: "POST" })).rejects.toThrow("auth");
 });

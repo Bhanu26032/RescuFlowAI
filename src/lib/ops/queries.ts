@@ -29,6 +29,7 @@ type Filters = z.output<typeof filter>;
 export type JudgeProgress = {
   source: string;
   official: boolean;
+  officialAction?: string | null;
   state: string;
   status: string;
   resolution: string;
@@ -85,12 +86,13 @@ export function cohort(
   if (f.priority === "all") outer.push("priority IS NOT NULL");
   else add(f.priority, "priority=?", true);
   const scope = progress ? `LEFT JOIN jsonb_to_record($${params.push(JSON.stringify({
-    source: progress.source, official: progress.official, state: progress.state, status: progress.status,
+    source: progress.source, official: progress.official, official_action: progress.officialAction,
+    state: progress.state, status: progress.status,
     resolution: progress.resolution, owner: progress.owner, language: progress.language,
     issue: progress.issue, escalation: progress.escalation, activity: progress.activity,
     outreach: progress.outreach, contacted: progress.contacted, resolved: progress.resolved,
   }))}::jsonb)
-   AS live(source uuid,official boolean,state text,status text,resolution text,owner text,language text,issue text,
+   AS live(source uuid,official boolean,official_action text,state text,status text,resolution text,owner text,language text,issue text,
      escalation text,activity timestamptz,outreach int,contacted int,resolved int) ON live.source=n.id` : "";
   const current = (field: string, original: string) => progress
     ? `CASE WHEN live.source IS NOT NULL THEN live.${field} ELSE ${original} END` : original;
@@ -105,6 +107,7 @@ export function cohort(
  (${active("outreach")}) live_outreach,(${active("contacted")}) live_contact,
  (${active("resolved")} AND NOT ${official}) simulated_resolution,
  (${active("resolved")} AND ${official}) official_resolution,
+ ${progress ? "CASE WHEN live.official THEN live.official_action END" : "NULL::text"} official_action,
  ${current("activity", "coalesce(c.updated_at,n.discovered_at)")} activity,a.kind action,a.state execution,a.updated_at executed,
  p.kind proposal,p.status confirmation,
  CASE WHEN pay.state='UNCERTAIN' THEN 'Payment change unresolved'
@@ -203,6 +206,7 @@ export async function analytics(
  evidence AS (SELECT shipment_id,min(kind) kind,min(at) at FROM rescue.shipment_events WHERE tenant_id=$1 AND source='downstream'
  AND kind IN ('delivery_confirmed','rto_confirmed') GROUP BY shipment_id HAVING count(distinct kind)=1),
  facts AS (SELECT c.*,d.kind outcome,d.at delivered,execution='SUCCEEDED' AND action IN ('address','reattempt','payment-mode') initiated,
+ official_action IN ('address','reattempt','payment-mode') official_initiated,
  EXISTS(SELECT 1 FROM rescue.conversation_events ce WHERE ce.tenant_id=$1 AND ce.conversation_id=c.conversation AND ce.kind='takeover') AS taken_over,
  row_number() OVER(PARTITION BY c.shipment_id ORDER BY resolved_at NULLS LAST,c.origin,c.id) resolution_rank,
  extract(epoch FROM resolved_at-min(c.origin) OVER(PARTITION BY c.shipment_id)) seconds,
@@ -215,11 +219,11 @@ export async function analytics(
  ))::int outreach_attempted,
  count(distinct shipment_id) FILTER(WHERE outreach_at IS NOT NULL OR live_outreach)::int outreach,
  count(distinct shipment_id) FILTER(WHERE replied_at IS NOT NULL OR live_contact)::int contacted,
- count(distinct shipment_id) FILTER(WHERE initiated AND action='address')::int addresses,
- count(distinct shipment_id) FILTER(WHERE initiated AND action='payment-mode')::int prepaid,
- count(distinct shipment_id) FILTER(WHERE initiated AND action='reattempt')::int scheduled,
- count(distinct shipment_id) FILTER(WHERE execution='SUCCEEDED' AND action='rto')::int rto_started,
- count(distinct shipment_id) FILTER(WHERE initiated AND (outcome IS NULL OR delivered<=executed))::int pending,
+ count(distinct shipment_id) FILTER(WHERE (initiated AND action='address') OR official_action='address')::int addresses,
+ count(distinct shipment_id) FILTER(WHERE (initiated AND action='payment-mode') OR official_action='payment-mode')::int prepaid,
+ count(distinct shipment_id) FILTER(WHERE (initiated AND action='reattempt') OR official_action='reattempt')::int scheduled,
+ count(distinct shipment_id) FILTER(WHERE (execution='SUCCEEDED' AND action='rto') OR official_action='rto')::int rto_started,
+ count(distinct shipment_id) FILTER(WHERE (initiated AND (outcome IS NULL OR delivered<=executed)) OR official_initiated)::int pending,
  count(distinct shipment_id) FILTER(WHERE state='OPTED_OUT')::int opted_out,
  count(distinct shipment_id) FILTER(WHERE taken_over)::int takeovers,
  count(distinct shipment_id) FILTER(WHERE state='ESCALATED' AND escalation='no_reply')::int silence_review,
@@ -230,7 +234,7 @@ export async function analytics(
  count(distinct shipment_id) FILTER(WHERE resolved_at IS NOT NULL OR official_resolution)::int verified_resolved,
  count(distinct shipment_id) FILTER(WHERE simulated_resolution)::int simulated_resolved,
  count(distinct shipment_id) FILTER(WHERE official_resolution)::int official_resolved,
- count(distinct shipment_id) FILTER(WHERE initiated)::int initiated,
+ count(distinct shipment_id) FILTER(WHERE initiated OR official_initiated)::int initiated,
  count(distinct shipment_id) FILTER(WHERE initiated AND outcome='delivery_confirmed' AND executed<delivered)::int rescued,
  count(distinct shipment_id) FILTER(WHERE outcome IS NOT NULL)::int known,
  count(distinct shipment_id) FILTER(WHERE outcome='rto_confirmed')::int returned,
